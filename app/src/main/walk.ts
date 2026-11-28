@@ -195,9 +195,10 @@ function heapOf(): { heap: [number, number][]; push: (e: [number, number]) => vo
  * yards it is on foot from one point to each of many, in one search that spreads from the first
  * (null for those not reached within `reach` yards, or with nowhere to stand). The way between two
  * points takes the height of either end when it is known: where floors lie over one another it
- * starts and ends on the one nearest that height, and not on whichever is cheapest to reach.
+ * starts and ends on the one nearest that height, and not on whichever is cheapest to reach. Searched cell by
+ * cell (the ends near, or the graph without a way), it gives up past `reach` yards as the search prices them.
  */
-export type Walker = ((from: Yards, to: Yards, fromZ?: number, toZ?: number) => Walk | null) & { far: (from: Yards, tos: Yards[], reach: number) => (number | null)[]; track: () => Tracker; wander: (from: Yards, count: number, random: () => number) => [Yards, number][]; heights: (at: Yards) => number[]; stands: (at: Yards) => { z: number; floor: boolean }[]; cells: number }
+export type Walker = ((from: Yards, to: Yards, fromZ?: number, toZ?: number, reach?: number) => Walk | null) & { far: (from: Yards, tos: Yards[], reach: number) => (number | null)[]; track: () => Tracker; wander: (from: Yards, count: number, random: () => number) => [Yards, number][]; heights: (at: Yards) => number[]; stands: (at: Yards) => { z: number; floor: boolean }[]; cells: number }
 
 /**
  * Where a character stands, point after point (yards of the world): its height, and how many
@@ -655,16 +656,30 @@ export function walker(nav: NavData): Walker {
   }
   const middle = (gx: number, gy: number): Yards => [nav.cx0 * BLOCK_YARDS + (gx + 0.5) * cell, nav.cy0 * BLOCK_YARDS + (gy + 0.5) * cell]
 
-  // Of the places to stand on a cell, the one nearest a height that is known; all of them when it is not.
-  const at = (nodes: number[], z?: number): number[] => (z === undefined || nodes.length < 2 ? nodes : [nodes.reduce((a, b) => (Math.abs(zOf(b) - z) < Math.abs(zOf(a) - z) ? b : a))])
+  // Where a point stands: all the places of the nearest cell that can be walked or, with its height known, the one
+  // place nearest it in all three directions among the cells around (the top of a lift is over the cell at its foot).
+  function at(p: Yards, z?: number): number[] {
+    if (z === undefined) return snap(p)
+    const gx = Math.floor((p[0] - nav.cx0 * BLOCK_YARDS) / cell), gy = Math.floor((p[1] - nav.cy0 * BLOCK_YARDS) / cell)
+    let best = -1, least = Infinity
+    for (let dx = -SNAP; dx <= SNAP; dx++) {
+      for (let dy = -SNAP; dy <= SNAP; dy++) {
+        for (const place of standing(gx + dx, gy + dy)) {
+          const d = (dx * cell) ** 2 + (dy * cell) ** 2 + (zOf(place) - z) ** 2
+          if (d < least) (best = place), (least = d)
+        }
+      }
+    }
+    return best < 0 ? [] : [best]
+  }
   // One search from a point. To one end it is steered towards it; to many it spreads evenly, until
   // each is reached or the yards walked (as the search prices them) pass `reach`. goals: by end, the
   // place to stand the way arrives at, or -1.
   function search(from: Yards, tos: Yards[], reach: number, fromZ?: number, toZ?: number): { came: Map<number, number>; goals: number[] } {
-    const starts = at(snap(from), fromZ), ends = new Map<number, number[]>()
+    const starts = at(from, fromZ), ends = new Map<number, number[]>()
     tos.forEach((to, i) => {
       // An end farther than the reach as the crow flies would only keep the search going to its edge.
-      const nodes = Math.hypot(to[0] - from[0], to[1] - from[1]) > reach ? [] : at(snap(to), toZ)
+      const nodes = Math.hypot(to[0] - from[0], to[1] - from[1]) > reach ? [] : at(to, toZ)
       for (const node of nodes) (ends.get(node) ?? ends.set(node, []).get(node)!).push(i)
     })
     const { came, goals } = spread(starts, ends, tos.length, reach, tos.length === 1)
@@ -1009,14 +1024,14 @@ export function walker(nav: NavData): Walker {
     }
     return out
   }
-  const find = (from: Yards, to: Yards, fromZ?: number, toZ?: number): Walk | null => {
-    const starts = at(snap(from), fromZ), ends = at(snap(to), toZ)
+  const find = (from: Yards, to: Yards, fromZ?: number, toZ?: number, reach = Infinity): Walk | null => {
+    const starts = at(from, fromZ), ends = at(to, toZ)
     if (!starts.length || !ends.length) return null
     // Two clusters or more apart, the graph; nearer, or where the graph has no way, the plain search.
     const [ax, ay] = placeOf(starts[0]!), [bx, by] = placeOf(ends[0]!)
     let places = Math.max(Math.abs(Math.floor(ax / C) - Math.floor(bx / C)), Math.abs(Math.floor(ay / C) - Math.floor(by / C))) > 1 ? overGraph(starts, ends) : null
     if (!places) {
-      const { came, goals } = spread(starts, new Map(ends.map((node) => [node, [0]])), 1, Infinity, true)
+      const { came, goals } = spread(starts, new Map(ends.map((node) => [node, [0]])), 1, reach, true)
       if (goals[0]! < 0) return null
       places = trail(came, goals[0]!)
     }

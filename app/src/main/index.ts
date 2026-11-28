@@ -43,6 +43,7 @@ import { updateFirst, updatesItself } from './update'
 import startWalkWorker from './walk-worker?nodeWorker'
 import { navFolder } from './nav'
 import { encodePng } from './png'
+import type { PlanLeg, PlanWork } from '../shared/plan'
 import { farAskFrom, trackAskFrom, walkAskFrom, type Far, type FarAsk, type Floors, type TrackAsk, type WalkAsk, type WalkPath } from '../shared/walk'
 import { startPrices } from './prices'
 import { startAlerts } from './alerts'
@@ -188,11 +189,11 @@ function startQuests(
 }
 
 // The ways on foot: found on a thread of its own, each asking answered under its number.
-function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promise<WalkPath>; far: (ask: FarAsk) => Promise<Far>; track: (ask: TrackAsk) => Promise<Floors>; stop: () => void } {
+function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promise<WalkPath>; far: (ask: FarAsk) => Promise<Far>; track: (ask: TrackAsk) => Promise<Floors>; plan: (work: PlanWork) => Promise<PlanLeg[] | null>; stop: () => void } {
   const worker = startWalkWorker({ workerData: { gameFolder, shipped: navFolder() } })
-  const asked = new Map<number, (path: WalkPath | Far | Floors) => void>()
+  const asked = new Map<number, (path: WalkPath | Far | Floors | PlanLeg[]) => void>()
   let asks = 0
-  worker.on('message', (told: { id: number; path: WalkPath | Far | Floors }) => {
+  worker.on('message', (told: { id: number; path: WalkPath | Far | Floors | PlanLeg[] }) => {
     asked.get(told.id)?.(told.path)
     asked.delete(told.id)
   })
@@ -201,15 +202,17 @@ function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promis
     for (const answer of asked.values()) answer(null) // no line on the map, distances as the crow flies; the rest of the app goes on
     asked.clear()
   })
-  const ask = <T extends WalkPath | Far | Floors>(what: WalkAsk | FarAsk | TrackAsk): Promise<T | null> =>
+  const ask = <T extends WalkPath | Far | Floors | PlanLeg[]>(what: WalkAsk | FarAsk | TrackAsk | PlanWork): Promise<T | null> =>
     new Promise((answer) => {
-      asked.set(++asks, answer as (path: WalkPath | Far | Floors) => void)
+      asked.set(++asks, answer as (path: WalkPath | Far | Floors | PlanLeg[]) => void)
       worker.postMessage({ id: asks, ask: what })
     })
   return {
     find: (what) => ask<WalkPath>(what),
     far: async (what) => (await ask<Far>(what)) ?? what.to.map(() => null),
     track: (what) => ask<Floors>(what),
+    // The journey to a point without Shortest Path (shared/plan.ts), with the travel.json of the map shown.
+    plan: (work) => ask<PlanLeg[]>(work),
     stop: () => void worker.terminate(),
   }
 }
