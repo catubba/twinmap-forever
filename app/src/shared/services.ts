@@ -116,8 +116,8 @@ export const VESSELS: { path: number; kind: 'ship' | 'zeppelin'; side: string; s
 
 /** A place on a continent, in map units (geo.ts). */
 interface Spot { continent: Continent; x: number; y: number }
-/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. */
-export const TRAVEL_FORMAT = 6
+/** Told in the file of what travel() gives: one made by an older travel() is made again. 2: the doors of the dungeons Forever added. 3: which doors are of raids. 4: the maps behind each door. 5: the ships and zeppelins. 6: the other doors of the dungeons that have more than one. 7: the game's number of each flight node. */
+export const TRAVEL_FORMAT = 7
 export interface Travel {
   format?: number
   /**
@@ -126,8 +126,8 @@ export interface Travel {
    * entrance: which door it is, where there are several.
    */
   doors: (Spot & { names: string[]; maps?: number[]; raid?: true; wing?: string; entrance?: Entrance })[]
-  /** Where a flight starts and ends. */
-  nodes: (Spot & { name: string; side: string })[]
+  /** Where a flight starts and ends. id: the game's number of the node (TaxiNodes), as the sheet's flights tell the known ones. */
+  nodes: (Spot & { id: number; name: string; side: string })[]
   /** Flights, each a pair of places in `nodes`. */
   routes: [number, number][]
   /**
@@ -194,7 +194,7 @@ export function travel(maps: Table, taxiNodes: Table, taxiPaths: Table, zones: G
     const continent = continentOf(row.parent), flags = row.int(NODE_FLAGS), name = row.text(NODE_NAME)
     if (continent === null || !(flags & 3) || !flown.has(row.id) || /^(zzOLD|Quest Path|Transport|Generic)/.test(name)) continue
     index.set(row.id, nodes.length)
-    nodes.push({ continent, ...unitsOfWorld(row.float(NODE_PLACE, 0), row.float(NODE_PLACE, 1)), name, side: (flags & 1 ? 'A' : '') + (flags & 2 ? 'H' : '') })
+    nodes.push({ continent, ...unitsOfWorld(row.float(NODE_PLACE, 0), row.float(NODE_PLACE, 1)), id: row.id, name, side: (flags & 1 ? 'A' : '') + (flags & 2 ? 'H' : '') })
   }
   const routes = new Map<string, [number, number]>()
   for (const row of taxiPaths.rows) {
