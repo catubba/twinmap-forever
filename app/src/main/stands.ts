@@ -10,7 +10,7 @@ import { BLOCKS, BLOCK_YARDS } from '../shared/world'
 import { levelsFile } from './heights'
 import type { Walker } from './walk'
 
-const FORMAT = 1
+const FORMAT = 2 // 2: the flat ground of ruins walked on is no city's (M24-F10)
 
 /** Whether those of these continents are all made, in this format and from this grid (walk.ts, gridOf). */
 export function standsMade(folder: string, worlds: string[], grid: string): boolean {
