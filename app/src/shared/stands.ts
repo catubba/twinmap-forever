@@ -24,6 +24,8 @@ const FLAT = 0.05
 /** A continent's cells where things stand over the ground: by block ("column-row"), a cell (its row times cells, plus its column: east, then south) and its height in quarters of a yard, one after the other. */
 export interface Stands {
   format: number
+  /** The walking grid they were made from (main/walk.ts, gridOf): made again when the app ships another. */
+  grid?: string
   /** Cells a side of a block. */
   cells: number
   blocks: Record<string, number[]>
