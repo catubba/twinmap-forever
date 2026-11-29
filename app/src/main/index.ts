@@ -8,6 +8,7 @@ import { keep, keptFrom } from '../shared/kept'
 import { burnt } from '../shared/hdr'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
+import { ITEMS_FILE } from '../shared/items'
 import { linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
 import { logFrom, shownFrom, type QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
@@ -455,8 +456,9 @@ function createWindow(): void {
     }
     // The picture of an item is made the first time it is asked for; one the game has none of is no picture at all. One asked
     // before the map is ready (the Character panels, at the start) waits for it: answered missing, the page would drop it.
+    // So do the items' facts, made again at most starts and asked for once by the panels that show names (inbox issue 43).
     const item = /^\/(items|pictures)\/(\d+)\.png$/.exec(path)
-    if (item) await tiles.settled()
+    if (item || path === `/${ITEMS_FILE}`) await tiles.settled()
     const status = tiles.status()
     const file = status.state === 'ready' ? servedFile(status.folder, path) : null
     let bytes = file ? await readFile(file).catch(() => null) : null
