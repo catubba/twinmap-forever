@@ -1,7 +1,7 @@
 -- The guide the player follows in another addon (M14): read live from what that addon has loaded, never from its files,
 -- and sent to the app, which shows it whole beside the map. Each guide addon has a reader of its own (GuidePolestar.lua
 -- and those after it), registered with ns.GuideSource; here is what they share: the sections, the commands from the
--- app, the check of the fields a reader uses. The first reader whose addon is there is the one followed.
+-- app, the check of the fields a reader uses, which reader is followed (Source).
 --
 -- A reader: { name, present(), version(), missing() -> { field, ... } it did not find (nothing: all there),
 --   watch(changed) once, calling changed("guide") when another guide opens and changed("live") when the step or the
@@ -41,23 +41,41 @@ function ns.GuideText(s)
   return s ~= "" and s or nil
 end
 
-local source -- the reader followed, once one is found
+local source -- the reader followed
 local dirty = { guide = true, live = true, guides = true }
 local function Changed(what) dirty[what] = true end
-
-local function Source()
-  if source then return source end
-  for _, s in ipairs(sources) do
-    if Try(s.present) then
-      source = s
-      Try(s.watch, Changed)
-      return s
-    end
-  end
-end
-
 local whole, liveOut, listOut
 local unread -- the fields the reader did not find, the last time it looked
+
+-- Which reader to follow is chosen again when a guide opens or closes in any of them (and with each read of the whole
+-- guide): the one with a guide open, the first registered of those with one; with none open, the first whose addon
+-- is there. Every reader whose addon is there is watched, so that a guide opened in another is heard.
+local choose = true
+local watched = {}
+local function Source()
+  if not choose then return source end
+  local first, open
+  for _, s in ipairs(sources) do
+    if Try(s.present) then
+      if not watched[s] then
+        watched[s] = true
+        Try(s.watch, function(what)
+          if what == "guide" then choose = true end
+          if s == source then Changed(what) end
+        end)
+      end
+      first = first or s
+      if not open and type(Try(s.guide)) == "table" then open = s end
+    end
+  end
+  choose = first == nil -- with no guide addon yet, look again next time
+  local s = open or first
+  if s ~= source then
+    source, whole, liveOut, listOut, unread = s, nil, nil, nil, nil
+    dirty.guide, dirty.live, dirty.guides = true, true, true
+  end
+  return source
+end
 -- The sections, by name. A long one is built and written only when it is due: its JSON alone is many kilobytes.
 local guideSection = { name = "guide", period = 1, refresh = WHOLE_EVERY - 5, spread = true }
 local liveSection = { name = "guidelive", period = 0.5, refresh = 10 }
@@ -72,6 +90,7 @@ local function Due(section, what, every)
 end
 
 local function BuildGuide()
+  if GetTime() >= (guideSection.readAt or 0) + READ_EVERY then choose = true end
   local s = Source()
   if not s then return end
   if not Due(guideSection, "guide", READ_EVERY) then
