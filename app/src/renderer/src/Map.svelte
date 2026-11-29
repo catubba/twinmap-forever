@@ -702,7 +702,12 @@
     return L.divIcon({ className: gone ? 'door' : 'door boss', iconSize: [size, size], html: pin(rare ? (gone ? 'rareSlain' : 'rareBoss') : gone ? 'slain' : 'boss') })
   }
   let bosses = $state.raw<{ name: string; rare: boolean; marker: L.Marker; u: number; v: number; gone?: boolean }[]>([])
-  const dead = $derived(killedIn(kills, inside?.id))
+  // The same Set while the same bosses are dead: the addon tells them every second inside, and the route is made again on a new one.
+  let deadBefore = new Set<string>()
+  const dead = $derived.by(() => {
+    const now = killedIn(kills, inside?.id)
+    return now.size === deadBefore.size && [...now].every((name) => deadBefore.has(name)) ? deadBefore : (deadBefore = now)
+  })
   $effect(() => {
     for (const boss of bosses) {
       const gone = dead.has(nameOfBoss(boss.name))
@@ -2287,7 +2292,7 @@
     if (layers.bosses) pins.addTo(map)
     else pins.remove()
     if (!layers.arrow) arrow.remove()
-    else if (arrow.getLatLng().lat || arrow.getLatLng().lng) place()
+    else if (arrow.getLatLng().lat || arrow.getLatLng().lng) untrack(place) // the position is the effect below: not a choice
   })
 
   // L opens and closes Layers, F turns Follow on and off, N turns the map with the character, M sends the map to the other side of the panel, Esc closes the label and then Layers; with the
