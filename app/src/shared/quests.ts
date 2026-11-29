@@ -20,6 +20,8 @@ export interface QuestieShown {
   /** Its icons, as it draws them: its own limits, filters and switches are already in them. */
   icons: Record<QuestPinType, QuestIcon[]>
   active: ActiveQuest[]
+  /** The header of each quest in the game's own log (a zone, a class, a profession, in the game's language), where the addon told it. */
+  heads?: Record<number, string>
 }
 /** A quest in the log. */
 interface ActiveQuest {
@@ -189,6 +191,13 @@ export interface LogQuest {
   name: string
   /** Ready to hand in. */
   done: boolean
+  /** Its header in the game's log, where the addon told it. */
+  head?: string
+  /** Its zone in QuestieDB (zoneOrSort, where it is a zone's area): the group of a quest with no header. */
+  zone?: number
+  /** Its XP as QuestieDB has it (QuestReward): the level it is reckoned at, and the whole of it. */
+  level?: number
+  xp?: number
 }
 
 /** What the main process tells the window: whether the player has Questie's data, the pins and the log. */
@@ -250,7 +259,20 @@ export function shownFrom(section: unknown): QuestieShown {
     const targets = Array.isArray(quest.targets) ? quest.targets.filter((t): t is string => typeof t === 'string') : []
     return [{ id: quest.id as number, done: quest.done === true, targets }]
   })
-  return { icons: { available: iconsFrom(icons.a), turnin: iconsFrom(icons.t), objective: iconsFrom(icons.o, icons.k) }, active }
+  const heads = headsFrom(told.heads)
+  return { icons: { available: iconsFrom(icons.a), turnin: iconsFrom(icons.t), objective: iconsFrom(icons.o, icons.k) }, active, ...(heads && { heads }) }
+}
+
+/** The headers of the game's log, as the addon sends them: each followed by the numbers of its quests. */
+export function headsFrom(v: unknown): Record<number, string> | undefined {
+  if (!Array.isArray(v)) return undefined
+  const heads: Record<number, string> = {}
+  let head: string | null = null
+  for (const x of v) {
+    if (typeof x === 'string') head = x
+    else if (Number.isInteger(x) && head) heads[x as number] = head
+  }
+  return heads
 }
 
 /** The addon's section of how far each quest is, checked: by quest, its objectives as the game words them. An addon older than this sends none. */

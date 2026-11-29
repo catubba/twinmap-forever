@@ -12,7 +12,7 @@ import { setLang } from '../shared/i18n'
 import { doerIndex, fixedPins, itemSources, metWhereQuestieSays, openQuestie, placed, questLog, questMoney, questPins, search, searchIndex, shownFromLog } from './questie'
 
 /** What the main process asks. */
-export type Asked = (({ shown: QuestieShown } | { log: GameQuest[] }) & { progress: Record<number, QuestObjective[]> }) | { search: string; id: number } | { sources: number; id: number } | { placed: Ask[]; id: number; maps: string | null }
+export type Asked = (({ shown: QuestieShown } | { log: GameQuest[]; heads?: Record<number, string> }) & { progress: Record<number, QuestObjective[]> }) | { search: string; id: number } | { sources: number; id: number } | { placed: Ask[]; id: number; maps: string | null }
 /** The answer to a search, with the number it was asked with. */
 export interface Answer { id: number; found: Found[] }
 /** Who sells, drops or holds an item, with the number it was asked with. */
@@ -50,7 +50,7 @@ parentPort?.on('message', (asked: Asked) => {
   }
   else if ('sources' in asked) tell({ id: asked.id, sources: db ? itemSources(db, asked.sources) : { sold: [], drops: [], found: [] } })
   else if (db) {
-    const shown = 'log' in asked ? shownFromLog(db, asked.log) : asked.shown
+    const shown = 'log' in asked ? { ...shownFromLog(db, asked.log), ...(asked.heads && { heads: asked.heads }) } : asked.shown
     tell({ questie: db.version, pins: questPins(db, shown, questMoney((workerData as { gameFolder: string }).gameFolder), asked.progress), log: questLog(db, shown) })
   }
 })

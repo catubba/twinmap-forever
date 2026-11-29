@@ -74,7 +74,7 @@ const shown = (icons: { available?: Icon[]; turnin?: Icon[]; objective?: Icon[] 
 
 test("a quest pin carries what each quest gives: XP from QuestieDB's own files, money from the game's cache of quests", () => {
   // The .toc lists the files of XP, Forever's traces after the classic table: a quest in both takes the traces.
-  const folder = game([...LINES, 'support\\Forever\\QuestXP\\xpDB-classic.lua', 'support\\Forever\\QuestXP\\xpDB-traces.lua'])
+  const folder = game([...LINES, `## X-Quest-7-${QUEST.zoneOrSort}: ${b64(12)}`, `## X-Quest-8-${QUEST.zoneOrSort}: ${b64(-61)}`, 'support\\Forever\\QuestXP\\xpDB-classic.lua', 'support\\Forever\\QuestXP\\xpDB-traces.lua'])
   const xp = join(folder, '_forever_', 'Interface', 'AddOns', 'QuestieDB', 'support', 'Forever', 'QuestXP')
   mkdirSync(xp, { recursive: true })
   writeFileSync(join(xp, 'xpDB-classic.lua'), 'QuestXP.db = {\n  [7] = {12, 600}, -- Classic: 12: 600\n  [8] = {3, 100},\n}\n')
@@ -97,6 +97,13 @@ test("a quest pin carries what each quest gives: XP from QuestieDB's own files, 
   expect(pins.map((p) => p.rewards)).toEqual([{ '[12] A Parcel for the Miller': { level: 12, xp: 650, copper: 320 } }, { '[3] Rats in the Cellar': { level: 3, xp: 100 } }, undefined])
   // Without the game's cache, the XP alone.
   expect(questPins(db, shown({ available: [[7, 12, 42.5, 65.25]] }))[0]!.rewards).toEqual({ '[12] A Parcel for the Miller': { level: 12, xp: 650 } })
+  // The log: each quest with its XP, its header in the game's log where the addon told it, and its zone in QuestieDB
+  // (none for a class's quest, -61).
+  const log = { ...shown({}, [{ id: 7, targets: [] }, { id: 8, targets: [] }]), heads: { 8: 'Warlock' } }
+  expect(questLog(db, log)).toEqual([
+    { name: 'A Parcel for the Miller', done: false, zone: 12, level: 12, xp: 650 },
+    { name: 'Rats in the Cellar', done: false, head: 'Warlock', level: 3, xp: 100 },
+  ])
 })
 
 test('an icon of a quest on offer is a pin on the same spot, named after who stands there', () => {

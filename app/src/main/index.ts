@@ -11,7 +11,7 @@ import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type Por
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
 import { ITEMS_FILE } from '../shared/items'
 import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
-import { logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
+import { headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
 import { tipsFrom, type ItemSources, type Tips } from '../shared/tips'
 import { groupFrom } from '../shared/group'
@@ -200,8 +200,8 @@ function startQuests(
       const told = JSON.stringify([section ?? null, log ?? null, objectives ?? null])
       if (told === last) return
       last = told
-      const own = section ? null : logFrom(log), progress = progressFrom(objectives)
-      post(own ? { log: own, progress } : { shown: shownFrom(section), progress })
+      const own = section ? null : logFrom(log), progress = progressFrom(objectives), heads = own && headsFrom((log as { heads?: unknown }).heads)
+      post(own ? { log: own, progress, ...(heads && { heads }) } : { shown: shownFrom(section), progress })
     },
     search: (typed) => new Promise((answer) => post({ search: typed, id: asked.add(answer) })),
     sources: (item) => new Promise((answer) => post({ sources: item, id: askedSources.add(answer) })),
