@@ -199,6 +199,16 @@ test('a strip stretched to fill a wider monitor reads as the one the game drew, 
   expect(readStrip(Uint8Array.from({ length: 2560 * 4 }, (_, i) => (i * 37) % 256))).toEqual({ reading: { kind: 'none' } })
 })
 
+test('a stretched strip in negative still reads; an even row and one of a scene are no strip at any width', () => {
+  const row = pixels(strips.session[0]!, 101, 0), negative = row.map((v, i) => (i % 4 === 3 ? 0 : 101 - v))
+  const read = readStrip(stretched(negative, 2560))
+  expect(read.drew).toBe(1920)
+  expect(read.reading).toMatchObject({ kind: 'block', negative: true, section: (decodeRow(row) as Block).section })
+  expect(readStrip(new Uint8Array(1920 * 4).fill(40), 1920)).toEqual({ reading: { kind: 'none' } })
+  const scene = Uint8Array.from({ length: 2560 * 4 }, (_, i) => Math.round(90 + 50 * Math.sin(i / 600) + ((i * 7919) % 31)))
+  expect(readStrip(scene, 1920)).toEqual({ reading: { kind: 'none' } })
+})
+
 test('the stretch comes from the edge the strip is on, not from the others read in turn while it does not show', () => {
   const top = stretched(pixels(strips.session[0]!), 2560), side = new Uint8Array(1440 * 4).fill(50)
   let stretch = stretchAfter(1, top, readStrip(top).drew)

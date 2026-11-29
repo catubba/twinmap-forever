@@ -23,15 +23,16 @@
   import { DUNGEON_PINS } from '../../shared/dungeon-pins'
   import { gameName, setGameNames } from '../../shared/game-names'
   import { NEW_DUNGEON_PINS } from '../../shared/new-dungeon-pins'
+  import { wayOf, zonesByArea } from '../../shared/now'
   import { MORE_BOSS_PINS } from '../../shared/more-boss-pins'
   import { PIN_HEIGHTS } from '../../shared/pin-heights'
   import { DUNGEON_ROUTES } from '../../shared/dungeon-routes'
   import { FIRST_ENTRANCE, MORE_DOORS } from '../../shared/dungeon-doors'
   import type { Position } from '../../shared/game'
   import { coloursFor, type Companion } from '../../shared/group'
-  import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, type Point } from '../../shared/geo'
+  import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, YARDS_PER_UNIT, type Point } from '../../shared/geo'
   import { addFix, BEHIND, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
-  import { boxOf, buildingsAt, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, YARDS_PER_UNIT, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
+  import { boxOf, buildingsAt, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
   import { coins } from '../../shared/items'
@@ -47,7 +48,7 @@
   import Glyph from './Glyph.svelte'
   import { drop, gone, still } from './motion'
   import PointLabel from './PointLabel.svelte'
-  import { inRoute, noRoute, type Route, type Stop } from '../../shared/route'
+  import { ARRIVE, inRoute, noRoute, type Route, type Stop } from '../../shared/route'
   import type { GuideMark, GuidePlace, GuideTarget } from '../../shared/guide'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
   import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
@@ -55,7 +56,7 @@
   import { deathPlaces, type Death, type Place as DeathPlace } from '../../shared/death'
   import { feet } from './feet.svelte'
   import { kept as keptByApp } from './kept.svelte'
-  import { ARRIVE, pinOfMark, removePin, renamePin, savedAt, savedFrom, savePin, yardsBetween, type SavedPin } from '../../shared/saved'
+  import { pinOfMark, removePin, renamePin, savedAt, savedFrom, savePin, type SavedPin } from '../../shared/saved'
   import { markPart, sendState, type GameMark, type Inbox, type Pin } from '../../shared/send'
   import { companionPin, pin, pinSize, playerPin } from './marks'
   import { mapLook, objectives, questPin } from './packs.svelte'
@@ -187,7 +188,7 @@
       const reached = (continent: Continent, at: Point): boolean => {
         if (continent !== here.continent) return false
         const key = keyOf(continent, at)
-        if (yardsBetween(at, here.units) <= ARRIVE) return away.has(key)
+        if (wayOf(at, here.units).yards <= ARRIVE) return away.has(key)
         away.add(key)
         return false
       }
@@ -1230,13 +1231,15 @@
   function onFrame(drew: boolean): void {
     if (drew) watchSpeed()
     if (counting) count()
-    pins3d!.draw()
-    // The names: off with their layer; clear of the buttons and of the arrow, where it is on this view.
-    const me = map!.hasLayer(arrow) ? pins3d!.spot(arrow.getLatLng()) : null
-    names3d!.draw(layers.zones && !inside ? [...avoid3d, ...(me ? [{ left: me.x - 18, top: me.y - 18, right: me.x + 18, bottom: me.y + 18 }] : [])] : null)
-    if (labelled) {
-      const spot = spotOf(at(labelled.units))
-      if (spot.x !== labelled.spot.x || spot.y !== labelled.spot.y) labelled.spot = spot
+    // The pins, the names and the label only when the view or a pin changed (or now and then): a still view does not work.
+    if (pins3d!.frame(drew)) {
+      // The names: off with their layer; clear of the buttons and of the arrow, where it is on this view.
+      const me = map!.hasLayer(arrow) ? pins3d!.spot(arrow.getLatLng()) : null
+      names3d!.draw(layers.zones && !inside ? [...avoid3d, ...(me ? [{ left: me.x - 18, top: me.y - 18, right: me.x + 18, bottom: me.y + 18 }] : [])] : null)
+      if (labelled) {
+        const spot = spotOf(at(labelled.units))
+        if (spot.x !== labelled.spot.x || spot.y !== labelled.spot.y) labelled.spot = spot
+      }
     }
     tying ||= window.setTimeout(() => {
       tying = 0
@@ -1315,7 +1318,7 @@
       }
       // The view looks the way the 2D map is turned; the 2D map under it lies north up meanwhile, as its pins are copied from it.
       const azimuth = (map.getBearing() * Math.PI) / 180
-      threeD = true
+      threeD = hidden2d = true
       map.setBearing(0)
       for (const layer of shown) layer.remove()
       terrain.show(folder!, !!inside)
@@ -1337,7 +1340,7 @@
     mapAsTheView()
     // The 2D map turned as the view was looking.
     map.setBearing((((terrain.looking().azimuth * 180) / Math.PI) % 360 + 360) % 360)
-    threeD = false
+    threeD = hidden2d = false
     for (const layer of shown) layer.addTo(map)
     terrain.stop()
     terrain.heading = null
@@ -1508,7 +1511,13 @@
       sight.disconnect()
       sized.disconnect()
       clearTimeout(laying)
+      clearTimeout(tying)
       cancelAnimationFrame(gliding)
+      // The 3D view goes with the map: its loop stopped and its WebGL let go. A map that comes back makes its own.
+      terrain?.dispose()
+      pins3d?.clear()
+      names3d?.clear()
+      compass?.dispose()
       map = undefined
       made.remove()
     }
@@ -1549,13 +1558,13 @@
   // The objectives' areas, when they are drawn as areas: traced again only when the quests or the continent change.
   const areas = $derived.by(() => {
     if (objectives.look !== 'areas') return []
-    const zones = new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent === continent).map((m) => [m.area, m]))
+    const zones = zonesByArea(maps, continent)
     return objectiveAreas(quests.flatMap((p) => (p.type === 'objective' && zones.get(p.area)?.rect ? [{ p, ...unitsOfPlace(zones.get(p.area)!.rect!, p.x, p.y) }] : [])), AREA_REACH, AREA_CELL)
   })
   let front = $state<string | null>(null) // the quest picked, or pointed at, in the Now column: its pins in front of the rest
   $effect(() => {
     for (const group of Object.values(questLayers)) group.clearLayers()
-    const zones = new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent === continent).map((m) => [m.area, m]))
+    const zones = zonesByArea(maps, continent)
     const lit = (quests: string[]): number => (front === null || quests.includes(front) ? 1 : DIM)
     // From far the pins to take, and those to hand in, that would lie on each other are one, in their middle: it names them all, and a click goes near enough to tell them apart.
     const far = zoom < PIN_ZOOM ? zoom : null
@@ -1592,7 +1601,9 @@
     }
     const label = (p: QuestPin, zone: GameMap): void => {
       const units = unitsOfPlace(zone.rect!, p.x, p.y)
-      labelPin(units, p.name, [p.kind ? t(`map.pins.objective.${p.kind}`) : t(`map.pins.quest.${p.type}`), ...p.quests.filter((quest) => quest !== p.name)], { zone, place: { x: p.x, y: p.y } })
+      // Under each quest, how far it is as the game words it, a line each as in the game's own tracker.
+      const quests = p.quests.flatMap((quest) => [...(quest !== p.name ? [quest] : []), ...(p.objectives?.[quest] ?? []).map((o) => `- ${o.text}`)])
+      labelPin(units, p.name, [p.kind ? t(`map.pins.objective.${p.kind}`) : t(`map.pins.quest.${p.type}`), ...quests], { zone, place: { x: p.x, y: p.y } })
     }
     for (const { p, zone } of alone) {
       if (!zone.rect || p.type === 'objective') continue
@@ -1743,9 +1754,13 @@
     }
     return picture
   }
+  // Under the 3D view the 2D map is not seen and its canvas is left blank (pins3d.ts paints the pins again from their
+  // layers); back in 2D, drawFixed runs again (its effect reads threeD) and they are painted. A plain flag, not threeD:
+  // read while Leaflet paints, inside whatever effect moved the map, a state would tie that effect to the 3D view.
+  let hidden2d = false
   const FixedPinMark = L.CircleMarker.extend({
     _updatePath(this: L.CircleMarker & { _renderer: { _ctx: CanvasRenderingContext2D }; _point: L.Point; _empty: () => boolean; options: { lozenge: boolean; fillColor: string; picture: HTMLImageElement } }) {
-      if (this._empty()) return
+      if (hidden2d || this._empty()) return
       paintFixed(this._renderer._ctx, this._point.x, this._point.y, this.options)
     },
   }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number }) => L.CircleMarker
@@ -1753,7 +1768,7 @@
   // The pins of the continent, where they lie on the map. Derived, so that what reads it right after the continent
   // changed (goTo, the ring of the label) sees the pins of the new one.
   const laid = $derived.by((): { pin: FixedPin; at: L.LatLng; zone: GameMap }[] => {
-    const zones = new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent === continent).map((m) => [m.area, m]))
+    const zones = zonesByArea(maps, continent)
     return fixed.flatMap((p) => {
       const zone = zones.get(p.area)
       return zone?.rect && serves(p, side) ? [{ pin: p, at: at(unitsOfPlace(zone.rect, p.x, p.y)), zone }] : []
@@ -1814,7 +1829,7 @@
     }
   }
   $effect(() => {
-    void [laid, inside, ...Object.values(layers), kindsOff, hideGrey, skills, marked, flights, travel]
+    void [laid, inside, threeD, ...Object.values(layers), kindsOff, hideGrey, skills, marked, flights, travel]
     drawFixed()
   })
 

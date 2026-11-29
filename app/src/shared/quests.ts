@@ -24,7 +24,7 @@ export interface QuestieShown {
   heads?: Record<number, string>
 }
 /** A quest in the log. */
-export interface ActiveQuest {
+interface ActiveQuest {
   id: number
   /** Ready to hand in. */
   done: boolean
@@ -47,10 +47,17 @@ export interface QuestPin {
   quests: string[]
   /** What each of them gives, by its line in quests: missing where nothing is known. */
   rewards?: Record<string, QuestReward>
+  /** How far each of them is, by its line in quests: only those of the log whose objectives the game words. */
+  objectives?: Record<string, QuestObjective[]>
+}
+/** An objective of a quest of the log as the game words it, with its count ("Gnoll Paw: 3/8"). */
+export interface QuestObjective {
+  text: string
+  done: boolean
 }
 
 /** Objectives laid as one pin: where, which, what they ask for, the quests they are for, and whether they are lit. */
-export interface ObjectiveGroup<T> {
+interface ObjectiveGroup<T> {
   x: number
   y: number
   of: T[]
@@ -76,7 +83,7 @@ export function objectiveGroups<T extends { x: number; y: number; p: QuestPin }>
 
 type Spot = { x: number; y: number }
 /** Where a quest's objectives are, as the game's map draws an area: rings of points (an area may be in pieces, and have holes). */
-export interface ObjectiveArea {
+interface ObjectiveArea {
   quest: string
   rings: Spot[][]
 }
@@ -266,4 +273,17 @@ export function headsFrom(v: unknown): Record<number, string> | undefined {
     else if (Number.isInteger(x) && head) heads[x as number] = head
   }
   return heads
+}
+
+/** The addon's section of how far each quest is, checked: by quest, its objectives as the game words them. An addon older than this sends none. */
+export function progressFrom(section: unknown): Record<number, QuestObjective[]> {
+  const rows = typeof section === 'object' && section ? (section as Record<string, unknown>).q : null, out: Record<number, QuestObjective[]> = {}
+  for (const row of Array.isArray(rows) ? rows : []) {
+    // The quest, then for each objective its words and 1 when it is done.
+    if (!Array.isArray(row) || !Number.isInteger(row[0])) continue
+    const objectives: QuestObjective[] = []
+    for (let i = 1; i + 1 < row.length; i += 2) if (typeof row[i] === 'string' && row[i]) objectives.push({ text: row[i] as string, done: row[i + 1] === 1 })
+    if (objectives.length) out[row[0] as number] = objectives
+  }
+  return out
 }

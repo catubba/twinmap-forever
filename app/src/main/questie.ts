@@ -5,7 +5,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import type { GameMap } from '../shared/maps'
 import { join } from 'node:path'
-import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, QuestPin, QuestReward } from '../shared/quests'
+import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, QuestObjective, QuestPin, QuestReward } from '../shared/quests'
 import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
 import { resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
@@ -99,7 +99,7 @@ export function cbor(buf: Buffer): unknown {
 export const at = (t: unknown, i: number): unknown => (Array.isArray(t) ? t[i - 1] : t && typeof t === 'object' ? (t as Record<string, unknown>)[i] : undefined)
 export const list = (t: unknown): unknown[] => (Array.isArray(t) ? t : t && typeof t === 'object' ? Object.values(t) : [])
 /** A table with its keys, as Lua has them: a list is keyed from 1 (the zones of Dun Morogh, zone 1, are written as one). */
-export const keyed = (t: unknown): [string, unknown][] => (Array.isArray(t) ? t.map((v, i): [string, unknown] => [String(i + 1), v]) : t && typeof t === 'object' ? Object.entries(t) : [])
+const keyed = (t: unknown): [string, unknown][] => (Array.isArray(t) ? t.map((v, i): [string, unknown] => [String(i + 1), v]) : t && typeof t === 'object' ? Object.entries(t) : [])
 
 // The fields QuestieDB has in other languages, by kind: field number -> its column in the language's block (its src/l10n/overlay.lua).
 const TRANSLATED: Record<Kind, Record<number, number>> = { Quest: { [QUEST.name]: 1 }, Npc: { [NPC.name]: 1, [NPC.sub]: 2 }, Object: { [OBJECT.name]: 1 }, Item: { [ITEM.name]: 1 } }
@@ -237,7 +237,7 @@ export function shops(db: Questie): Map<number, number[]> {
 }
 
 /** Every name the search looks through: NPCs, quests and items, each once for all that share it. */
-export interface SearchIndex { kind: Found['kind']; name: string; lower: string; ids: number[] }
+interface SearchIndex { kind: Found['kind']; name: string; lower: string; ids: number[] }
 
 export function searchIndex(db: Questie): SearchIndex[] {
   const index: SearchIndex[] = []
@@ -262,7 +262,7 @@ const SERVICE_WORDS: Record<ServiceLayer, string> = { flight: 'flight master tax
 const SERVICE_NOTES: Record<ServiceLayer, Key> = { flight: 'app.found.services.flight', inn: 'app.found.services.inn', vendors: 'app.found.services.vendor', repair: 'app.found.services.repair', trainers: 'app.found.services.trainer', bank: 'app.found.services.bank', auction: 'app.found.services.auction', stable: 'app.found.services.stable' }
 
 /** Every NPC that does something for a player, with the words that tell what: for the search by what one does. */
-export interface Doer { id: number; name: string; note: string; lower: string; side: string }
+interface Doer { id: number; name: string; note: string; lower: string; side: string }
 
 export function doerIndex(db: Questie): Doer[] {
   const doers: Doer[] = []
@@ -464,7 +464,7 @@ export function placed(db: Questie, kind: string, id: number): boolean {
 }
 
 /** How far, in yards, the player may meet an NPC from where QuestieDB has it before it counts as elsewhere (M15-F24). */
-export const NEAR_NPC = 25
+const NEAR_NPC = 25
 
 /** Every spot QuestieDB has for an NPC, by zone, in hundredths of the zone: its spawns and every point of its paths. */
 export function npcSpots(db: Questie, id: number): Places {
@@ -525,7 +525,7 @@ export function questLog(db: Questie, shown: QuestieShown): LogQuest[] {
  * many icons and where are Questie's own; QuestieDB gives the names: of the quest, and of who or
  * what stands there.
  */
-export function questPins(db: Questie, shown: QuestieShown, money: Map<number, number> = new Map()): QuestPin[] {
+export function questPins(db: Questie, shown: QuestieShown, money: Map<number, number> = new Map(), progress: Record<number, QuestObjective[]> = {}): QuestPin[] {
   type Who = ['Npc' | 'Object', number]
   const text = (v: unknown, or: string): string => (typeof v === 'string' && v ? v : or)
   const named = ([kind, id]: Who): string => text(db.get(kind, id, kind === 'Npc' ? NPC.name : OBJECT.name), kind === 'Npc' ? 'Someone' : 'Something')
@@ -579,6 +579,9 @@ export function questPins(db: Questie, shown: QuestieShown, money: Map<number, n
       const [xpLevel, xp] = db.xp.get(icon.quest) ?? [], copper = money.get(icon.quest)
       const reward: QuestReward = { ...(xp && xpLevel && xpLevel > 0 && { level: xpLevel, xp }), ...(copper && copper > 0 && { copper }) }
       if (reward.xp || reward.copper) pin.rewards = { ...pin.rewards, [quest]: reward }
+      // How far it is, as the game words it: on what is still to be done.
+      const far = type === 'objective' ? progress[icon.quest] : undefined
+      if (far) pin.objectives = { ...pin.objectives, [quest]: far }
     }
   }
   return [...pins.values()]

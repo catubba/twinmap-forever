@@ -31,7 +31,7 @@ end
 local function Gone() return Kept("marksGone") end
 local function New() return Kept("marksNew") end
 
-local function InRange(v) return type(v) == "number" and v >= 0 and v <= 100 end
+local InRange = ns.InRange
 
 local function Mark(value)
   if type(value) == "table" and type(value.m) == "number" and InRange(value.x) and InRange(value.y) then
@@ -56,6 +56,9 @@ function ns.EachMark(fn)
   for id, mark in pairs(fresh) do fn(mark, Followed(mark), false, id) end
   if target and not met then fn(target, true, false, false) end
 end
+
+-- Whether there is any flag of a mark to draw, before the point followed.
+function ns.AnyMark() return next(marks) ~= nil or next(fresh) ~= nil end
 
 local function Remove(flag)
   if flag.id then

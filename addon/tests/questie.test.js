@@ -10,13 +10,12 @@ function enterWorld(before) {
   const addon = loadAddon(DIR);
   if (before) addon.lua(before);
   addon.fire('PLAYER_LOGIN');
-  addon.lua('local ns = ...; ns.db.mode = "fast"');
   addon.fire('PLAYER_ENTERING_WORLD');
   return addon;
 }
 // A section cut in several blocks, put back together: the last whole one.
 function section(addon, name) {
-  const parts = addon.strips().map(decodeStrip).filter((b) => b.section === name);
+  const parts = addon.plain().map(decodeStrip).filter((b) => b.section === name);
   const last = parts.at(-1);
   if (!last) return undefined;
   const whole = parts.filter((b) => b.version === last.version);
@@ -117,15 +116,15 @@ test('a long list is cut in several blocks, and the position still goes out betw
   addon.run(12);
   const told = section(addon, 'questie');
   assert.equal((told.icons.a.length + told.icons.o.length) / 4, 400);
-  const blocks = addon.strips().map(decodeStrip);
+  const blocks = addon.plain().map(decodeStrip);
   const first = blocks.findIndex((b) => b.section === 'questie'), last = blocks.findLastIndex((b) => b.section === 'questie' && b.version === blocks[first].version);
   assert.ok(blocks[first].total > 1, 'one block was enough');
   addon.lua('GAME.x = 0.5');
-  const before = addon.strips().length;
+  const before = addon.plain().length;
   addon.lua('Icon(5000, "available", 12, 1, 1)');
   addon.lua('GAME.x = 0.6');
   addon.run(6);
-  const after = addon.strips().slice(before).map(decodeStrip);
+  const after = addon.plain().slice(before).map(decodeStrip);
   const from = after.findIndex((b) => b.section === 'questie'), to = after.findLastIndex((b) => b.section === 'questie');
   assert.ok(last > first && to > from);
 });
@@ -133,7 +132,7 @@ test('a long list is cut in several blocks, and the position still goes out betw
 test('on a window 2560 wide, six hundred icons take under two seconds to cross', () => {
   const addon = enterWorld('GAME.width = 2560 ' + QUESTIE + many(600));
   addon.run(12);
-  const blocks = addon.strips().map(decodeStrip).filter((b) => b.section === 'questie');
+  const blocks = addon.plain().map(decodeStrip).filter((b) => b.section === 'questie');
   // A block and its negative stay up 50 ms each (the addon's defaults): a tenth of a second a block.
   const seconds = blocks[0].total * 0.1;
   assert.ok(seconds < 2, `${blocks[0].total} blocks, ${seconds} s`);
@@ -144,7 +143,7 @@ test('on a window 2560 wide, six hundred icons take under two seconds to cross',
 const LOG = `
   COMPLETE = { [12] = true }
   ROWS = { { header = true, title = "Elwynn Forest" }, { id = 12 }, { id = 102 }, { header = true, title = "Warrior" }, { id = 7 } }
-  OBJECTIVES = { [102] = { { type = "monster", finished = true }, { type = "item", finished = false } }, [12] = { { type = "object", finished = true } }, [7] = { { type = "event", finished = false } } }
+  OBJECTIVES = { [102] = { { type = "monster", finished = true, text = "Kobold slain: 10/10" }, { type = "item", finished = false, text = "Gnoll Paw: 3/8" } }, [12] = { { type = "object", finished = true, text = "" } }, [7] = { { type = "event", finished = false } } }
 `;
 const MODERN = `
   C_QuestLog = {
@@ -169,6 +168,17 @@ test('without Questie the game\'s own log goes out: each quest, whether it is do
     assert.deepEqual(section(addon, 'quests'), TOLD);
     assert.equal(section(addon, 'questie'), undefined);
   }
+});
+
+test('how far each quest is goes out as the game words it, with Questie and without; an objective with no words is left out', () => {
+  for (const api of [MODERN, LEGACY, MODERN + QUESTIE.replace(/C_QuestLog = [^\n]+\n/, '') + ICONS]) {
+    const addon = enterWorld(LOG + api);
+    addon.run(12);
+    assert.deepEqual(section(addon, 'objectives'), { q: [[102, 'Kobold slain: 10/10', 1, 'Gnoll Paw: 3/8', 0]] });
+  }
+  const none = enterWorld('C_QuestLog = nil');
+  none.run(12);
+  assert.equal(section(none, 'objectives'), undefined);
 });
 
 test('with Questie running the log is left to it', () => {

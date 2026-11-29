@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { expect, test } from 'vitest'
-import { logFrom, shownFrom } from '../shared/quests'
+import { logFrom, progressFrom, shownFrom } from '../shared/quests'
 import { gameItemFacts, shopRows } from '../shared/items'
 import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-files'
 import { sentKeys } from './keys'
@@ -225,6 +225,17 @@ test('the search finds NPCs, quests and items by name, each on a place of the ma
   expect(told('nowhere')).toEqual([])
   expect(told('  ')).toEqual([])
   expect(search(db, index, 'e', 3)).toHaveLength(3)
+})
+
+test('a pin of what is still to find carries how far its quests are, as the game words them; one to take or hand in does not', () => {
+  const db = openQuestie(game(LINES))!
+  const far = progressFrom({ q: [[8, 'Cellar Rat slain: 3/10', 0, 'Rat Tail: 5/5', 1], [7, '', 0], ['x', 'nonsense', 0], [10]] })
+  expect(far).toEqual({ 8: [{ text: 'Cellar Rat slain: 3/10', done: false }, { text: 'Rat Tail: 5/5', done: true }] })
+  const pins = questPins(db, shown({ objective: [[8, 40, 33, 44], [10, 40, 61.5, 30]], turnin: [[8, 12, 42.5, 65.25]] }, [{ id: 8, targets: ['m_103'] }, { id: 10, targets: [] }]), new Map(), far)
+  expect(pins.find((p) => p.name === 'Road Warden')!.objectives).toEqual({ 'Rats in the Cellar': far[8] })
+  expect(pins.filter((p) => p.objectives).length).toBe(1)
+  // An addon older than this sends none: the pins are as before.
+  expect(progressFrom(undefined)).toEqual({})
 })
 
 test('what comes off the strip is checked before it is used', () => {

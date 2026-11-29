@@ -19,11 +19,7 @@ local SAY_EVERY = 3
 local SAY_INSIDE, SAY_AGAIN = 1.5, 5
 local FRESH = 8 -- seconds a place told by a companion is believed over the one the game gives
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-local function IsSecret(v) return issecretvalue and issecretvalue(v) end
-local function Num(v) if type(v) == "number" and not IsSecret(v) then return v end end
-local function Str(v) if type(v) == "string" and not IsSecret(v) then return v end end
+local Try, IsSecret, Num, Str = ns.Try, ns.IsSecret, ns.Num, ns.Str
 local ROLES = { TANK = "T", HEALER = "H", DAMAGER = "D" }
 local function Percent(v) return math.floor(v * 10000 + 0.5) / 100 end
 
@@ -50,7 +46,6 @@ local had = false -- the app holds companions: it is to be told when there are n
 -- ponytail: an app closed inside a dungeon leaves its last place here, told until the way out. A
 -- time in the part, checked here, if that shows.
 local here
-ns.receivers = ns.receivers or {} -- Inbox.lua, which calls them, is loaded after this file
 ns.receivers.here = function(value)
   here = type(value) == "table" and Num(value.i) and Num(value.x) and Num(value.y) and value or nil
 end
@@ -62,7 +57,7 @@ local function Say(now)
   local text, wait
   if map then
     text, wait = ("1 %d %.2f %.2f"):format(map, x, y), SAY_EVERY
-  elseif here and select(8, Try(GetInstanceInfo)) == here.i then
+  elseif here and select(3, ns.Instance()) == here.i then
     text, wait = ("2 %d %.1f %.1f %d"):format(here.i, here.x, here.y, Num(here.l) or 0), SAY_INSIDE
     if text == said and now < saidAt + SAY_AGAIN then return end
     said = nil
@@ -75,12 +70,12 @@ end
 local frame = CreateFrame("Frame")
 -- The group hears where the character is whatever the strip does: paused, it still does. Looked at
 -- twice a second, as the section "group" was before.
-local sayAt = 0
-frame:SetScript("OnUpdate", function()
-  local now = GetTime()
-  if not ns.ready or now < sayAt then return end
-  sayAt = now + 0.5
-  Say(now)
+local sinceSay = 0.5
+frame:SetScript("OnUpdate", function(_, elapsed)
+  sinceSay = sinceSay + elapsed
+  if not ns.ready or sinceSay < 0.5 then return end
+  sinceSay = 0
+  Say(GetTime())
 end)
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("CHAT_MSG_ADDON")

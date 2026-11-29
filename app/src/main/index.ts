@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, shell } from 'electron'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { writeAtomic } from './atomic'
 import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { hostname, userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -10,7 +11,7 @@ import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type Por
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
 import { ITEMS_FILE } from '../shared/items'
 import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
-import { headsFrom, logFrom, shownFrom, type QuestsStatus } from '../shared/quests'
+import { headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
 import { tipsFrom, type ItemSources, type Tips } from '../shared/tips'
 import { groupFrom } from '../shared/group'
@@ -70,10 +71,18 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'twinmap', privileges: { standar
 
 // The game folder: the one the player picked, else the one of the game that is running, else the
 // one the game's installer wrote down. TWINMAP_GAME, for trials, is looked at alone (a folder with no game in it: none found).
+// Each is looked at only when the one before gives none, and the installer's word (reg.exe on Windows) once a minute at most.
+const INSTALL_ASKED_EVERY = 60_000
+let installAskedAt = -Infinity
 function findGameFolder(picked: string | undefined): string | null {
   if (process.env.TWINMAP_GAME !== undefined) return gameFolderFrom([process.env.TWINMAP_GAME])
+  const found = gameFolderFrom([picked ?? null])
+  if (found) return found
   const running = findGameWindow()
-  return gameFolderFrom([picked ?? null, running === null ? null : programOf(running), ...gameInstallPaths()])
+  if (running !== null) return gameFolderFrom([programOf(running)])
+  if (Date.now() - installAskedAt < INSTALL_ASKED_EVERY) return null
+  installAskedAt = Date.now()
+  return gameFolderFrom(gameInstallPaths())
 }
 
 // Makes the map tiles from the game's files, once per build of the game, and keeps the latest word on it.
@@ -104,12 +113,16 @@ function startTiles(gameFolder: string | null): { status: () => TilesStatus; ite
     for (const answer of items.get(told.asked) ?? []) answer(told.made)
     items.delete(told.asked)
   })
+  // The pictures still awaited when the thread is gone: none made.
+  const unmade = (): void => {
+    for (const answers of items.values()) for (const answer of answers) answer(false)
+    items.clear()
+  }
   worker.on('error', (e) => {
     fault(`map: worker stopped: ${describe(e)}`)
     status = { state: 'failed', message: e instanceof Error ? e.message : String(e) }
     settle()
-    for (const answers of items.values()) for (const answer of answers) answer(false)
-    items.clear()
+    unmade()
   })
   const item = (kind: Picture, id: number): Promise<boolean> =>
     new Promise((answer) => {
@@ -123,8 +136,28 @@ function startTiles(gameFolder: string | null): { status: () => TilesStatus; ite
     void worker.terminate()
     for (const go of waiting) go()
     waiting = []
+    unmade()
   }
   return { status: () => status, item, settled, stop }
+}
+
+// Askings of a worker thread, each waiting under its number for the answer that carries it.
+function numbered<E>(): { add: (waiting: E) => number; take: (id: number) => E | undefined; drain: () => E[] } {
+  const waiting = new Map<number, E>()
+  let last = 0
+  return {
+    add: (e) => (waiting.set(++last, e), last),
+    take: (id) => {
+      const e = waiting.get(id)
+      waiting.delete(id)
+      return e
+    },
+    drain: () => {
+      const all = [...waiting.values()]
+      waiting.clear()
+      return all
+    },
+  }
 }
 
 // The quests on the map: the player's QuestieDB is opened once, and asked for the pins of what
@@ -132,91 +165,83 @@ function startTiles(gameFolder: string | null): { status: () => TilesStatus; ite
 function startQuests(
   gameFolder: string | null,
   tell: (status: QuestsStatus) => void,
-): { show: (section: unknown, log?: unknown) => void; search: (typed: string) => Promise<Found[]>; sources: (item: number) => Promise<ItemSources>; placed: (asks: Ask[], maps: string | null) => Promise<boolean[]>; stop: () => void } {
+): { show: (section: unknown, log?: unknown, objectives?: unknown) => void; search: (typed: string) => Promise<Found[]>; sources: (item: number) => Promise<ItemSources>; placed: (asks: Ask[], maps: string | null) => Promise<boolean[]>; stop: () => void } {
   const NONE: ItemSources = { sold: [], drops: [], found: [] }
   const ALL = (asks: Ask[]): Promise<boolean[]> => Promise.resolve(asks.map(() => true))
   if (!gameFolder) return { show: () => {}, search: () => Promise.resolve([]), sources: () => Promise.resolve(NONE), placed: ALL, stop: () => {} }
   const worker = startQuestieWorker({ workerData: { gameFolder, lang: langNow() } })
   // A search waits for the answer that carries its number.
-  const asked = new Map<number, (found: Found[]) => void>(), askedSources = new Map<number, (sources: ItemSources) => void>(), askedPlaced = new Map<number, { answer: (placed: boolean[]) => void; fail: (why: Error) => void }>()
+  const asked = numbered<(found: Found[]) => void>(), askedSources = numbered<(sources: ItemSources) => void>(), askedPlaced = numbered<{ answer: (placed: boolean[]) => void; fail: (why: Error) => void }>()
   let dead = false
-  let searches = 0
   const post = (message: Asked): void => worker.postMessage(message)
   worker.on('message', (told: QuestsStatus | Answer | Sources | Placed) => {
-    if ('placed' in told) return void (askedPlaced.get(told.id)?.answer(told.placed), askedPlaced.delete(told.id))
-    if ('sources' in told) return void (askedSources.get(told.id)?.(told.sources), askedSources.delete(told.id))
+    if ('placed' in told) return void askedPlaced.take(told.id)?.answer(told.placed)
+    if ('sources' in told) return void askedSources.take(told.id)?.(told.sources)
     if (!('found' in told)) return tell(told)
-    asked.get(told.id)?.(told.found)
-    asked.delete(told.id)
+    asked.take(told.id)?.(told.found)
   })
+  // The thread gone, stopped or fallen over: what was asked of it is answered with nothing found.
+  const gone = (): void => {
+    for (const answer of asked.drain()) answer([])
+    for (const answer of askedSources.drain()) answer(NONE)
+    // What QuestieDB has cannot be told: the sessions wait in the game's file for the app to open again.
+    dead = true
+    for (const { fail } of askedPlaced.drain()) fail(new Error('QuestieDB could not be read'))
+  }
   worker.on('error', (e) => {
     fault(`quests: worker stopped: ${describe(e)}`)
     tell({ questie: null, pins: [], fixed: [] }) // no quests on the map; the rest of the app goes on
-    for (const answer of asked.values()) answer([])
-    for (const answer of askedSources.values()) answer(NONE)
-    // What QuestieDB has cannot be told: the sessions wait in the game's file for the app to open again.
-    dead = true
-    for (const { fail } of askedPlaced.values()) fail(new Error('QuestieDB could not be read'))
-    askedPlaced.clear()
-    asked.clear()
-    askedSources.clear()
+    gone()
   })
   let last = ''
   return {
-    // log: the game's own log, which the addon sends where Questie is not running.
-    show: (section, log) => {
-      const told = JSON.stringify([section ?? null, log ?? null])
+    // log: the game's own log, which the addon sends where Questie is not running. objectives: how far each quest is.
+    show: (section, log, objectives) => {
+      const told = JSON.stringify([section ?? null, log ?? null, objectives ?? null])
       if (told === last) return
       last = told
-      const own = section ? null : logFrom(log), heads = own && headsFrom((log as { heads?: unknown }).heads)
-      post(own ? { log: own, ...(heads && { heads }) } : { shown: shownFrom(section) })
+      const own = section ? null : logFrom(log), progress = progressFrom(objectives), heads = own && headsFrom((log as { heads?: unknown }).heads)
+      post(own ? { log: own, progress, ...(heads && { heads }) } : { shown: shownFrom(section), progress })
     },
-    search: (typed) =>
-      new Promise((answer) => {
-        asked.set(++searches, answer)
-        post({ search: typed, id: searches })
-      }),
-    sources: (item) =>
-      new Promise((answer) => {
-        askedSources.set(++searches, answer)
-        post({ sources: item, id: searches })
-      }),
+    search: (typed) => new Promise((answer) => post({ search: typed, id: asked.add(answer) })),
+    sources: (item) => new Promise((answer) => post({ sources: item, id: askedSources.add(answer) })),
     placed: (asks, maps) =>
       new Promise((answer, fail) => {
         if (dead) return fail(new Error('QuestieDB could not be read'))
-        askedPlaced.set(++searches, { answer, fail })
-        post({ placed: asks, id: searches, maps })
+        post({ placed: asks, id: askedPlaced.add({ answer, fail }), maps })
       }),
-    stop: () => void worker.terminate(),
+    stop: () => {
+      void worker.terminate()
+      gone()
+    },
   }
 }
 
 // The ways on foot: found on a thread of its own, each asking answered under its number.
 function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promise<WalkPath>; far: (ask: FarAsk) => Promise<Far>; track: (ask: TrackAsk) => Promise<Floors>; plan: (work: PlanWork) => Promise<PlanLeg[] | null>; stop: () => void } {
   const worker = startWalkWorker({ workerData: { gameFolder, shipped: navFolder() } })
-  const asked = new Map<number, (path: WalkPath | Far | Floors | PlanLeg[]) => void>()
-  let asks = 0
-  worker.on('message', (told: { id: number; path: WalkPath | Far | Floors | PlanLeg[] }) => {
-    asked.get(told.id)?.(told.path)
-    asked.delete(told.id)
-  })
+  const asked = numbered<(path: WalkPath | Far | Floors | PlanLeg[]) => void>()
+  worker.on('message', (told: { id: number; path: WalkPath | Far | Floors | PlanLeg[] }) => asked.take(told.id)?.(told.path))
+  // The thread gone: no line on the map, distances as the crow flies; the rest of the app goes on.
+  const gone = (): void => {
+    for (const answer of asked.drain()) answer(null)
+  }
   worker.on('error', (e) => {
     fault(`walk: worker stopped: ${describe(e)}`)
-    for (const answer of asked.values()) answer(null) // no line on the map, distances as the crow flies; the rest of the app goes on
-    asked.clear()
+    gone()
   })
   const ask = <T extends WalkPath | Far | Floors | PlanLeg[]>(what: WalkAsk | FarAsk | TrackAsk | PlanWork): Promise<T | null> =>
-    new Promise((answer) => {
-      asked.set(++asks, answer as (path: WalkPath | Far | Floors | PlanLeg[]) => void)
-      worker.postMessage({ id: asks, ask: what })
-    })
+    new Promise((answer) => worker.postMessage({ id: asked.add(answer as (path: WalkPath | Far | Floors | PlanLeg[]) => void), ask: what }))
   return {
     find: (what) => ask<WalkPath>(what),
     far: async (what) => (await ask<Far>(what)) ?? what.to.map(() => null),
     track: (what) => ask<Floors>(what),
     // The journey to a point without Shortest Path (shared/plan.ts), with the travel.json of the map shown.
     plan: (work) => ask<PlanLeg[]>(work),
-    stop: () => void worker.terminate(),
+    stop: () => {
+      void worker.terminate()
+      gone()
+    },
   }
 }
 
@@ -268,9 +293,23 @@ function macButtons(win: BrowserWindow): void {
       shown = want
     }
   }
-  const timer = setInterval(check, 100)
-  win.on('closed', () => clearInterval(timer))
-  check()
+  // Polled only while the window can be seen: hidden or in the Dock, nothing to show.
+  let timer: ReturnType<typeof setInterval> | undefined
+  const rest = (): void => {
+    clearInterval(timer)
+    timer = undefined
+  }
+  const watch = (): void => {
+    rest()
+    timer = setInterval(check, 100)
+    check()
+  }
+  win.on('hide', rest)
+  win.on('minimize', rest)
+  win.on('show', watch)
+  win.on('restore', watch)
+  win.on('closed', rest)
+  watch()
 }
 
 function createWindow(): void {
@@ -433,6 +472,15 @@ function createWindow(): void {
     process.env.TWINMAP_SAMPLES?.replace(/sample$/, 'errors'),
   )
   let walks = startWalks(gameFolder)
+  // Another game folder, picked or found after the start: what reads the game's files starts again on it.
+  const readGame = (): void => {
+    tiles.stop()
+    tiles = startTiles(gameFolder)
+    quests.stop()
+    quests = startQuests(gameFolder, tellQuests)
+    walks.stop()
+    walks = startWalks(gameFolder)
+  }
   // A file of the map, for the window and for a phone on the home network alike.
   // The pictures of the characters (shared/portrait.ts): a PNG each beside the settings, named by the letters of the character's name.
   const portraitsFolder = join(app.getPath('userData'), 'portraits')
@@ -507,8 +555,7 @@ function createWindow(): void {
     if (JSON.stringify(now) === JSON.stringify(kept)) return
     kept = now
     try {
-      writeFileSync(`${keptFile}.new`, JSON.stringify(kept))
-      renameSync(`${keptFile}.new`, keptFile)
+      writeAtomic(keptFile, JSON.stringify(kept))
     } catch {
       // kept for this run only
     }
@@ -549,12 +596,7 @@ function createWindow(): void {
     if (found !== gameFolder) {
       gameFolder = found
       channel = null
-      tiles.stop()
-      tiles = startTiles(found)
-      quests.stop()
-      quests = startQuests(found, tellQuests)
-      walks.stop()
-      walks = startWalks(found)
+      readGame()
     }
     return null
   })
@@ -606,6 +648,7 @@ function createWindow(): void {
   let lanWord: SetupStatus['lan'] = null
   const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}) })
   const lanUrl = async (): Promise<void> => {
+    if (!lan) return
     const address = await homeAddress()
     if (lan) lanWord = address ? { url: `http://${address}:${LAN_PORT}/?k=${settings.lanCode}` } : { error: t('app.main.noNetwork') }
   }
@@ -673,8 +716,7 @@ function createWindow(): void {
   win.webContents.on('did-finish-load', tellSheets)
   const writeSheets = (): void => {
     try {
-      writeFileSync(`${sheetsFile}.new`, JSON.stringify(sheets))
-      renameSync(`${sheetsFile}.new`, sheetsFile)
+      writeAtomic(sheetsFile, JSON.stringify(sheets))
     } catch {
       // kept for this run only: the addon is told all the same, and sends again what is lost when the app opens next
     }
@@ -699,8 +741,7 @@ function createWindow(): void {
     if (!Object.keys(news).some((key) => JSON.stringify(tips[key]) !== JSON.stringify(news[key]))) return
     tips = { ...tips, ...news }
     try {
-      writeFileSync(`${tipsFile}.new`, JSON.stringify(tips))
-      renameSync(`${tipsFile}.new`, tipsFile)
+      writeAtomic(tipsFile, JSON.stringify(tips))
     } catch {
       // kept for this run only
     }
@@ -765,14 +806,14 @@ function createWindow(): void {
   const keepPortraits = (now: Portraits): void => {
     portraits = now
     try {
-      writeFileSync(`${portraitsFile}.new`, JSON.stringify(portraits))
-      renameSync(`${portraitsFile}.new`, portraitsFile)
+      writeAtomic(portraitsFile, JSON.stringify(portraits))
     } catch {
       // kept for this run only
     }
     tellPortraits()
   }
   const PORTRAIT_EVERY = 250 // ms between two looks at whether a picture is to be taken
+  const PORTRAIT_AGAIN = 60_000 // ms before a picture that could not be written is taken again
   let portraitLooked = 0, portraitAwaited = false
   const lookPortrait = (state: LinkSnapshot['state'], now: number): void => {
     if (portraitAwaited || now - portraitLooked < PORTRAIT_EVERY) return
@@ -788,7 +829,8 @@ function createWindow(): void {
         mkdirSync(portraitsFolder, { recursive: true })
         writeFileSync(portraitFile(box.key), encodePng(rgb, cut.width, cut.height))
       } catch {
-        return
+        portraitLooked = now + PORTRAIT_AGAIN // a folder that cannot be written: not read off the screen again four times a second
+        return record.say('portrait: not written')
       }
       if (retake === box.key) retake = null
       record.say(`portrait taken${how}`) // never whose
@@ -937,9 +979,18 @@ function createWindow(): void {
     writeSettings(settingsFile, settings)
     setup = lookSetup()
   })
+  // Another language spoken here: QuestieDB's thread, which writes the notes of the search, opens again in it.
+  const speak = (code: unknown): string => {
+    const was = langNow(), now = setLang(code)
+    if (now !== was) {
+      quests.stop()
+      quests = startQuests(gameFolder, tellQuests)
+    }
+    return now
+  }
   // A language chosen in the settings: kept, spoken here at once, and the pages load again in it (App.svelte).
   ipcMain.handle('set-lang', (_event, code: unknown) => {
-    settings.lang = setLang(code)
+    settings.lang = speak(code)
     settings.langAsked = true
     writeSettings(settingsFile, settings)
     setup = lookSetup()
@@ -963,7 +1014,7 @@ function createWindow(): void {
   ipcMain.handle('lang-asked', (_event, code: unknown) => {
     askLang = false
     settings.langAsked = true
-    settings.lang = setLang(offered(code) ? code : 'enUS')
+    settings.lang = speak(offered(code) ? code : 'enUS')
     writeSettings(settingsFile, settings)
     setup = lookSetup()
   })
@@ -1002,7 +1053,7 @@ function createWindow(): void {
     event.preventDefault()
   })
   const look = setInterval(() => {
-    if (!gameFolder && (gameFolder = findGameFolder(settings.gameFolder))) quests = startQuests(gameFolder, tellQuests) // the game may be started after the app
+    if (!gameFolder && (gameFolder = findGameFolder(settings.gameFolder))) readGame() // the game may be started after the app
     if (gameFolder && tiles.status().state === 'no-game') tiles = startTiles(gameFolder)
     setup = lookSetup()
     // The record: each of these is written when it changes, not every two seconds.
@@ -1080,9 +1131,9 @@ function createWindow(): void {
         }
       }
     }
-    if ([quests, sections.questie, sections.quests].some((x, i) => x !== questsSeen[i])) {
-      questsSeen = [quests, sections.questie, sections.quests]
-      quests.show(sections.questie, sections.quests)
+    if ([quests, sections.questie, sections.quests, sections.objectives].some((x, i) => x !== questsSeen[i])) {
+      questsSeen = [quests, sections.questie, sections.quests, sections.objectives]
+      quests.show(sections.questie, sections.quests, sections.objectives)
     }
     if (sections.kills !== killsSeen) bosses.kills((killsSeen = sections.kills), now)
     if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))
@@ -1165,7 +1216,9 @@ function createWindow(): void {
   }
 
   // The measures of a live session, for whoever tunes the link: read, lost, processor.
+  // Written when it says something new, and while the game is read once a minute all the same; the square only when it is a new one.
   const logFile = join(app.getPath('userData'), 'link-measures.json')
+  let logged = '', loggedAt = 0, seenLogged: unknown = null
   const log = setInterval(() => {
     const s = link.snapshot(), seen = link.inside()
     const measures = {
@@ -1184,8 +1237,16 @@ function createWindow(): void {
       // Inside a dungeon: what the last look at the minimap came to, and beside this file the square of the screen it looked at.
       inside: seen?.report ?? null,
     }
-    void writeFile(logFile, JSON.stringify(measures, null, 1)).catch(() => {})
-    if (seen?.seen) void writeFile(join(app.getPath('userData'), 'minimap-seen.png'), encodePng(seen.seen.rgb, seen.seen.size, seen.seen.size)).catch(() => {})
+    const now = Date.now(), saying = JSON.stringify({ ...measures, at: 0, seconds: 0, reads: 0, cpuPercent: 0 })
+    if (saying !== logged || (s.game === 'open' && !s.paused && now - loggedAt >= 60_000)) {
+      logged = saying
+      loggedAt = now
+      void writeFile(logFile, JSON.stringify(measures, null, 1)).catch(() => {})
+    }
+    if (seen?.seen && seen.seen !== seenLogged) {
+      seenLogged = seen.seen
+      void writeFile(join(app.getPath('userData'), 'minimap-seen.png'), encodePng(seen.seen.rgb, seen.seen.size, seen.seen.size)).catch(() => {})
+    }
   }, LOG_EVERY)
 
   win.on('closed', () => {

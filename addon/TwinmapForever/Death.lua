@@ -13,10 +13,7 @@ local _, ns = ...
 local TOLD = 60 -- seconds "alive again" is said for; the app takes a death not told again for a while for over
 local SETTLE = 1 -- seconds a ghost stands before its place is taken for the graveyard: released, the map may settle a moment later
 
-local function Ok(ok, ...) if ok then return ... end end
-local function Try(f, ...) if f then return Ok(pcall(f, ...)) end end
-local function IsSecret(v) return issecretvalue and issecretvalue(v) end
-local function Num(v) if type(v) == "number" and not IsSecret(v) then return v end end
+local Try, Num = ns.Try, ns.Num
 local function Round(v) return math.floor(v * 100 * 100 + 0.5) / 100 end -- a fraction of a map to percent, two decimals
 
 local function Here()
@@ -52,7 +49,7 @@ local function Build()
   if not d or d.aliveAt then d = {} end
   if ns.db then ns.db.dead = d end
   local ghost = Try(UnitIsGhost, "player") == true
-  local _, kind, _, _, _, _, _, id = Try(GetInstanceInfo)
+  local _, kind, id = ns.Instance()
   if not ghost and (kind == "party" or kind == "raid") and Num(id) then d.inst = id end
   if ghost then
     local now = GetTime()
