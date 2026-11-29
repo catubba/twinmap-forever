@@ -70,10 +70,18 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'twinmap', privileges: { standar
 
 // The game folder: the one the player picked, else the one of the game that is running, else the
 // one the game's installer wrote down. TWINMAP_GAME, for trials, is looked at alone (a folder with no game in it: none found).
+// Each is looked at only when the one before gives none, and the installer's word (reg.exe on Windows) once a minute at most.
+const INSTALL_ASKED_EVERY = 60_000
+let installAskedAt = -Infinity
 function findGameFolder(picked: string | undefined): string | null {
   if (process.env.TWINMAP_GAME !== undefined) return gameFolderFrom([process.env.TWINMAP_GAME])
+  const found = gameFolderFrom([picked ?? null])
+  if (found) return found
   const running = findGameWindow()
-  return gameFolderFrom([picked ?? null, running === null ? null : programOf(running), ...gameInstallPaths()])
+  if (running !== null) return gameFolderFrom([programOf(running)])
+  if (Date.now() - installAskedAt < INSTALL_ASKED_EVERY) return null
+  installAskedAt = Date.now()
+  return gameFolderFrom(gameInstallPaths())
 }
 
 // Makes the map tiles from the game's files, once per build of the game, and keeps the latest word on it.
@@ -629,6 +637,7 @@ function createWindow(): void {
   let lanWord: SetupStatus['lan'] = null
   const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}) })
   const lanUrl = async (): Promise<void> => {
+    if (!lan) return
     const address = await homeAddress()
     if (lan) lanWord = address ? { url: `http://${address}:${LAN_PORT}/?k=${settings.lanCode}` } : { error: t('app.main.noNetwork') }
   }
@@ -1199,7 +1208,9 @@ function createWindow(): void {
   }
 
   // The measures of a live session, for whoever tunes the link: read, lost, processor.
+  // Written when it says something new, and while the game is read once a minute all the same; the square only when it is a new one.
   const logFile = join(app.getPath('userData'), 'link-measures.json')
+  let logged = '', loggedAt = 0, seenLogged: unknown = null
   const log = setInterval(() => {
     const s = link.snapshot(), seen = link.inside()
     const measures = {
@@ -1218,8 +1229,16 @@ function createWindow(): void {
       // Inside a dungeon: what the last look at the minimap came to, and beside this file the square of the screen it looked at.
       inside: seen?.report ?? null,
     }
-    void writeFile(logFile, JSON.stringify(measures, null, 1)).catch(() => {})
-    if (seen?.seen) void writeFile(join(app.getPath('userData'), 'minimap-seen.png'), encodePng(seen.seen.rgb, seen.seen.size, seen.seen.size)).catch(() => {})
+    const now = Date.now(), saying = JSON.stringify({ ...measures, at: 0, seconds: 0, reads: 0, cpuPercent: 0 })
+    if (saying !== logged || (s.game === 'open' && !s.paused && now - loggedAt >= 60_000)) {
+      logged = saying
+      loggedAt = now
+      void writeFile(logFile, JSON.stringify(measures, null, 1)).catch(() => {})
+    }
+    if (seen?.seen && seen.seen !== seenLogged) {
+      seenLogged = seen.seen
+      void writeFile(join(app.getPath('userData'), 'minimap-seen.png'), encodePng(seen.seen.rgb, seen.seen.size, seen.seen.size)).catch(() => {})
+    }
   }, LOG_EVERY)
 
   win.on('closed', () => {
