@@ -1508,7 +1508,13 @@
       sight.disconnect()
       sized.disconnect()
       clearTimeout(laying)
+      clearTimeout(tying)
       cancelAnimationFrame(gliding)
+      // The 3D view goes with the map: its loop stopped and its WebGL let go. A map that comes back makes its own.
+      terrain?.dispose()
+      pins3d?.clear()
+      names3d?.clear()
+      compass?.dispose()
       map = undefined
       made.remove()
     }
