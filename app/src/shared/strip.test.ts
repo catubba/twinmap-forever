@@ -227,3 +227,17 @@ test('rows read off the real game at 1920 by 1080 on a monitor of 2560 hold a st
     expect(['c71b01', '38e4fe']).toContain(parseInt(bits.slice(0, 24), 2).toString(16))
   }
 })
+
+test('a section sent again the same stays the object it was, with the time it came again', () => {
+  const game = createGame()
+  let id = 0
+  const send = (text: string, version: number, now: number): void => game.feed({ kind: 'block', id: ++id, negative: false, section: 'sheet', version, part: 1, total: 1, text }, now)
+  send('{"rev":3}', 1, 1000)
+  const first = game.state.sections.sheet
+  send('{"rev":3}', 2, 2000)
+  expect(game.state.sections.sheet).toBe(first)
+  expect(game.state.updatedAt.sheet).toBe(2000)
+  send('{"rev":4}', 3, 3000)
+  expect(game.state.sections.sheet).toEqual({ rev: 4 })
+  expect(game.state.sections.sheet).not.toBe(first)
+})
