@@ -121,6 +121,7 @@ export default {
     quests: 'Quests',
     nearby: 'In der Nähe',
     availableHere: 'Hier verfügbar',
+    otherQuests: 'Anderes',
     handIn: 'Abgeben',
     lessXpAt: 'weniger EP ab St. {level}',
     lessXp: 'weniger EP',

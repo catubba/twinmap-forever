@@ -134,6 +134,7 @@ export default {
     quests: 'Задания',
     nearby: 'Рядом',
     availableHere: 'Доступно здесь',
+    otherQuests: 'Другое',
     handIn: 'Сдать',
     lessXpAt: 'меньше опыта с Ур. {level}',
     lessXp: 'меньше опыта',
