@@ -104,12 +104,16 @@ function startTiles(gameFolder: string | null): { status: () => TilesStatus; ite
     for (const answer of items.get(told.asked) ?? []) answer(told.made)
     items.delete(told.asked)
   })
+  // The pictures still awaited when the thread is gone: none made.
+  const unmade = (): void => {
+    for (const answers of items.values()) for (const answer of answers) answer(false)
+    items.clear()
+  }
   worker.on('error', (e) => {
     fault(`map: worker stopped: ${describe(e)}`)
     status = { state: 'failed', message: e instanceof Error ? e.message : String(e) }
     settle()
-    for (const answers of items.values()) for (const answer of answers) answer(false)
-    items.clear()
+    unmade()
   })
   const item = (kind: Picture, id: number): Promise<boolean> =>
     new Promise((answer) => {
@@ -123,6 +127,7 @@ function startTiles(gameFolder: string | null): { status: () => TilesStatus; ite
     void worker.terminate()
     for (const go of waiting) go()
     waiting = []
+    unmade()
   }
   return { status: () => status, item, settled, stop }
 }
@@ -149,9 +154,8 @@ function startQuests(
     asked.get(told.id)?.(told.found)
     asked.delete(told.id)
   })
-  worker.on('error', (e) => {
-    fault(`quests: worker stopped: ${describe(e)}`)
-    tell({ questie: null, pins: [], fixed: [] }) // no quests on the map; the rest of the app goes on
+  // The thread gone, stopped or fallen over: what was asked of it is answered with nothing found.
+  const gone = (): void => {
     for (const answer of asked.values()) answer([])
     for (const answer of askedSources.values()) answer(NONE)
     // What QuestieDB has cannot be told: the sessions wait in the game's file for the app to open again.
@@ -160,6 +164,11 @@ function startQuests(
     askedPlaced.clear()
     asked.clear()
     askedSources.clear()
+  }
+  worker.on('error', (e) => {
+    fault(`quests: worker stopped: ${describe(e)}`)
+    tell({ questie: null, pins: [], fixed: [] }) // no quests on the map; the rest of the app goes on
+    gone()
   })
   let last = ''
   return {
@@ -187,7 +196,10 @@ function startQuests(
         askedPlaced.set(++searches, { answer, fail })
         post({ placed: asks, id: searches, maps })
       }),
-    stop: () => void worker.terminate(),
+    stop: () => {
+      void worker.terminate()
+      gone()
+    },
   }
 }
 
@@ -200,10 +212,14 @@ function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promis
     asked.get(told.id)?.(told.path)
     asked.delete(told.id)
   })
+  // The thread gone: no line on the map, distances as the crow flies; the rest of the app goes on.
+  const gone = (): void => {
+    for (const answer of asked.values()) answer(null)
+    asked.clear()
+  }
   worker.on('error', (e) => {
     fault(`walk: worker stopped: ${describe(e)}`)
-    for (const answer of asked.values()) answer(null) // no line on the map, distances as the crow flies; the rest of the app goes on
-    asked.clear()
+    gone()
   })
   const ask = <T extends WalkPath | Far | Floors | PlanLeg[]>(what: WalkAsk | FarAsk | TrackAsk | PlanWork): Promise<T | null> =>
     new Promise((answer) => {
@@ -216,7 +232,10 @@ function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promis
     track: (what) => ask<Floors>(what),
     // The journey to a point without Shortest Path (shared/plan.ts), with the travel.json of the map shown.
     plan: (work) => ask<PlanLeg[]>(work),
-    stop: () => void worker.terminate(),
+    stop: () => {
+      void worker.terminate()
+      gone()
+    },
   }
 }
 
@@ -433,6 +452,15 @@ function createWindow(): void {
     process.env.TWINMAP_SAMPLES?.replace(/sample$/, 'errors'),
   )
   let walks = startWalks(gameFolder)
+  // Another game folder, picked or found after the start: what reads the game's files starts again on it.
+  const readGame = (): void => {
+    tiles.stop()
+    tiles = startTiles(gameFolder)
+    quests.stop()
+    quests = startQuests(gameFolder, tellQuests)
+    walks.stop()
+    walks = startWalks(gameFolder)
+  }
   // A file of the map, for the window and for a phone on the home network alike.
   // The pictures of the characters (shared/portrait.ts): a PNG each beside the settings, named by the letters of the character's name.
   const portraitsFolder = join(app.getPath('userData'), 'portraits')
@@ -549,12 +577,7 @@ function createWindow(): void {
     if (found !== gameFolder) {
       gameFolder = found
       channel = null
-      tiles.stop()
-      tiles = startTiles(found)
-      quests.stop()
-      quests = startQuests(found, tellQuests)
-      walks.stop()
-      walks = startWalks(found)
+      readGame()
     }
     return null
   })
@@ -773,6 +796,7 @@ function createWindow(): void {
     tellPortraits()
   }
   const PORTRAIT_EVERY = 250 // ms between two looks at whether a picture is to be taken
+  const PORTRAIT_AGAIN = 60_000 // ms before a picture that could not be written is taken again
   let portraitLooked = 0, portraitAwaited = false
   const lookPortrait = (state: LinkSnapshot['state'], now: number): void => {
     if (portraitAwaited || now - portraitLooked < PORTRAIT_EVERY) return
@@ -788,7 +812,8 @@ function createWindow(): void {
         mkdirSync(portraitsFolder, { recursive: true })
         writeFileSync(portraitFile(box.key), encodePng(rgb, cut.width, cut.height))
       } catch {
-        return
+        portraitLooked = now + PORTRAIT_AGAIN // a folder that cannot be written: not read off the screen again four times a second
+        return record.say('portrait: not written')
       }
       if (retake === box.key) retake = null
       record.say(`portrait taken${how}`) // never whose
@@ -937,9 +962,18 @@ function createWindow(): void {
     writeSettings(settingsFile, settings)
     setup = lookSetup()
   })
+  // Another language spoken here: QuestieDB's thread, which writes the notes of the search, opens again in it.
+  const speak = (code: unknown): string => {
+    const was = langNow(), now = setLang(code)
+    if (now !== was) {
+      quests.stop()
+      quests = startQuests(gameFolder, tellQuests)
+    }
+    return now
+  }
   // A language chosen in the settings: kept, spoken here at once, and the pages load again in it (App.svelte).
   ipcMain.handle('set-lang', (_event, code: unknown) => {
-    settings.lang = setLang(code)
+    settings.lang = speak(code)
     settings.langAsked = true
     writeSettings(settingsFile, settings)
     setup = lookSetup()
@@ -963,7 +997,7 @@ function createWindow(): void {
   ipcMain.handle('lang-asked', (_event, code: unknown) => {
     askLang = false
     settings.langAsked = true
-    settings.lang = setLang(offered(code) ? code : 'enUS')
+    settings.lang = speak(offered(code) ? code : 'enUS')
     writeSettings(settingsFile, settings)
     setup = lookSetup()
   })
@@ -1002,7 +1036,7 @@ function createWindow(): void {
     event.preventDefault()
   })
   const look = setInterval(() => {
-    if (!gameFolder && (gameFolder = findGameFolder(settings.gameFolder))) quests = startQuests(gameFolder, tellQuests) // the game may be started after the app
+    if (!gameFolder && (gameFolder = findGameFolder(settings.gameFolder))) readGame() // the game may be started after the app
     if (gameFolder && tiles.status().state === 'no-game') tiles = startTiles(gameFolder)
     setup = lookSetup()
     // The record: each of these is written when it changes, not every two seconds.
