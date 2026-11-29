@@ -100,7 +100,8 @@ afterEach(() => {
   vi.clearAllTimers()
   vi.useRealTimers()
   delete process.env.TWINMAP_GAME
-  rmSync(h.dir, { recursive: true, force: true })
+  // The main process under trial may still be writing in it (a portrait): Linux refuses to remove a folder filled meanwhile.
+  rmSync(h.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
 })
 
 const start = async (): Promise<void> => {
