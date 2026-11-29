@@ -131,4 +131,6 @@ contextBridge.exposeInMainWorld('twinmap', {
   sendRoute: (route: RouteNews | false): Promise<{ seq: number } | { error: string }> => ipcRenderer.invoke('send-route', route),
   // Moves the game on to a stop of the route it has.
   sendStep: (step: { t: number; at: number }): Promise<{ seq: number } | { error: string }> => ipcRenderer.invoke('send-step', step),
+  // The journey planned without Shortest Path goes to the game, when it changed; false takes it away.
+  sendTrip: (legs: PlanLeg[] | false): Promise<void> => ipcRenderer.invoke('send-trip', legs),
 })

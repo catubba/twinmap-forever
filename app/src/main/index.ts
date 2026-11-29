@@ -34,6 +34,7 @@ import { sendSamples, startSamples } from './samples'
 import { langFor, langNow, offerAll, offered, planned, setLang, t } from '../shared/i18n'
 import { workspacesOf } from '../shared/workspaces'
 import { addonHearsFonts, addonsFolder, askLangOf, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
+import { planLegsFrom, tripChanged, tripOf } from './trip'
 import { hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
@@ -906,6 +907,14 @@ function createWindow(): void {
   asks('send-step', (asked: unknown): Sent => {
     const step = stepFrom(asked)
     return sendParts(step && { step })
+  })
+  // The journey planned without Shortest Path (M24-F7): to the game only when it changed (trip.ts), taken away with false.
+  asks('send-trip', (asked: unknown): void => {
+    if (!gameFolder) return
+    const addons = addonsFolder(gameFolder), sent = sentParts(addons).trip
+    if (asked === false) return void (sent && sendParts({ trip: false }))
+    const legs = planLegsFrom(asked), trip = legs && tripOf(legs, Math.floor(Date.now() / 1000))
+    if (trip && tripChanged(sent, trip, legs[0]!.from)) sendParts({ trip })
   })
   win.setAlwaysOnTop(settings.onTop === true)
   // From the settings: the window over the others or not. The choice is kept.
