@@ -28,7 +28,7 @@
   import { newsFor, type Go } from '../../shared/news'
   import FirstRun from './FirstRun.svelte'
   import Glyph from './Glyph.svelte'
-  import { add as addPanel, create as createSpace, edit, frame, layout, mount, move as moveSpace, nameOf, nowOver, open as openSpace, PART_DRAG, reach, remove as removeSpace, rename as renameSpace, reset as resetSpace, restore as restoreSpaces, section, setMapRight, titleOf, unmount } from './frame.svelte'
+  import { add as addPanel, create as createSpace, edit, frame, layout, mount, move as moveSpace, nameOf, nowOver, offer, open as openSpace, PART_DRAG, reach, remove as removeSpace, rename as renameSpace, reset as resetSpace, restore as restoreSpaces, section, setMapRight, titleOf, unmount } from './frame.svelte'
   import { CHARACTER, MOST, NAME_MOST } from '../../shared/workspaces'
   import Logo from './Logo.svelte'
   import Map from './Map.svelte'
@@ -184,6 +184,12 @@
   // The guide the player follows in another addon (M14), whole, with the step it is on; and its places for the map.
   const guide = $derived(live ? guideFrom(link?.state.sections.guide, link?.state.sections.guidelive, link?.state.sections.guides) : undefined)
   const guidePlaces = $derived(guideMarks(guide))
+  // The Guide panel is there only with a guide addon in the game: its folder among the AddOns (the game closed too), or
+  // the addon of Twinmap telling one. Not known yet (setup not told), nothing is taken away.
+  const guideOffered = $derived(!!setup?.guides?.length || guide !== undefined)
+  $effect(() => {
+    if (setup) offer('guide', guideOffered)
+  })
   const guideTarget = $derived(guide?.kind === 'guide' && guide.target ? { ...guide.target, source: guide.source } : null)
   // Shortest Path is in the game: its API answers, and the addon tells its journey, or that there is none, at least
   // every 30 seconds (Strip.lua, REFRESH). Without it the map plans the journey itself (M24-F5): planned, told in Now.
@@ -617,10 +623,12 @@
       onstop={(stop) => mapView?.goTo({ continent: stop.continent, at: stop.at, title: stop.name })}
       onpick={(row) => mapView?.goTo({ continent: row.continent, at: row.at, title: row.name })} onpoint={(row) => mapView?.pointAt(row)} />
     <!-- The guide of another addon (M14), under Now as the preview of M14-F2 chose, a block taken out as the others are. -->
-    <div class="block-home guide-home"><div class="block surface" use:section={'guide'}>
-      {#if frame.editing}{@const pull = t('app.layout.pull')}<button class="block-pull" draggable="true" title={pull} aria-label="{pull}: {titleOf('guide')}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, 'guide')} onclick={() => addPanel('guide')}><Glyph name="layout" size={14} /></button>{/if}
-      <GuidePanel {guide} />
-    </div></div>
+    {#if guideOffered}
+      <div class="block-home guide-home"><div class="block surface" use:section={'guide'}>
+        {#if frame.editing}{@const pull = t('app.layout.pull')}<button class="block-pull" draggable="true" title={pull} aria-label="{pull}: {titleOf('guide')}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, 'guide')} onclick={() => addPanel('guide')}><Glyph name="layout" size={14} /></button>{/if}
+        <GuidePanel {guide} />
+      </div></div>
+    {/if}
     <!-- Experience, a block of Now that is taken out into a panel of its own as the others are (Now.svelte). -->
     <div class="block-home"><div class="block surface" use:section={'experience'}>
       {#if frame.editing}{@const pull = t('app.layout.pull')}<button class="block-pull" draggable="true" title={pull} aria-label="{pull}: {titleOf('experience')}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, 'experience')} onclick={() => addPanel('experience')}><Glyph name="layout" size={14} /></button>{/if}

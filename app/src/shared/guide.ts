@@ -6,6 +6,13 @@
 /** The guide addons the app reads today, by the names the addon of Twinmap gives them (Guide*.lua). */
 export const READ_FROM = ['Polestar'] as const
 
+/**
+ * The guide addons of M14, by their folder among the game's AddOns: with none of them there the Guide panel is not
+ * offered at all (Catubba, 29 November 2026). TomTom alone is no guide. The panel is offered too while the addon of
+ * Twinmap tells a guide addon of its own (a folder of another name).
+ */
+export const GUIDE_FOLDERS = ['Polestar', 'RXPGuides', 'Guidelime', 'ForeverPathfinder', 'DugisGuideViewerZ', 'JoanasGuides', 'WoWPro', 'APR'] as const
+
 /** What a line of a step asks: each has its sign, those of the map's pins where there is one. */
 export type LineKind = 'accept' | 'turnin' | 'kill' | 'collect' | 'use' | 'talk' | 'train' | 'vendor' | 'go' | 'hearth' | 'note'
 const KINDS: readonly string[] = ['accept', 'turnin', 'kill', 'collect', 'use', 'talk', 'train', 'vendor', 'go', 'hearth', 'note']
