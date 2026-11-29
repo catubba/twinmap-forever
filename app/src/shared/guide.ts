@@ -4,7 +4,7 @@
 // design/guides.md, "Formato comune": the app knows the guide addon only by its name.
 
 /** The guide addons the app reads today, by the names the addon of Twinmap gives them (Guide*.lua). */
-export const READ_FROM = ['Polestar', 'Dugi', 'RestedXP'] as const
+export const READ_FROM = ['Polestar', 'Dugi', 'RestedXP', "Joana's Guides"] as const
 
 /**
  * The guide addons of M14, by their folder among the game's AddOns: with none of them there the Guide panel is not
