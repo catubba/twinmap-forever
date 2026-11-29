@@ -53,6 +53,7 @@ declare global {
       setPause: (on: boolean) => Promise<void>
       search: (typed: string) => Promise<Found[]>
       walk: (ask: import('../../shared/walk').WalkAsk) => Promise<import('../../shared/walk').WalkPath>
+      plan: (ask: import('../../shared/plan').PlanAsk) => Promise<import('../../shared/plan').PlanLeg[] | null>
       walkFar: (ask: import('../../shared/walk').FarAsk) => Promise<import('../../shared/walk').Far>
       walkTrack: (ask: import('../../shared/walk').TrackAsk) => Promise<import('../../shared/walk').Floors>
       sendPin: (pin: Pin) => Promise<{ seq: number } | { error: string }>

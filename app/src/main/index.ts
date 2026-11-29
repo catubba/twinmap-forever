@@ -36,14 +36,14 @@ import { addonHearsFonts, addonsFolder, askLangOf, newsSinceOf, readSettings, se
 import { hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
-import { MAPS_FILE, servedFile } from './tiles'
+import { MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
 import { updateFirst, updatesItself } from './update'
 import startWalkWorker from './walk-worker?nodeWorker'
 import { navFolder } from './nav'
 import { encodePng } from './png'
-import type { PlanLeg, PlanWork } from '../shared/plan'
+import { planAskFrom, type PlanLeg, type PlanWork } from '../shared/plan'
 import { farAskFrom, trackAskFrom, walkAskFrom, type Far, type FarAsk, type Floors, type TrackAsk, type WalkAsk, type WalkPath } from '../shared/walk'
 import { startPrices } from './prices'
 import { startAlerts } from './alerts'
@@ -562,6 +562,11 @@ function createWindow(): void {
   asks('walk', (asked: unknown): Promise<WalkPath> => {
     const ask = walkAskFrom(asked)
     return ask ? walks.find(ask) : Promise.resolve(null)
+  })
+  // The journey to a point without Shortest Path (M24-F5), on the flights and ships of the map shown.
+  asks('plan', (asked: unknown): Promise<PlanLeg[] | null> => {
+    const ask = planAskFrom(asked), made = tiles.status()
+    return ask && made.state === 'ready' ? walks.plan({ ask, travel: join(made.folder, TRAVEL_FILE) }) : Promise.resolve(null)
   })
   // How far on foot from one point to many: for Nearby, the search, the label of a point.
   asks('walk-far', (asked: unknown): Promise<Far> => {
