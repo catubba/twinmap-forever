@@ -5,10 +5,11 @@
 import { appendFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
-import { UNITS_PER_BLOCK, unitsOfWorld } from '../shared/geo'
+import { unitsOfWorld, worldOfUnits } from '../shared/geo'
 import { navFrom } from '../shared/nav-data'
+import { plan, type PlanLeg, type PlanWork, type Where } from '../shared/plan'
+import type { Travel } from '../shared/services'
 import type { Far, FarAsk, Floors, TrackAsk, WalkAsk, WalkPath } from '../shared/walk'
-import { BLOCK_YARDS, BLOCKS } from '../shared/world'
 import { readAddonNav, shortestPathFolder, walker, type Tracker, type Walker, type Yards } from './walk'
 
 const { gameFolder, shipped } = workerData as { gameFolder: string | null; shipped: string }
@@ -29,12 +30,38 @@ function finder(continent: number): Walker | null {
   return finders.get(continent) ?? null
 }
 
-// Map units to yards of the world: the other way of unitsOfWorld (shared/geo.ts).
-const yardsOf = (p: { x: number; y: number }): Yards => [(BLOCKS / 2 - p.y / UNITS_PER_BLOCK) * BLOCK_YARDS, (BLOCKS / 2 - p.x / UNITS_PER_BLOCK) * BLOCK_YARDS]
+const yardsOf = worldOfUnits
+
+// The flights and ships of the build the map is made of (travel.json, read once), and the walks on the grids.
+const travels = new Map<string, Travel | null>()
+function planned({ ask, travel: file }: PlanWork): PlanLeg[] | null {
+  if (!travels.has(file)) {
+    try {
+      travels.set(file, JSON.parse(readFileSync(file, 'utf8')) as Travel)
+    } catch {
+      travels.set(file, null) // the map is not made yet: asked again, it is read again
+      return null
+    }
+  }
+  const travel = travels.get(file)
+  return travel ? plan(ask, travel, (a, b, reach) => {
+    const walk = finder(a[0])?.([a[1], a[2]], [b[1], b[2]], a[3], b[3], reach)
+    return walk ? { yards: walk.yards, points: walk.points.map(([x, y], i): Where => [a[0], x, y, walk.heights[i]!]) } : null
+  }) : null
+}
 
 // An asking with a reach is for the yards to many ends; one with a single point, for the floor
-// the character stands on; any other for the way to one.
-parentPort?.on('message', ({ id, ask }: { id: number; ask: WalkAsk | FarAsk | TrackAsk }) => {
+// the character stands on; one with the file of the flights, for a journey; any other for the way to one.
+parentPort?.on('message', ({ id, ask }: { id: number; ask: WalkAsk | FarAsk | TrackAsk | PlanWork }) => {
+  if ('travel' in ask) {
+    let legs: PlanLeg[] | null = null
+    try {
+      legs = planned(ask)
+    } catch {
+      // no journey, rather than a thread that dies
+    }
+    return void parentPort?.postMessage({ id, path: legs })
+  }
   if ('at' in ask) {
     let floors: Floors = null
     try {
