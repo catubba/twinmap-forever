@@ -15,6 +15,7 @@ import type { Found } from '../shared/search'
 import { tipsFrom, type ItemSources, type Tips } from '../shared/tips'
 import { groupFrom } from '../shared/group'
 import { arrived, inboxFrom, marksNews, pinFrom, routeNewsFrom, stepFrom, takenFrom } from '../shared/send'
+import { guideAskFrom } from '../shared/guide'
 import { feedbackLink, sendFeedback } from '../shared/feedback'
 import { pageOf, setupComplete, setupPages, type SetupStatus } from '../shared/setup'
 import { tilesLine, type TilesStatus } from '../shared/tiles-status'
@@ -907,6 +908,12 @@ function createWindow(): void {
   asks('send-step', (asked: unknown): Sent => {
     const step = stepFrom(asked)
     return sendParts(step && { step })
+  })
+  // A command for the guide open in the game (M14): a number new each time, so the addon acts once. The guide's name
+  // goes in the font, never through the game's chat, which doubles every "|".
+  asks('send-guide', (asked: unknown): Sent => {
+    const ask = guideAskFrom(asked)
+    return sendParts(ask && { guidecmd: { ...ask, t: Date.now() } })
   })
   // The journey planned without Shortest Path (M24-F7): to the game only when it changed (trip.ts), taken away with false.
   asks('send-trip', (asked: unknown): void => {
