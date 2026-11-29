@@ -1025,6 +1025,11 @@ function createWindow(): void {
   turnLan(settings.lan === true)
   let lanTick = false
   let heardLast = ''
+  // The window says when it has taken a snapshot (preload). Sent faster than it can draw, they waited in a line: the
+  // map ran further and further behind the game, and a snapshot taken half a minute earlier read as a link lost. A
+  // window that has not answered in a second (a reload) is sent the next one all the same.
+  let taken = true, sentAt = 0
+  ipcMain.on('link-taken', () => (taken = true))
   const show = setInterval(() => {
     const snapshot = link.snapshot()
     // What the addon says it has of the sends: the font is written again when it needs something else.
@@ -1041,9 +1046,13 @@ function createWindow(): void {
     bosses.kills(snapshot.state.sections.kills, Date.now())
     takeSheet(snapshot.state.sections.sheet)
     lookPortrait(snapshot.state, Date.now())
-    win.webContents.send('link', snapshot)
-    win.webContents.send('tiles', tiles.status())
-    win.webContents.send('setup', setup)
+    if (taken || Date.now() - sentAt > 1000) {
+      taken = false
+      sentAt = Date.now()
+      win.webContents.send('link', snapshot)
+      win.webContents.send('tiles', tiles.status())
+      win.webContents.send('setup', setup)
+    }
     if (!lan) return
     // ponytail: the whole snapshot ten times a second; only what changed, if a phone's battery or the wifi says so (M11-F6)
     if ((lanTick = !lanTick)) lan.tell('link', snapshot)
