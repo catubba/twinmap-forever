@@ -123,6 +123,7 @@ export default {
     quests: 'Misiones',
     nearby: 'Alrededores',
     availableHere: 'Disponibles aquí',
+    otherQuests: 'Otros',
     handIn: 'Entregar',
     lessXpAt: 'menos PE en nivel {level}',
     lessXp: 'menos PE',

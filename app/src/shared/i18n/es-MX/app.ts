@@ -123,6 +123,7 @@ export default {
     quests: 'Misiones',
     nearby: 'Alrededores',
     availableHere: 'Disponibles aquí',
+    otherQuests: 'Otros',
     // The game's "Para entregar", cut to its verb: the row already names the quest and the word must stay short.
     handIn: 'Entregar',
     lessXpAt: 'menos PE en nivel {level}',
