@@ -74,10 +74,10 @@ const POLESTAR = `
   function FIRE(msg) for _, fn in ipairs(listeners[msg] or {}) do fn() end end
 `;
 
-test('without a guide addon the app is told there is none', () => {
+test('without a guide addon nothing of a guide is sent', () => {
   const addon = enterWorld();
   addon.run(10);
-  assert.deepEqual(section(addon, 'guide'), { none: true });
+  assert.equal(section(addon, 'guide'), undefined);
   assert.equal(section(addon, 'guidelive'), undefined);
 });
 

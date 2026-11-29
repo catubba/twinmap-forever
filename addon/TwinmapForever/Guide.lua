@@ -13,7 +13,7 @@
 --   { src, v, id, title, group, cmds = { "next", ... }, steps = { { n, title, note, why, lines = { { k, t, q, d, c } }, at = { m, x, y } } } }
 --   n the number the addon's window shows; k the kind of a line (accept, turnin, kill, collect, use, talk, train, vendor,
 --   go, hearth, note); q its quest; d 1 when done at the time; c { have, need }; at where the step goes, map and percent.
---   { none = true } without a guide addon, { src, v, none = true } with no guide open, { src, v, unread = { ... } } when
+--   Nothing without a guide addon, { src, v, none = true } with no guide open, { src, v, unread = { ... } } when
 --   the addon no longer has a field the reader uses: the app says so instead of showing a guide that is wrong.
 -- Section "guidelive", small, as it moves: { id, cur, st, ln, target }: cur the step on, st one letter a step in the
 --   order of steps (d done, s skipped, c current, n next, x not now), ln the lines of the current step and the next three
@@ -72,7 +72,7 @@ end
 
 local function BuildGuide()
   local s = Source()
-  if not s then return { none = true } end
+  if not s then return end
   if not Due(guideSection, "guide", WHOLE_EVERY) then return end
   local head = { src = s.name, v = Try(s.version) }
   local missing = Try(s.missing)
