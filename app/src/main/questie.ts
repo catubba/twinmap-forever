@@ -5,7 +5,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import type { GameMap } from '../shared/maps'
 import { join } from 'node:path'
-import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, QuestPin, QuestReward } from '../shared/quests'
+import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, QuestObjective, QuestPin, QuestReward } from '../shared/quests'
 import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
 import { resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
@@ -517,7 +517,7 @@ export function questLog(db: Questie, shown: QuestieShown): LogQuest[] {
  * many icons and where are Questie's own; QuestieDB gives the names: of the quest, and of who or
  * what stands there.
  */
-export function questPins(db: Questie, shown: QuestieShown, money: Map<number, number> = new Map()): QuestPin[] {
+export function questPins(db: Questie, shown: QuestieShown, money: Map<number, number> = new Map(), progress: Record<number, QuestObjective[]> = {}): QuestPin[] {
   type Who = ['Npc' | 'Object', number]
   const text = (v: unknown, or: string): string => (typeof v === 'string' && v ? v : or)
   const named = ([kind, id]: Who): string => text(db.get(kind, id, kind === 'Npc' ? NPC.name : OBJECT.name), kind === 'Npc' ? 'Someone' : 'Something')
@@ -571,6 +571,9 @@ export function questPins(db: Questie, shown: QuestieShown, money: Map<number, n
       const [xpLevel, xp] = db.xp.get(icon.quest) ?? [], copper = money.get(icon.quest)
       const reward: QuestReward = { ...(xp && xpLevel && xpLevel > 0 && { level: xpLevel, xp }), ...(copper && copper > 0 && { copper }) }
       if (reward.xp || reward.copper) pin.rewards = { ...pin.rewards, [quest]: reward }
+      // How far it is, as the game words it: on what is still to be done.
+      const far = type === 'objective' ? progress[icon.quest] : undefined
+      if (far) pin.objectives = { ...pin.objectives, [quest]: far }
     }
   }
   return [...pins.values()]

@@ -46,3 +46,28 @@ end
 
 -- Every five seconds, as what Questie shows.
 ns.sections[#ns.sections + 1] = { name = "quests", period = 5, build = BuildQuests }
+
+-- How far each quest of the log is, with Questie or without: its objectives as the game words them, in the game's
+-- language and with its count ("Gnoll Paw: 3/8"), each followed by 1 when it is done: { 102, "Gnoll Paw: 3/8", 0 }.
+-- A section of its own, so that a creature slain sends these few words and not Questie's icons again.
+local function BuildObjectives()
+  local count = C_QuestLog and C_QuestLog.GetQuestObjectives and (C_QuestLog.GetNumQuestLogEntries or GetNumQuestLogEntries)
+  if not count then return end
+  local quests = {}
+  for i = 1, Num(Try(count)) or 0 do
+    local id = QuestAt(i)
+    local row = { id }
+    for _, objective in ipairs(id and Try(C_QuestLog.GetQuestObjectives, id) or {}) do
+      local text = type(objective) == "table" and ns.Str(objective.text)
+      if text and text ~= "" then
+        row[#row + 1] = text
+        row[#row + 1] = objective.finished and 1 or 0
+      end
+    end
+    if #row > 1 then quests[#quests + 1] = row end
+  end
+  table.sort(quests, function(a, b) return a[1] < b[1] end)
+  return { q = quests }
+end
+
+ns.sections[#ns.sections + 1] = { name = "objectives", period = 5, build = BuildObjectives }
