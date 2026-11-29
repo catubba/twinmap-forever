@@ -18,7 +18,7 @@ import { gameLocale } from './client-files'
 export const questieFile = (gameFolder: string): string => join(gameFolder, '_forever_', 'Interface', 'AddOns', 'QuestieDB', 'QuestieDB_Forever.toc')
 
 // Field numbers, from QuestieDB's src/meta/*Meta.lua.
-export const QUEST = { name: 1, startedBy: 2, finishedBy: 3, reqLevel: 4, level: 5, triggerEnd: 9, objectives: 10 } as const
+export const QUEST = { name: 1, startedBy: 2, finishedBy: 3, reqLevel: 4, level: 5, triggerEnd: 9, objectives: 10, zoneOrSort: 17 } as const
 export const NPC = { name: 1, spawns: 7, waypoints: 8, zone: 9, friendly: 13, sub: 14, flags: 15 } as const
 export const OBJECT = { name: 1, spawns: 4 } as const
 export const ITEM = { name: 1, npcDrops: 2, objectDrops: 3, vendors: 14 } as const
@@ -507,8 +507,16 @@ export function metWhereQuestieSays(db: Questie, id: number, place: number[], ma
 /** The quests of the log, each by the name its pins carry. */
 export function questLog(db: Questie, shown: QuestieShown): LogQuest[] {
   return shown.active.map((q) => {
-    const name = db.get('Quest', q.id, QUEST.name)
-    return { name: typeof name === 'string' && name ? name : t('app.found.questNumber', { id: q.id }), done: q.done }
+    const name = db.get('Quest', q.id, QUEST.name), zone = db.get('Quest', q.id, QUEST.zoneOrSort), head = shown.heads?.[q.id]
+    const [level, xp] = db.xp.get(q.id) ?? []
+    return {
+      name: typeof name === 'string' && name ? name : t('app.found.questNumber', { id: q.id }),
+      done: q.done,
+      ...(head && { head }),
+      // Under 0 a class, a profession, a holiday: no zone to name it by.
+      ...(typeof zone === 'number' && zone > 0 && { zone }),
+      ...(level && xp && { level, xp }),
+    }
   })
 }
 
