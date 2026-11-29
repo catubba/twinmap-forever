@@ -100,6 +100,7 @@ if (!inApp) {
     readLog: call('read-log', ''),
     search: call('search', []),
     walk: call('walk', null),
+    plan: call('plan', null),
     walkFar: call('walk-far', []),
     walkTrack: call('walk-track', null),
     sendPin: call('send-pin', unsent),
