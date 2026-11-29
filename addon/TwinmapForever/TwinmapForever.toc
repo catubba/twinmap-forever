@@ -41,5 +41,6 @@ Arrow.lua
 Trip.lua
 Guide.lua
 GuidePolestar.lua
+GuideDugi.lua
 ShortestPath.lua
 Options.lua

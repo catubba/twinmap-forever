@@ -32,11 +32,11 @@ function ns.GuideSource(s) sources[#sources + 1] = s end
 
 local Try = ns.Try
 
--- A text as the game would show it, without its codes: pictures |T..|t, colours |c........ and |r, links |H..|h and
+-- A text as the game would show it, without its codes: pictures |T..|t, colours |c........, |cn..: and |r, links |H..|h and
 -- |h, the brackets of a link. Plain words reach the app.
 function ns.GuideText(s)
   if type(s) ~= "string" then return nil end
-  s = s:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", ""):gsub("%[(.-)%]", "%1")
+  s = s:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:|]*:", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", ""):gsub("%[(.-)%]", "%1")
   s = s:gsub("%s+", " "):match("^%s*(.-)%s*$")
   return s ~= "" and s or nil
 end
