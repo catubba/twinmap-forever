@@ -1,4 +1,4 @@
--- The addon's page in the game's settings: where the strip sits, how it is drawn, and its pause.
+-- The addon's page in the game's settings: where the strip sits, how it is drawn, its pause, and Alt and click on the map.
 local _, ns = ...
 
 local L = ns.L
@@ -10,6 +10,7 @@ local ROWS = {
   { key = "position", text = "position", values = { "TOP", "BOTTOM", "LEFT", "RIGHT" }, names = { "top", "bottom", "left", "right" } },
   { key = "mode", text = "mode", values = { "steady", "fast" }, names = { "steady", "fast" } },
   { key = "idle", text = "idle", values = { "hide", "flat", "repeat" }, names = { "hide", "flat", "repeat" } },
+  { key = "altClick", text = "altClick", values = { true, false }, names = { "pin", "off" } },
 }
 
 -- Temporary, for the camouflage trials: remove with the settings they change once values are chosen.

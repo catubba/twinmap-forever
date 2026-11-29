@@ -92,6 +92,11 @@ ns.texts = {
     ["options.idle.flat"] = "Even line",
     ["options.idle.repeat"] = "Repeat last block",
     ["options.idle.hint"] = "Trial. Repeat last block keeps the line busy all the time: the hardest case to hide, and the one to tune on.",
+    -- Alt and a left click on the game's world map sets a Twinmap pin (Marks.lua); off, the click goes to other addons.
+    ["options.altClick"] = "Alt and click",
+    ["options.altClick.pin"] = "Sets a pin",
+    ["options.altClick.off"] = "Off",
+    ["options.altClick.hint"] = "On the game's world map, Alt and left click sets a Twinmap pin. Off: the click is left to other addons.",
     -- The camouflage trials, temporary: a label above each slider, options.row with the value and its unit.
     ["options.trials"] = "Camouflage trials (temporary)",
     ["options.trials.on"] = "Block shown",
