@@ -9,12 +9,13 @@ import { burnt } from '../shared/hdr'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
 import { ITEMS_FILE } from '../shared/items'
-import { linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
+import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
 import { headsFrom, logFrom, shownFrom, type QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
 import { tipsFrom, type ItemSources, type Tips } from '../shared/tips'
 import { groupFrom } from '../shared/group'
 import { arrived, inboxFrom, marksNews, pinFrom, routeNewsFrom, stepFrom, takenFrom } from '../shared/send'
+import { guideAskFrom } from '../shared/guide'
 import { feedbackLink, sendFeedback } from '../shared/feedback'
 import { pageOf, setupComplete, setupPages, type SetupStatus } from '../shared/setup'
 import { tilesLine, type TilesStatus } from '../shared/tiles-status'
@@ -908,6 +909,12 @@ function createWindow(): void {
     const step = stepFrom(asked)
     return sendParts(step && { step })
   })
+  // A command for the guide open in the game (M14): a number new each time, so the addon acts once. The guide's name
+  // goes in the font, never through the game's chat, which doubles every "|".
+  asks('send-guide', (asked: unknown): Sent => {
+    const ask = guideAskFrom(asked)
+    return sendParts(ask && { guidecmd: { ...ask, t: Date.now() } })
+  })
   // The journey planned without Shortest Path (M24-F7): to the game only when it changed (trip.ts), taken away with false.
   asks('send-trip', (asked: unknown): void => {
     if (!gameFolder) return
@@ -1023,32 +1030,87 @@ function createWindow(): void {
     return new Response(bytes ? new Uint8Array(bytes) : null, { status, headers: { ...(type ? { 'content-type': type } : {}), 'access-control-allow-origin': '*', ...(bytes && bytes !== BLANK ? { 'cache-control': 'max-age=3600' } : {}) } })
   })
   turnLan(settings.lan === true)
-  let lanTick = false
-  let heardLast = ''
+  // The window says when it has taken a snapshot (preload). Sent faster than it can draw, they waited in a line: the
+  // map ran further and further behind the game, and a snapshot taken half a minute earlier read as a link lost.
+  // A snapshot goes when something in it changed (linkKey) and the window took the last, and at least once a second
+  // all the same: the heartbeat that moves the link's clock on, and that reaches a window that has not answered (a reload).
+  // The phones get the same, ten times a second at most. Both only the sections they read (forWindow).
+  const HEARTBEAT = 1000
+  let taken = true, sentAt = 0, sentKey = '', lanAt = 0, lanKey = '', lanSeen: Lan | null = null
+  ipcMain.on('link-taken', () => (taken = true))
+  // Tiles and setup go to the window and the phones when they changed: the reference first (tiles.status() keeps its
+  // object, setup is made again every 2 s), the text only when that is another.
+  const toldOnChange = (channel: 'tiles' | 'setup'): { tell: (value: unknown) => void; again: () => void } => {
+    let seen: unknown, text = ''
+    return {
+      tell: (value) => {
+        if (value === seen) return
+        seen = value
+        const now = JSON.stringify(value)
+        if (now === text) return
+        text = now
+        win.webContents.send(channel, value)
+        lan?.tell(channel, value)
+      },
+      again: () => ((seen = undefined), (text = '')),
+    }
+  }
+  const tilesTold = toldOnChange('tiles'), setupTold = toldOnChange('setup')
+  // A page loaded again (a reload, another language) has none of it: all at once again.
+  win.webContents.on('did-finish-load', () => {
+    tilesTold.again()
+    setupTold.again()
+    taken = true
+    sentKey = ''
+  })
+  // What main reads of the sections, each when it is another object (game.ts keeps a section sent again the same).
+  let inboxSeen: unknown, heardLast = '', killsSeen: unknown, sheetSeen: unknown, questsSeen: unknown[] = []
   const show = setInterval(() => {
-    const snapshot = link.snapshot()
+    const snapshot = link.snapshot(), sections = snapshot.state.sections, now = Date.now()
     // What the addon says it has of the sends: the font is written again when it needs something else.
-    const inbox = inboxFrom(snapshot.state.sections.inbox), heardNow = JSON.stringify(inbox)
-    if (gameFolder && inbox?.id !== undefined && heardNow !== heardLast) {
-      heardLast = heardNow
-      try {
-        hear(addonsFolder(gameFolder), { id: inbox.id, seq: inbox.seq, ...(inbox.got ? { got: inbox.got } : {}) })
-      } catch {
-        // the folder cannot be written now: at the next change
+    if (gameFolder && sections.inbox !== inboxSeen) {
+      inboxSeen = sections.inbox
+      const inbox = inboxFrom(sections.inbox), heardNow = JSON.stringify(inbox)
+      if (inbox?.id !== undefined && heardNow !== heardLast) {
+        heardLast = heardNow
+        try {
+          hear(addonsFolder(gameFolder), { id: inbox.id, seq: inbox.seq, ...(inbox.got ? { got: inbox.got } : {}) })
+        } catch {
+          // the folder cannot be written now: at the next change
+        }
       }
     }
-    quests.show(snapshot.state.sections.questie, snapshot.state.sections.quests)
-    bosses.kills(snapshot.state.sections.kills, Date.now())
-    takeSheet(snapshot.state.sections.sheet)
-    lookPortrait(snapshot.state, Date.now())
-    win.webContents.send('link', snapshot)
-    win.webContents.send('tiles', tiles.status())
-    win.webContents.send('setup', setup)
-    if (!lan) return
-    // ponytail: the whole snapshot ten times a second; only what changed, if a phone's battery or the wifi says so (M11-F6)
-    if ((lanTick = !lanTick)) lan.tell('link', snapshot)
-    lan.tell('tiles', tiles.status())
-    lan.tell('setup', setup)
+    if ([quests, sections.questie, sections.quests].some((x, i) => x !== questsSeen[i])) {
+      questsSeen = [quests, sections.questie, sections.quests]
+      quests.show(sections.questie, sections.quests)
+    }
+    if (sections.kills !== killsSeen) bosses.kills((killsSeen = sections.kills), now)
+    if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))
+    lookPortrait(snapshot.state, now)
+    if (lan !== lanSeen) {
+      // the phones' map just turned on: what they need before any change
+      lanSeen = lan
+      tilesTold.again()
+      setupTold.again()
+      lanKey = ''
+    }
+    tilesTold.tell(tiles.status())
+    setupTold.tell(setup)
+    const key = linkKey(snapshot), shown = (taken && key !== sentKey) || now - sentAt > HEARTBEAT
+    const toLan = !!lan && now - lanAt >= 100 && (key !== lanKey || now - lanAt > HEARTBEAT)
+    if (!shown && !toLan) return
+    const told = forWindow(snapshot)
+    if (shown) {
+      taken = false
+      sentAt = now
+      sentKey = key
+      win.webContents.send('link', told)
+    }
+    if (toLan) {
+      lanAt = now
+      lanKey = key
+      lan?.tell('link', told)
+    }
   }, SHOW_EVERY)
 
   // Inside a dungeon or a raid only this app knows where the character is, from the minimap. In a

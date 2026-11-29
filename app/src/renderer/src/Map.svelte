@@ -48,6 +48,7 @@
   import { drop, gone, still } from './motion'
   import PointLabel from './PointLabel.svelte'
   import { inRoute, noRoute, type Route, type Stop } from '../../shared/route'
+  import type { GuideMark, GuidePlace, GuideTarget } from '../../shared/guide'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
   import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
   import { ahead as restOf } from '../../shared/walk'
@@ -64,7 +65,7 @@
   // at: when the position was read off the game, in milliseconds.
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
-  let { flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
+  let { flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -701,7 +702,12 @@
     return L.divIcon({ className: gone ? 'door' : 'door boss', iconSize: [size, size], html: pin(rare ? (gone ? 'rareSlain' : 'rareBoss') : gone ? 'slain' : 'boss') })
   }
   let bosses = $state.raw<{ name: string; rare: boolean; marker: L.Marker; u: number; v: number; gone?: boolean }[]>([])
-  const dead = $derived(killedIn(kills, inside?.id))
+  // The same Set while the same bosses are dead: the addon tells them every second inside, and the route is made again on a new one.
+  let deadBefore = new Set<string>()
+  const dead = $derived.by(() => {
+    const now = killedIn(kills, inside?.id)
+    return now.size === deadBefore.size && [...now].every((name) => deadBefore.has(name)) ? deadBefore : (deadBefore = now)
+  })
   $effect(() => {
     for (const boss of bosses) {
       const gone = dead.has(nameOfBoss(boss.name))
@@ -1680,13 +1686,16 @@
     return out
   })
   const kindsOf = (id: LayerId): Kind[] => (id === 'ore' || id === 'herbs' ? kinds[id] : [])
-  /** Whether a pin of ore or herbs is of a kind shown: not turned off, and not grey when grey is hidden. */
-  function kindShown(p: FixedPin): boolean {
-    if (!p.kind) return true
-    const layer = p.layers[0] === 'ore' ? 'ore' : 'herbs'
-    if (kindsOff.includes(`${layer}:${p.kind}`)) return false
-    const skill = hideGrey.includes(layer) ? skillOf(layer) : undefined
-    return !skill || p.need === undefined || gatherColour(p.need, skill) !== 'grey'
+  /** Whether a pin of ore or herbs is of a kind shown: not turned off, and not grey when grey is hidden. Made once for a drawing of the pins. */
+  function kindShownNow(): (p: FixedPin) => boolean {
+    const off = new Set(kindsOff)
+    const skill = { ore: hideGrey.includes('ore') ? skillOf('ore') : undefined, herbs: hideGrey.includes('herbs') ? skillOf('herbs') : undefined }
+    return (p) => {
+      if (!p.kind) return true
+      const layer = p.layers[0] === 'ore' ? 'ore' : 'herbs'
+      if (off.has(`${layer}:${p.kind}`)) return false
+      return !skill[layer] || p.need === undefined || gatherColour(p.need, skill[layer]) !== 'grey'
+    }
   }
   /** Turns a whole group of layers on or off. */
   function showAll(ids: readonly LayerId[], on: boolean): void {
@@ -1696,7 +1705,24 @@
   // brought dragging down to eight frames a second. Each is the picture the game itself has for it
   // (main/icons.ts takes them from the player's game); where the game gave none, the shapes and
   // colours of marks.ts: a square for a service, a lozenge for ore and herbs.
-  const fixedCanvas = L.canvas({ padding: 0.5 })
+  // The canvas is drawn half a view wider on each side: while the map only moves within that (it does at every frame
+  // while it follows the character), what is painted is still right and is not painted again. Not after the pixel
+  // origin changed (a jump, another continent): the pins are then placed afresh, as leaflet-rotate does for a turn.
+  const FixedCanvas = L.Canvas.extend({
+    getEvents(this: L.Canvas) {
+      return { ...L.Canvas.prototype.getEvents!.call(this), moveend: (this as unknown as { _moved: () => void })._moved }
+    },
+    _moved(this: L.Canvas & { _map: L.Map & { _getPaddedPixelBounds: (padding: number) => L.Bounds }; _bounds?: L.Bounds; _zoom?: number; _origin?: L.Point; _update: () => void }) {
+      const m = this._map
+      if (this._bounds && this._zoom === m.getZoom() && this._origin?.equals(m.getPixelOrigin()) && this._bounds.contains(m._getPaddedPixelBounds(0))) return
+      this._update()
+    },
+    _update(this: L.Canvas & { _map: L.Map; _origin?: L.Point }) {
+      this._origin = this._map.getPixelOrigin()
+      ;(L.Canvas.prototype as unknown as { _update: () => void })._update.call(this)
+    },
+  }) as unknown as new (options: L.RendererOptions) => L.Canvas
+  const fixedCanvas = new FixedCanvas({ padding: 0.5 })
   const pictures = new Map<string, HTMLImageElement>()
   let pictureCame = false
   function pictureOf(name: string): HTMLImageElement {
@@ -1724,7 +1750,15 @@
     },
   }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number }) => L.CircleMarker
   const fixedGroup = L.layerGroup()
-  let laid: { pin: FixedPin; at: L.LatLng; zone: GameMap }[] = []
+  // The pins of the continent, where they lie on the map. Derived, so that what reads it right after the continent
+  // changed (goTo, the ring of the label) sees the pins of the new one.
+  const laid = $derived.by((): { pin: FixedPin; at: L.LatLng; zone: GameMap }[] => {
+    const zones = new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent === continent).map((m) => [m.area, m]))
+    return fixed.flatMap((p) => {
+      const zone = zones.get(p.area)
+      return zone?.rect && serves(p, side) ? [{ pin: p, at: at(unitsOfPlace(zone.rect, p.x, p.y)), zone }] : []
+    })
+  })
   // The label is open on a pin of the map: a ring around the pin instead of the dot, which would hide it.
   const onPin = $derived(!!labelled && labelled.continent === continent && !inside && laid.some((l) => at(labelled!.units).equals(l.at, 1e-6)))
   // What is drawn now: more than the view, so that the map can move a little (it does all the time
@@ -1743,13 +1777,16 @@
     // What the label is open on is drawn even with its layers off: the search or a panel led there, and the line points at it.
     const here = labelled && labelled.continent === continent ? at(labelled.units) : null
     const labelledAt = (where: L.LatLng): boolean => !!here && here.equals(where, 1e-6)
+    const showing = new Set((Object.keys(FIXED_ZOOM) as FixedLayer[]).filter((layer) => layers[layer] && far >= FIXED_ZOOM[layer]))
+    const shown = (layer: FixedLayer): boolean => showing.has(layer)
+    const kindShown = kindShownNow(), lists = new Set(marked)
     // Ore and herbs first, so that who offers a service is painted over them.
     for (const service of [false, true]) {
       for (const { pin: p, at: where, zone } of laid) {
-        const shown = (layer: FixedLayer): boolean => layers[layer] && far >= FIXED_ZOOM[layer]
+        if ((p.side !== undefined) !== service || !view.contains(where)) continue
         // The vendors of the shopping list (M10-F19, marked) too, at any zoom, in the ring of a row pointed at in Now.
-        const listed = p.npc !== undefined && marked.includes(p.npc)
-        if ((p.side !== undefined) !== service || !((p.layers.some(shown) && kindShown(p)) || labelledAt(where) || listed) || !view.contains(where)) continue
+        const listed = p.npc !== undefined && lists.has(p.npc)
+        if (!((p.layers.some(shown) && kindShown(p)) || labelledAt(where) || listed)) continue
         if (listed) L.marker(where, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'ring', iconSize: [34, 34] }) }).addTo(fixedGroup)
         // A flight master whose flight point the character has not learned is faded (the sheet's flights, Sheet.lua).
         const unlearned = p.layers.includes('flight') && notLearned({ continent: zone.continent!, x: where.lng, y: -where.lat }, travel.nodes, flights)
@@ -1777,15 +1814,7 @@
     }
   }
   $effect(() => {
-    const zones = new Map(maps.filter((m) => m.level === 'zone' && m.rect && m.area && m.continent === continent).map((m) => [m.area, m]))
-    laid = fixed.flatMap((p) => {
-      const zone = zones.get(p.area)
-      return zone?.rect && serves(p, side) ? [{ pin: p, at: at(unitsOfPlace(zone.rect, p.x, p.y)), zone }] : []
-    })
-    drawFixed()
-  })
-  $effect(() => {
-    void [inside, ...Object.values(layers), kindsOff, hideGrey, skills, marked, flights, travel]
+    void [laid, inside, ...Object.values(layers), kindsOff, hideGrey, skills, marked, flights, travel]
     drawFixed()
   })
 
@@ -2199,6 +2228,43 @@
     else routeLayer.remove()
   })
 
+  // The guide of another addon (M14, as the preview of M14-F2): its current step and the three after it that have a
+  // place, each on a blue disc with its number, the current one bigger and ringed in ivory; a blue line from the character
+  // to the current step, dotted and lighter on through the next ones. With no step placed, where the addon's arrow points:
+  // a disc with no number, and the line to it. The areas of the objectives are the Quests layer's.
+  const guideLayer = L.layerGroup()
+  $effect(() => {
+    guideLayer.clearLayers()
+    const placed = (p: GuidePlace): L.LatLng | null => {
+      const zone = maps.find((m) => m.id === p.m)
+      return zone?.rect && zone.continent === continent ? at(unitsOfPlace(zone.rect, p.x, p.y)) : null
+    }
+    const steps = guidePlaces.flatMap((s) => ((ll) => (ll ? [{ ...s, ll }] : []))(placed(s.at)))
+    const target = steps.length || !guideTarget ? null : placed(guideTarget)
+    const first = steps.find((s) => s.current)?.ll ?? target
+    const here = me && me.continent === continent ? at(me.units) : null
+    const line = (points: L.LatLng[], colour: string, dotted: boolean): void => {
+      for (const [color, weight] of [[COLOURS.edge, 7], [colour, 4]] as const) L.polyline(points, { color, weight, interactive: false, lineCap: 'round', ...(dotted && { dashArray: '0.1 10' }) }).addTo(guideLayer)
+    }
+    if (here && first) line([here, first], COLOURS.guide, false)
+    if (steps.length > 1) line(steps.map((s) => s.ll), COLOURS.guideAhead, true)
+    for (const s of [...steps].reverse()) {
+      const size = s.current ? 26 : 21
+      L.marker(s.ll, { keyboard: false, zIndexOffset: s.current ? 660 : 650, icon: L.divIcon({ className: `guide-step${s.current ? ' now' : ''}`, iconSize: [size, size], html: `<b>${s.n}</b>` }) })
+        .bindTooltip(Object.assign(document.createElement('span'), { textContent: t('app.guide.mapStep', { n: s.n, title: s.title }) }), { direction: 'top', offset: [0, -size / 2], className: 'tip' })
+        .addTo(guideLayer)
+    }
+    if (target && guideTarget) {
+      L.marker(target, { keyboard: false, zIndexOffset: 660, icon: L.divIcon({ className: 'guide-step now aim', iconSize: [26, 26], html: '<i></i>' }) })
+        .bindTooltip(Object.assign(document.createElement('span'), { textContent: guideTarget.label ?? t('app.guide.target', { source: guideTarget.source }) }), { direction: 'top', offset: [0, -13], className: 'tip' })
+        .addTo(guideLayer)
+    }
+  })
+  $effect(() => {
+    if (map && !inside) guideLayer.addTo(map)
+    else guideLayer.remove()
+  })
+
   // The usual way through the dungeon or raid on show (shared/dungeon-routes.ts), as the Route is drawn: a white line,
   // dashed on the side ways, and the bosses numbered in the order of the route, the number on the skull's shoulder.
   // A stop with no skull of ours near (a rare, not there every run) has a disc of the Route instead, a boss killed a
@@ -2249,7 +2315,7 @@
     if (layers.bosses) pins.addTo(map)
     else pins.remove()
     if (!layers.arrow) arrow.remove()
-    else if (arrow.getLatLng().lat || arrow.getLatLng().lng) place()
+    else if (arrow.getLatLng().lat || arrow.getLatLng().lng) untrack(place) // the position is the effect below: not a choice
   })
 
   // L opens and closes Layers, F turns Follow on and off, N turns the map with the character, M sends the map to the other side of the panel, Esc closes the label and then Layers; with the
@@ -2784,6 +2850,40 @@
     to {
       transform: scale(1.18);
     }
+  }
+
+  /* A step of the guide of another addon (M14): a blue disc with its number, a bronze ring, the current one bigger and
+     ringed in ivory; where the addon's arrow points, with no step, an ivory dot in it. */
+  .map :global(.guide-step) {
+    display: grid;
+    place-content: center;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, var(--disc-top), var(--disc-low));
+    box-shadow:
+      0 0 0 1.6px var(--guide-ring),
+      0 0 0 3px #000;
+    --guide-ring: #cfb08a;
+  }
+  .map :global(.guide-step.now) {
+    --guide-ring: #fff2dd;
+  }
+  .map :global(.guide-step b) {
+    font: 600 12px/1 var(--font);
+    font-variant-numeric: tabular-nums;
+    color: #f3ead9;
+    paint-order: stroke;
+    -webkit-text-stroke: 2.4px #000;
+  }
+  .map :global(.guide-step.now b) {
+    font-size: 14px;
+  }
+  .map :global(.guide-step i) {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #fff2dd;
+    box-shadow: 0 0 0 1px #000;
   }
 
   /* A stop of the route: a dark disc with a gold ring, its number in white beside it. */

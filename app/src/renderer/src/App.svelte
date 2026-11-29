@@ -1,7 +1,7 @@
 <script lang="ts">
   // The main screen: the top row with the state of the link, the map in its frame, and the Now panel.
   import { travellingOf } from '../../shared/hearth'
-  import { experience, linkStatus, type LinkSnapshot } from '../../shared/link'
+  import { experience, keptSections, linkStatus, type LinkSnapshot } from '../../shared/link'
   import { minutesFrom } from '../../shared/light'
   import { groupFrom } from '../../shared/group'
   import { deathFrom, type Place as DeathPlace } from '../../shared/death'
@@ -17,6 +17,8 @@
   import { followFrom, goneFrom, inboxFrom, setFrom } from '../../shared/send'
   import { journeyFrom, type Journey } from '../../shared/journey'
   import Now from './Now.svelte'
+  import GuidePanel from './Guide.svelte'
+  import { guideFrom, guideMarks } from '../../shared/guide'
   import Search from './Search.svelte'
   import type { SetupStatus } from '../../shared/setup'
   import Feedback from './Feedback.svelte'
@@ -26,7 +28,7 @@
   import { newsFor, type Go } from '../../shared/news'
   import FirstRun from './FirstRun.svelte'
   import Glyph from './Glyph.svelte'
-  import { add as addPanel, create as createSpace, edit, frame, layout, mount, move as moveSpace, nameOf, nowOver, open as openSpace, PART_DRAG, reach, remove as removeSpace, rename as renameSpace, reset as resetSpace, restore as restoreSpaces, section, setMapRight, titleOf, unmount } from './frame.svelte'
+  import { add as addPanel, create as createSpace, edit, frame, layout, mount, move as moveSpace, nameOf, nowOver, offer, open as openSpace, PART_DRAG, reach, remove as removeSpace, rename as renameSpace, reset as resetSpace, restore as restoreSpaces, section, setMapRight, titleOf, unmount } from './frame.svelte'
   import { CHARACTER, MOST, NAME_MOST } from '../../shared/workspaces'
   import Logo from './Logo.svelte'
   import Map from './Map.svelte'
@@ -49,12 +51,26 @@
   import type { Sheets } from '../../shared/sheet'
   import { around, langNow, num, t } from '../../shared/i18n'
 
-  let link = $state<LinkSnapshot | null>(null)
+  // Raw, as tiles and setup: replaced whole, never changed in place. A section that did not arrive again stays the object
+  // it was (keptSections), so what is worked out from it does not change at every snapshot.
+  let link = $state.raw<LinkSnapshot | null>(null)
   let now = $state(Date.now())
+  // Hidden (minimized, or covered by the game: Chromium says so), the window keeps only the last snapshot and takes it when
+  // it shows again: nobody sees a map drawn meanwhile. It still says it took each, so main sends at the same pace.
+  let held: LinkSnapshot | null = null
+  const take = (snapshot: LinkSnapshot): void => {
+    link = keptSections(link, snapshot)
+    now = Date.now()
+  }
   // A listener must give nothing back: what it returns is copied across to the preload script, and a state object cannot be.
   window.twinmap.onLink((snapshot) => {
-    link = snapshot
-    now = Date.now()
+    held = document.visibilityState === 'hidden' ? snapshot : null
+    if (!held) take(snapshot)
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' || !held) return
+    take(held)
+    held = null
   })
   // The pins of the quests Questie shows: they come when they change, not with every reading.
   let quests = $state.raw<QuestPin[]>([])
@@ -89,13 +105,14 @@
     if (npcs.length && !shopVendors.length) reach('map')
     shopVendors = npcs
   }
-  let tiles = $state<TilesStatus | null>(null)
+  // Tiles and setup come with every snapshot: taken only when they say something else.
+  let tiles = $state.raw<TilesStatus | null>(null)
   window.twinmap.onTiles((status) => {
-    tiles = status
+    if (JSON.stringify(status) !== JSON.stringify(tiles)) tiles = status
   })
 
   // The first run shows by itself until its steps were all done once; then the app opens on the map.
-  let setup = $state<SetupStatus | null>(null)
+  let setup = $state.raw<SetupStatus | null>(null)
   // A page loaded again in another language opens where the player chose it: the first run or Settings.
   const keptView = sessionStorage.getItem('view')
   sessionStorage.removeItem('view')
@@ -124,7 +141,7 @@
       location.reload()
       return
     }
-    setup = told
+    if (JSON.stringify(told) !== JSON.stringify(setup)) setup = told
     // On a phone there are no steps to go through, only the wait for them to be done on the computer: it ends by itself.
     if (inApp) onSetup ??= !told.done
     else onSetup = !told.done
@@ -179,6 +196,16 @@
   }
   // The journey Shortest Path guides in the game.
   const journey = $derived(live ? journeyFrom(link?.state.sections.journey) : null)
+  // The guide the player follows in another addon (M14), whole, with the step it is on; and its places for the map.
+  const guide = $derived(live ? guideFrom(link?.state.sections.guide, link?.state.sections.guidelive, link?.state.sections.guides) : undefined)
+  const guidePlaces = $derived(guideMarks(guide))
+  // The Guide panel is there only with a guide addon in the game: its folder among the AddOns (the game closed too), or
+  // the addon of Twinmap telling one. Not known yet (setup not told), nothing is taken away.
+  const guideOffered = $derived(!!setup?.guides?.length || guide !== undefined)
+  $effect(() => {
+    if (setup) offer('guide', guideOffered)
+  })
+  const guideTarget = $derived(guide?.kind === 'guide' && guide.target ? { ...guide.target, source: guide.source } : null)
   // Shortest Path is in the game: its API answers, and the addon tells its journey, or that there is none, at least
   // every 30 seconds (Strip.lua, REFRESH). Without it the map plans the journey itself (M24-F5): planned, told in Now.
   const shortestPath = $derived(live && now - (link?.state.updatedAt.journey ?? 0) < 65_000)
@@ -520,7 +547,7 @@
 <div class="stash" inert bind:this={stashBox}>
   <div class="mapbox" style:--readout="{readoutWidth}px" use:section={'map'}>
     {#if mapReady}
-      <Map flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} marked={shopVendors} onroute={(stop) => setRoute(addStop(route, stop))} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} />
+      <Map flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} onroute={(stop) => setRoute(addStop(route, stop))} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} />
     {:else if tiles}
       <div class="making" class:failed={tiles.state === 'failed' || tiles.state === 'no-game'}>
         <p>{tilesLine(tiles)}</p>
@@ -610,6 +637,13 @@
       onmove={(from, to) => setRoute(moveStop(route, from, to))}
       onstop={(stop) => mapView?.goTo({ continent: stop.continent, at: stop.at, title: stop.name })}
       onpick={(row) => mapView?.goTo({ continent: row.continent, at: row.at, title: row.name })} onpoint={(row) => mapView?.pointAt(row)} />
+    <!-- The guide of another addon (M14), under Now as the preview of M14-F2 chose, a block taken out as the others are. -->
+    {#if guideOffered}
+      <div class="block-home guide-home"><div class="block surface" use:section={'guide'}>
+        {#if frame.editing}{@const pull = t('app.layout.pull')}<button class="block-pull" draggable="true" title={pull} aria-label="{pull}: {titleOf('guide')}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, 'guide')} onclick={() => addPanel('guide')}><Glyph name="layout" size={14} /></button>{/if}
+        <GuidePanel {guide} />
+      </div></div>
+    {/if}
     <!-- Experience, a block of Now that is taken out into a panel of its own as the others are (Now.svelte). -->
     <div class="block-home"><div class="block surface" use:section={'experience'}>
       {#if frame.editing}{@const pull = t('app.layout.pull')}<button class="block-pull" draggable="true" title={pull} aria-label="{pull}: {titleOf('experience')}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, 'experience')} onclick={() => addPanel('experience')}><Glyph name="layout" size={14} /></button>{/if}
@@ -1394,6 +1428,33 @@
   }
   .panel.closed :global(.now) {
     overflow: hidden;
+  }
+  /* The Guide block in the column: under Now, the lower 58% of it (the place chosen on the preview of M14-F2), its steps
+     scrolling on their own. Taken out into a panel, its place in the column is gone; closed, Now shows the next stop only;
+     over the map on a small screen it takes a third of the screen at most. */
+  .guide-home:has(> .block) {
+    display: flex;
+    flex: 0 0 58%;
+    min-height: 0;
+    box-shadow:
+      inset 0 1px 0 #000,
+      inset 0 2px 0 var(--bronze-700),
+      inset 0 3px 0 #000;
+    padding-top: 3px;
+  }
+  .guide-home > :global(.block) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .panel.closed .guide-home {
+    display: none;
+  }
+  .panel.over .guide-home:has(> .block) {
+    flex: none;
+    height: 34dvh;
   }
 
   /* A small screen: a phone upright (narrow) or on its side (low). The map takes it all, and the
