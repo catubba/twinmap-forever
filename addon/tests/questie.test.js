@@ -143,7 +143,7 @@ test('on a window 2560 wide, six hundred icons take under two seconds to cross',
 const LOG = `
   COMPLETE = { [12] = true }
   ROWS = { { header = true }, { id = 12 }, { id = 102 }, { id = 7 } }
-  OBJECTIVES = { [102] = { { type = "monster", finished = true }, { type = "item", finished = false } }, [12] = { { type = "object", finished = true } }, [7] = { { type = "event", finished = false } } }
+  OBJECTIVES = { [102] = { { type = "monster", finished = true, text = "Kobold slain: 10/10" }, { type = "item", finished = false, text = "Gnoll Paw: 3/8" } }, [12] = { { type = "object", finished = true, text = "" } }, [7] = { { type = "event", finished = false } } }
 `;
 const MODERN = `
   C_QuestLog = {
@@ -167,6 +167,17 @@ test('without Questie the game\'s own log goes out: each quest, whether it is do
     assert.deepEqual(section(addon, 'quests'), TOLD);
     assert.equal(section(addon, 'questie'), undefined);
   }
+});
+
+test('how far each quest is goes out as the game words it, with Questie and without; an objective with no words is left out', () => {
+  for (const api of [MODERN, LEGACY, MODERN + QUESTIE.replace(/C_QuestLog = [^\n]+\n/, '') + ICONS]) {
+    const addon = enterWorld(LOG + api);
+    addon.run(12);
+    assert.deepEqual(section(addon, 'objectives'), { q: [[102, 'Kobold slain: 10/10', 1, 'Gnoll Paw: 3/8', 0]] });
+  }
+  const none = enterWorld('C_QuestLog = nil');
+  none.run(12);
+  assert.equal(section(none, 'objectives'), undefined);
 });
 
 test('with Questie running the log is left to it', () => {
