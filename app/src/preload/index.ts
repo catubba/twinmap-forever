@@ -23,7 +23,11 @@ import type { PlanAsk, PlanLeg } from '../shared/plan'
 
 contextBridge.exposeInMainWorld('twinmap', {
   onLink: (listener: (snapshot: LinkSnapshot) => void) => {
-    ipcRenderer.on('link', (_event, snapshot: LinkSnapshot) => listener(snapshot))
+    ipcRenderer.on('link', (_event, snapshot: LinkSnapshot) => {
+      listener(snapshot)
+      // Taken once the window has run what it changed (its effects come before a timer): main sends the next (index.ts, show).
+      setTimeout(() => ipcRenderer.send('link-taken'))
+    })
   },
   onTiles: (listener: (status: TilesStatus) => void) => {
     ipcRenderer.on('tiles', (_event, status: TilesStatus) => listener(status))
