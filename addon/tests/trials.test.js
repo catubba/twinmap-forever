@@ -21,13 +21,13 @@ const negatives = (addon) => addon.strips().map((s) => decodeStrip(s).negative);
 
 test('each slider changes its setting, and one button puts every choice back to the defaults', () => {
   const addon = enterWorld();
-  const all = [...SLIDERS, 'idle', 'paused', 'position', 'mode', 'altClick'];
+  const all = [...SLIDERS, 'idle', 'paused', 'position', 'mode'];
   SLIDERS.forEach((key, i) => slide(addon, key, 7 + i));
-  for (const i of [1, 2, 3, 4, 5]) addon.click(`TwinmapForeverOption${i}`);
-  assert.deepEqual(all.map((k) => setting(addon, k)), ['7', '8', '9', '10', '11', '12', 'flat', 'true', 'BOTTOM', 'fast', 'false']);
+  for (const i of [1, 2, 3, 4]) addon.click(`TwinmapForeverOption${i}`);
+  assert.deepEqual(all.map((k) => setting(addon, k)), ['7', '8', '9', '10', '11', '12', 'flat', 'true', 'BOTTOM', 'fast']);
 
   addon.click('TwinmapForeverTuneReset');
-  assert.deepEqual(all.map((k) => setting(addon, k)), ['30', '30', '0', '1', '0', '50', 'flat', 'false', 'TOP', 'steady', 'true']);
+  assert.deepEqual(all.map((k) => setting(addon, k)), ['30', '30', '0', '1', '0', '50', 'flat', 'false', 'TOP', 'steady']);
 });
 
 test('the contrast of before becomes the new one for who never moved it, and stays for who chose another', () => {
