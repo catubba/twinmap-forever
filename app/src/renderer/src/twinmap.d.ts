@@ -60,6 +60,7 @@ declare global {
       sendMarks: (pins: Pin[], taken: string[]) => Promise<void>
       sendUnfollow: () => Promise<{ seq: number } | { error: string }>
       sendRoute: (route: RouteNews | false) => Promise<{ seq: number } | { error: string }>
+      sendTrip: (legs: import('../../shared/plan').PlanLeg[] | false) => Promise<void>
       sendStep: (step: { t: number; at: number }) => Promise<{ seq: number } | { error: string }>
     }
   }

@@ -1965,11 +1965,20 @@
   let shownPlan: { key: string; at: number; seconds: number; modes: string } | null = null // the journey shown: when planned, and how long it was then
   let planning = false, plannedAt = 0
   let planTick = $state(0) // a plan answered: the effect looks again (the goal may have changed meanwhile)
+  // The journey shown goes to the game too (M24-F7), which draws it and has its arrow follow it; the app's main side
+  // sends it only when it changed. No journey, or Shortest Path in the game, takes it away; once from the start too,
+  // for a journey left in the game by the app's last run.
+  let tripSent = true
+  const sendTrip = (legs: PlanLeg[] | null): void => {
+    if (!legs && (!tripSent || !live)) return
+    tripSent = legs !== null
+    void window.twinmap.sendTrip(legs ?? false)
+  }
   $effect(() => {
     void planTick
     const goal = planGoal, here = me, key = goalKey(goal)
     if (!goal || !here) {
-      if (!goal) (shownPlan = null), (planned = null)
+      if (!goal) (shownPlan = null), (planned = null), sendTrip(null)
       return
     }
     if (planning || (shownPlan?.key === key && Date.now() - plannedAt < PLAN_EVERY)) return
@@ -1991,12 +2000,13 @@
       planning = false
       planTick++
       if (key !== goalKey(untrack(() => planGoal))) return // planned for a goal that is gone
-      if (!legs) return void (shownPlan?.key !== key && ((shownPlan = null), (planned = null)))
+      if (!legs) return void (shownPlan?.key !== key && ((shownPlan = null), (planned = null), sendTrip(null)))
       const seconds = legs.reduce((sum, leg) => sum + leg.seconds, 0), modes = legs.map((leg) => `${leg.mode} ${leg.name}`).join()
       const left = shownPlan?.key === key ? shownPlan.seconds - (Date.now() - shownPlan.at) / 1000 : Infinity
       if (shownPlan?.key === key && shownPlan.modes !== modes && left - seconds < Math.min(SAVES, SAVES_PART * left)) return
       shownPlan = { key, at: Date.now(), seconds, modes }
       planned = journeyOf(legs, goal.pin)
+      sendTrip(legs)
     })
   })
   const guide = $derived(journey ?? planned)
