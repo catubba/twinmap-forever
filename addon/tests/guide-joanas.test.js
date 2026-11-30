@@ -171,3 +171,9 @@ test("a Joana's whose private table is not found: no guide", () => {
   addon.run(12);
   assert.deepEqual(section(addon, 'guide'), { src: "Joana's Guides", unread: ['JGADDON private table'] });
 });
+
+test("a Joana's without a whole service the reader needs: the app is told which, and no guide", () => {
+  const addon = enterWorld(JOANA + 'env.EvaluationService = nil');
+  addon.run(12);
+  assert.deepEqual(section(addon, 'guide'), { src: "Joana's Guides", v: '4.00.14', unread: ['EvaluationService.EvaluateStepConditions'] });
+});
