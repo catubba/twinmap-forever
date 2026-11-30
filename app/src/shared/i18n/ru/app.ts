@@ -185,6 +185,8 @@ export default {
     unreadTitle: '{source} изменился, гайд не прочитан',
     unreadText: 'Эта версия {source} хранит гайд там, где Twinmap его не ищет. Следуйте ему в игре; обновление Twinmap вернет его сюда.',
     unreadFields: '{source} {version}: нет {fields}',
+    privateTitle: '{source} не показывает свой гайд',
+    privateText: 'Введите {command} в игре один раз: тогда Twinmap покажет здесь весь гайд. А пока на карте видно только, куда указывает его стрелка.',
     mapStep: 'Шаг {n}: {title}',
     target: 'Куда указывает {source}',
   },

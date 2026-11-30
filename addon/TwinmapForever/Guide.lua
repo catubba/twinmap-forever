@@ -5,15 +5,18 @@
 --
 -- A reader: { name, present(), version(), missing() -> { field, ... } it did not find (nothing: all there),
 --   watch(changed) once, calling changed("guide") when another guide opens and changed("live") when the step or the
---   target moves, guide() -> { id, title, group, steps }, live() -> { cur, st, ln, target }, guides() -> list or nil,
+--   target moves, guide() -> { id, title, group, steps }, live() -> { id, cur, st, ln, target } (id, if any, the guide
+--   it was read from), guides() -> list or nil,
 --   commands = { next = fn(i), ... } the commands it may have, i the step by the reader's own index, can(c) -> whether
---   this version of the addon has command c, index(n) -> i }.
+--   this version of the addon has command c, index(n) -> i, private() -> the command that shows it when the addon
+--   keeps its guide to itself (Guidelime without its debug): only its target is sent }.
 --
 -- Section "guide", whole, when it changes (and every minute: nothing acks it, and it is long):
 --   { src, v, id, title, group, cmds = { "next", ... }, steps = { { n, title, note, why, lines = { { k, t, q, d, c } }, at = { m, x, y } } } }
 --   n the number the addon's window shows; k the kind of a line (accept, turnin, kill, collect, use, talk, train, vendor,
 --   go, hearth, note); q its quest; d 1 when done at the time; c { have, need }; at where the step goes, map and percent.
---   Nothing without a guide addon, { src, v, none = true } with no guide open, { src, v, unread = { ... } } when
+--   Nothing without a guide addon, { src, v, none = true } with no guide open, { src, v, private = command } when the
+--   addon keeps its guide to itself (then "guidelive" has only the target), { src, v, unread = { ... } } when
 --   the addon no longer has a field the reader uses: the app says so instead of showing a guide that is wrong.
 -- Section "guidelive", small, as it moves: { id, cur, st, ln, target }: cur the step on, st one letter a step in the
 --   order of steps (d done, s skipped, c current, n next, x not now), ln the lines of the current step and the next three
@@ -65,7 +68,7 @@ local function Source()
         end)
       end
       first = first or s
-      if not open and type(Try(s.guide)) == "table" then open = s end
+      if not open and (type(Try(s.guide)) == "table" or Try(s.private)) then open = s end
     end
   end
   choose = first == nil -- with no guide addon yet, look again next time
@@ -99,6 +102,13 @@ local function BuildGuide()
     return
   end
   local head = { src = s.name, v = Try(s.version) }
+  local private = Try(s.private)
+  if private then
+    unread, head.private = nil, private
+    whole = head
+    dirty.live = true
+    return whole
+  end
   local missing = Try(s.missing)
   if type(missing) == "table" and #missing > 0 then
     unread = missing
@@ -131,10 +141,12 @@ end
 
 local function BuildLive()
   local s = Source()
-  if not s or unread or not (whole and whole.id) then return end
+  if not s or unread or not (whole and (whole.id or whole.private)) then return end
   if not Due(liveSection, "live", LIVE_EVERY) then return liveOut end
   local live = Try(s.live)
   if type(live) ~= "table" then return liveOut end
+  -- Read from a guide other than the one sent (it opened since): wait for the guide, which sends the step again.
+  if live.id ~= nil and live.id ~= whole.id then return liveOut end
   live.id = whole.id
   liveOut = live
   return liveOut
