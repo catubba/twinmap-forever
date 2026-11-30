@@ -168,3 +168,15 @@ export function guideAskFrom(asked: unknown): GuideAsk | null {
   if (c === 'goto' || c === 'unskip') return whole(a.n) ? { c, g, n: a.n } : null
   return { c, g }
 }
+
+/**
+ * Where an arrow points with no guide behind it (M14-F6, GuideWaypoint.lua), as the section "waypoint" tells it: TomTom's
+ * arrow, source who put it there (TomTom when it does not say), or the game's own map pin, with no source. Null for none.
+ */
+export function waypointFrom(section: unknown): (GuideTarget & { source?: string }) | null {
+  const w = record(section), at = place(w)
+  if (!at) return null
+  if (w!.pin === true) return at
+  const label = text(w!.label)
+  return { ...at, ...(label && { label }), source: text(w!.from) ?? 'TomTom' }
+}

@@ -189,6 +189,7 @@ export default {
     privateText: 'Введите {command} в игре один раз: тогда Twinmap покажет здесь весь гайд. А пока на карте видно только, куда указывает его стрелка.',
     mapStep: 'Шаг {n}: {title}',
     target: 'Куда указывает {source}',
+    mapPin: 'Точка на карте',
   },
 
   journey: {

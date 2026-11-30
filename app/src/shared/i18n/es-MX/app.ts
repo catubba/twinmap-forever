@@ -179,6 +179,7 @@ export default {
     privateText: 'Escribe {command} una vez en el juego: Twinmap mostrará aquí la guía completa. Mientras tanto, el mapa solo muestra a dónde apunta su flecha.',
     mapStep: 'Paso {n}: {title}',
     target: 'Hacia donde apunta {source}',
+    mapPin: 'Marcador de mapa',
   },
 
   journey: {

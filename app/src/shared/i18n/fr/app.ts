@@ -178,6 +178,7 @@ export default {
     privateText: 'Tapez {command} une fois dans le jeu : Twinmap affiche alors ici le guide entier. D’ici là, la carte montre seulement où pointe sa flèche.',
     mapStep: 'Étape {n} : {title}',
     target: 'Là où pointe {source}',
+    mapPin: 'Repère cartographique',
   },
 
   journey: {

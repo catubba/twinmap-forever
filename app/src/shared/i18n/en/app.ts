@@ -271,6 +271,8 @@ export default {
     mapStep: 'Step {n}: {title}',
     // On the map, on hover over where the guide addon's arrow points when no step has a place. {source}: its name.
     target: 'Where {source} points',
+    // On the map, on hover over the game's own map pin, drawn as a guide's target when no guide has one: the game's word.
+    mapPin: 'Map pin',
   },
 
   journey: {

@@ -182,6 +182,7 @@ export default {
     privateText: '在游戏中输入一次 {command}：之后 Twinmap 会在这里显示完整指南。在此之前，地图上只显示它的箭头所指的位置。',
     mapStep: '第 {n} 步：{title}',
     target: '{source} 指向的地方',
+    mapPin: '地图标记',
   },
 
   journey: {
