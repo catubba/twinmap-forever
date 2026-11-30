@@ -48,5 +48,6 @@ GuideJoanas.lua
 GuideGuidelime.lua
 GuideAPR.lua
 GuidePathfinder.lua
+GuideWoWPro.lua
 ShortestPath.lua
 Options.lua
