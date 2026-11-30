@@ -47,5 +47,6 @@ GuideRestedXP.lua
 GuideJoanas.lua
 GuideGuidelime.lua
 GuideAPR.lua
+GuidePathfinder.lua
 ShortestPath.lua
 Options.lua
