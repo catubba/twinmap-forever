@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { guideAskFrom, guideFrom, guideMarks } from './guide'
+import { guideAskFrom, guideFrom, guideMarks, waypointFrom } from './guide'
 
 // As the addon sends Polestar's guide (addon/tests/guide.test.js).
 const ID = 'forever/alliance/human/01-elwynn-forest'
@@ -70,4 +70,12 @@ test('a command asked by the window is checked', () => {
   expect(guideAskFrom({ c: 'next' }), 'on no guide').toBeNull()
   expect(guideAskFrom({ c: 'cast', g: ID })).toBeNull()
   expect(guideAskFrom({ c: 'next', g: 'a\nb' })).toBeNull()
+})
+
+test("TomTom's arrow and the game's map pin, as the addon sends them (addon/tests/guide-waypoint.test.js)", () => {
+  expect(waypointFrom({ m: 1429, x: 47.69, y: 41.42, label: 'Sell Junk and Repair', from: 'WoWPro' })).toEqual({ m: 1429, x: 47.69, y: 41.42, label: 'Sell Junk and Repair', source: 'WoWPro' })
+  expect(waypointFrom({ m: 1429, x: 47.19, y: 32.23 })).toEqual({ m: 1429, x: 47.19, y: 32.23, source: 'TomTom' })
+  expect(waypointFrom({ m: 1429, x: 47.49, y: 41.56, pin: true })).toEqual({ m: 1429, x: 47.49, y: 41.56 })
+  expect(waypointFrom([]), 'gone').toBeNull()
+  expect(waypointFrom(undefined)).toBeNull()
 })

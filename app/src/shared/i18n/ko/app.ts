@@ -184,6 +184,7 @@ export default {
     privateText: '게임에서 {command}을(를) 한 번 입력하세요. 그러면 Twinmap이 여기에 가이드 전체를 표시합니다. 그때까지 지도에는 화살표가 가리키는 곳만 표시됩니다.',
     mapStep: '{n}단계: {title}',
     target: '{source}이(가) 가리키는 곳',
+    mapPin: '지도 핀',
   },
 
   journey: {

@@ -175,6 +175,7 @@ export default {
     privateText: 'Gib einmal {command} im Spiel ein: Dann zeigt Twinmap hier den ganzen Guide. Bis dahin zeigt die Karte nur, wohin sein Pfeil zeigt.',
     mapStep: 'Schritt {n}: {title}',
     target: 'Wohin {source} zeigt',
+    mapPin: 'Kartenmarkierung',
   },
 
   journey: {
