@@ -44,5 +44,6 @@ GuidePolestar.lua
 GuideDugi.lua
 GuideRestedXP.lua
 GuideJoanas.lua
+GuideGuidelime.lua
 ShortestPath.lua
 Options.lua

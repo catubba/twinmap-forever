@@ -180,6 +180,8 @@ export default {
     unreadTitle: '{source}이(가) 바뀌어 가이드를 읽지 못했습니다',
     unreadText: '이 버전의 {source}은(는) Twinmap이 찾지 않는 곳에 가이드를 보관합니다. 게임에서 따라가세요. Twinmap을 업데이트하면 다시 여기에 표시됩니다.',
     unreadFields: '{source} {version}: {fields} 없음',
+    privateTitle: '{source}이(가) 가이드를 공개하지 않습니다',
+    privateText: '게임에서 {command}을(를) 한 번 입력하세요. 그러면 Twinmap이 여기에 가이드 전체를 표시합니다. 그때까지 지도에는 화살표가 가리키는 곳만 표시됩니다.',
     mapStep: '{n}단계: {title}',
     target: '{source}이(가) 가리키는 곳',
   },

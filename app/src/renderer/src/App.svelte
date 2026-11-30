@@ -205,7 +205,7 @@
   $effect(() => {
     if (setup) offer('guide', guideOffered)
   })
-  const guideTarget = $derived(guide?.kind === 'guide' && guide.target ? { ...guide.target, source: guide.source } : null)
+  const guideTarget = $derived((guide?.kind === 'guide' || guide?.kind === 'private') && guide.target ? { ...guide.target, source: guide.source } : null)
   // Shortest Path is in the game: its API answers, and the addon tells its journey, or that there is none, at least
   // every 30 seconds (Strip.lua, REFRESH). Without it the map plans the journey itself (M24-F5): planned, told in Now.
   const shortestPath = $derived(live && now - (link?.state.updatedAt.journey ?? 0) < 65_000)

@@ -47,6 +47,13 @@ test('no guide addon, no guide open, a guide addon that changed', () => {
   expect(guideFrom({ src: 'Polestar', unread: ['Engine.StepNumber'] }, null, null)).toEqual({ kind: 'unread', source: 'Polestar', missing: ['Engine.StepNumber'] })
 })
 
+test('a guide addon that keeps its guide to itself: the command that shows it, and only where its arrow points', () => {
+  expect(guideFrom({ src: 'Guidelime', v: '6.026', private: '/lime debug true' }, { target: { m: 1429, x: 43.8, y: 65.8 } }, null)).toEqual({
+    kind: 'private', source: 'Guidelime', version: '6.026', command: '/lime debug true', target: { m: 1429, x: 43.8, y: 65.8 },
+  })
+  expect(guideFrom({ src: 'Guidelime', private: '/lime debug true' }, null, null)).toEqual({ kind: 'private', source: 'Guidelime', command: '/lime debug true' })
+})
+
 test('the map shows the current step and the three after it that have a place', () => {
   expect(guideMarks(guideFrom(SENT, LIVE, null))).toEqual([
     { n: 2, title: 'The Defias camp', at: { m: 1429, x: 53, y: 49.15 }, current: true },

@@ -175,6 +175,8 @@ export default {
     unreadTitle: '{source} cambió, guía no leída',
     unreadText: 'Esta versión de {source} guarda su guía donde Twinmap no la busca. Síguela en el juego; una actualización de Twinmap la traerá de regreso aquí.',
     unreadFields: '{source} {version}: no hay {fields}',
+    privateTitle: '{source} no comparte su guía',
+    privateText: 'Escribe {command} una vez en el juego: Twinmap mostrará aquí la guía completa. Mientras tanto, el mapa solo muestra a dónde apunta su flecha.',
     mapStep: 'Paso {n}: {title}',
     target: 'Hacia donde apunta {source}',
   },
