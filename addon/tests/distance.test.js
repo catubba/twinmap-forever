@@ -58,6 +58,15 @@ test('with the programme off, nothing is pinned and no place is told', () => {
   assert.equal(addon.lua('return PINNED == nil and SuperTrackedFrame.alpha == 1'), 'true');
 });
 
+test('with Waypoint UI loaded, nothing is pinned and no place is told', () => {
+  const addon = world(true);
+  addon.lua('local was = C_AddOns.IsAddOnLoaded; C_AddOns.IsAddOnLoaded = function(name) return name == "WaypointUI" or was(name) end');
+  enter(addon);
+  addon.run(12);
+  assert.equal(lastFar(addon), undefined);
+  assert.equal(addon.lua('return PINNED == nil and QUEST == 123 and SuperTrackedFrame.alpha == 1'), 'true');
+});
+
 test('where the game tells the place itself, the flight masters are not asked', () => {
   const addon = world(true);
   enter(addon);

@@ -316,8 +316,15 @@ local function Solve(now)
   fix, foundAt, misses = { x = x, y = y, z = z, r = miss }, now, 0
 end
 
+-- Waypoint UI redraws its waypoint at every change of what is super-tracked: switched a few times a
+-- second, the game's tooltip closed as soon as it opened (a player's report, Waypoint UI 1.7). With it
+-- loaded the locator does not run.
+local function WaypointUI()
+  return C_AddOns and Try(C_AddOns.IsAddOnLoaded, "WaypointUI") == true
+end
+
 local function Wanted()
-  if broken or not (ns.Logging and ns.Logging()) or not ns.FLIGHT_MASTERS then return false end
+  if broken or not (ns.Logging and ns.Logging()) or not ns.FLIGHT_MASTERS or WaypointUI() then return false end
   if not (C_SuperTrack and C_SuperTrack.SetSuperTrackedMapPin and C_Navigation and C_Navigation.GetDistance) then return false end
   local _, kind, map = ns.Instance()
   if kind ~= "party" and kind ~= "raid" then
