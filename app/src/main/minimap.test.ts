@@ -262,3 +262,28 @@ test('after losing the place, the level it was on is the first looked through', 
   expect(inside.look(pos, () => shown(levels[0]!, 1380, 2340), 9500)).toMatchObject({ level: 0 })
   expect(inside.report()!.report.lostFor).toBe(0)
 })
+
+test('a place less like the minimap is taken once every picture is looked through and none puts it elsewhere', () => {
+  const only = { ...twoLevels()[0]!, level: undefined }, inside = startInside(() => 'anywhere', () => [only])
+  const pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }
+  // A quarter of the minimap covered, and no place known: found at the width of under a roof, but not like enough to be taken from that look alone.
+  const box = covered(shown(only, 1300, 2300), 0.25)
+  expect(inside.look(pos, () => box, 3000)).toBeNull()
+  // At the width of the open nothing is like it. With that every look is made: the next one at the first width takes the place.
+  expect(inside.look(pos, () => box, 6000)).toBeNull()
+  const found = inside.look(pos, () => box, 9000)!
+  expect(Math.hypot(found.u - 1300, found.v - 2300)).toBeLessThanOrEqual(1.5)
+  expect(inside.report()!.report.place!.score).toBeLessThan(0.75)
+})
+
+test('a place less like the minimap is not taken while another picture puts it elsewhere as well', () => {
+  // Two levels with the same rooms a hundred yards apart: the minimap is as like the one as the other.
+  const lower = twoLevels()[0]!, grey = new Float32Array(lower.grey.length)
+  for (let y = 100; y < lower.height; y++) for (let x = 100; x < lower.width; x++) grey[y * lower.width + x] = lower.grey[(y - 100) * lower.width + x - 100]!
+  const inside = startInside(() => 'anywhere', () => [lower, { ...lower, grey, level: 1 }])
+  const pos = { inst: { id: 36, kind: 'party', mini: { x: 2408, y: 187, size: 238, zoom: 0 } } }
+  const box = covered(shown(lower, 1300, 2300), 0.25)
+  for (let now = 3000; now <= 30000; now += 3000) expect(inside.look(pos, () => box, now)).toBeNull()
+  expect(inside.report()!.report.why).toBe('not sure')
+  expect(Math.max(...inside.report()!.report.scores!.map((s) => s ?? 0))).toBeGreaterThan(0.65)
+})
