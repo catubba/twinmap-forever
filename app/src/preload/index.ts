@@ -4,7 +4,7 @@
 // game, to send it a route, to step ahead on that route, to move the guide open in the game, to fetch the prices of an auction house, and to set alerts on them. It says one: that its opening screen is drawn.
 import type { Workspaces } from '../shared/workspaces'
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Alert, History, PricesTold } from '../shared/ah'
+import type { Alert, DayLows, History, PricesTold } from '../shared/ah'
 import type { FeedbackSent, FeedbackWay } from '../shared/feedback'
 import type { Kept, KeptKey } from '../shared/kept'
 import type { PortraitsTold } from '../shared/portrait'
@@ -70,6 +70,8 @@ contextBridge.exposeInMainWorld('twinmap', {
   // The house whose prices to fetch, now and every hour, and the houses beside it; and again at once, after a failure.
   ahHouse: (region: string, house: number, beside: number[]): Promise<void> => ipcRenderer.invoke('ah-house', region, house, beside),
   ahAgain: (): Promise<void> => ipcRenderer.invoke('ah-again'),
+  // The lowest of each of the last 7 days of every key of the house on show, for Deals (M26-F4).
+  ahDayLows: (): Promise<DayLows | null> => ipcRenderer.invoke('ah-day-lows'),
   // The chart's history of these keys of the house on show, or of a house beside it by its place: the last 24 hours, and with days the last 7 days.
   ahHistory: (keys: string[], days: boolean, beside?: number): Promise<Record<string, History>> => ipcRenderer.invoke('ah-history', keys, days, beside),
   // The alerts on prices of every character: told at load and at every change; one set, one removed by its name.

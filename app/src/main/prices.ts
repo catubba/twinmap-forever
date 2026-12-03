@@ -2,11 +2,11 @@
 // asked, then about once an hour (when the hourly Action has written the next snapshot), kept on
 // disk so they show without the network. Only the listing of one house is fetched, never anything
 // about the player; one such for each house shown beside it (M26-F3). Their history for the chart (M18-F9) only when the window asks for it: the last
-// 24 hours once a snapshot, a past day once. Files older than KEEP_DAYS are taken away at the start.
+// 24 hours once a snapshot, a past day once; the lowest of each day for Deals (M26-F4) from the same files. Files older than KEEP_DAYS are taken away at the start.
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { writeAtomic } from './atomic'
 import { join } from 'node:path'
-import { chartDays, dayFrom, historyOf, hoursFrom, KEEP_DAYS, listingFrom, nextPrices, PRICES_URL, withListing, type DayFile, type History, type HoursFile, type PricesTold } from '../shared/ah'
+import { chartDays, dayFrom, dayLows, historyOf, hoursFrom, KEEP_DAYS, listingFrom, nextPrices, PRICES_URL, withListing, type DayFile, type DayLows, type History, type HoursFile, type Listing, type PricesTold } from '../shared/ah'
 import { t } from '../shared/i18n'
 
 const AGAIN_SOON = 15 * 60_000 // the next snapshot is late: asked again this much later
@@ -14,7 +14,7 @@ const AFTER_FAILURE = 5 * 60_000
 const WAIT = 30_000 // the longest one asking waits for
 const DAY_DONE = 2 * 3_600_000 // a day's file fetched this long after the day is over has all of it
 
-export function startPrices(folder: string, tell: (told: PricesTold) => void, base = PRICES_URL, now = Date.now): { want: (region: unknown, house: unknown) => void; again: () => void; told: () => PricesTold; history: (keys: unknown, days?: unknown) => Promise<Record<string, History>>; stop: () => void } {
+export function startPrices(folder: string, tell: (told: PricesTold) => void, base = PRICES_URL, now = Date.now): { want: (region: unknown, house: unknown) => void; again: () => void; told: () => PricesTold; history: (keys: unknown, days?: unknown) => Promise<Record<string, History>>; dayLows: () => Promise<DayLows | null>; stop: () => void } {
   mkdirSync(folder, { recursive: true })
   for (const name of readdirSync(folder))
     try {
@@ -105,9 +105,10 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
     return done
   }
 
-  async function history(keys: unknown, withDays: unknown): Promise<Record<string, History>> {
+  // The hours and, with withDays, the past days of the chart, fetched where what is kept is behind.
+  async function hoursAndDays(withDays: unknown): Promise<{ hours: HoursFile | null; days: Record<string, DayFile | null>; today: string; listing: Listing } | null> {
     const { region, house, listing } = told
-    if (!region || !house || !listing || !Array.isArray(keys)) return {}
+    if (!region || !house || !listing) return null
     const r = region.toLowerCase(), stem = `${r}-${house}`
     // The last 24 hours: fetched again when the listing is newer than the hours kept, once after its snapshot.
     // Hours still behind then (the bucket's cache) take the listing's own hour at their end.
@@ -126,11 +127,28 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
       for (const d of past) days[d] = dayFrom(keptOf(name(d))?.data, d)
       days[today] = null
     }
-    return Object.fromEntries(keys.filter((k): k is string => typeof k === 'string').map((k) => [k, historyOf(k, hours, days, today)]))
+    return { hours, days, today, listing }
+  }
+
+  async function history(keys: unknown, withDays: unknown): Promise<Record<string, History>> {
+    const got = Array.isArray(keys) ? await hoursAndDays(withDays) : null
+    if (!got || !Array.isArray(keys)) return {}
+    return Object.fromEntries(keys.filter((k): k is string => typeof k === 'string').map((k) => [k, historyOf(k, got.hours, got.days, got.today)]))
+  }
+
+  // The lowest of each of the 7 days of every key (M26-F4), made again when the hours or a day change.
+  let lows: { hours: HoursFile | null; days: unknown[]; made: DayLows } | null = null
+  async function dayLowsNow(): Promise<DayLows | null> {
+    const got = await hoursAndDays(true)
+    if (!got) return null
+    const days = Object.values(got.days)
+    if (lows?.hours !== got.hours || lows.days.some((d, i) => d !== days[i])) lows = { hours: got.hours, days, made: dayLows(got.hours, got.days, got.listing.snapshot) }
+    return lows.made
   }
 
   return {
     history,
+    dayLows: dayLowsNow,
     // A house asked for; none (null) to stop asking: the other side's house when it is taken off (M26-F3).
     want(region, house) {
       if (region === null) {

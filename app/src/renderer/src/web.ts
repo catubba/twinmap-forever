@@ -70,6 +70,7 @@ if (!inApp) {
     ahHouse: call('ah-house', undefined),
     ahAgain: call('ah-again', undefined),
     ahHistory: call('ah-history', {}),
+    ahDayLows: call('ah-day-lows', null),
     onAlerts: on('alerts'),
     ahAlert: call('ah-alert', undefined),
     ahUnalert: call('ah-unalert', undefined),

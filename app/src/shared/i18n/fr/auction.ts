@@ -129,6 +129,7 @@ export default {
     all: 'Tous les objets',
     find: 'Trouver',
     otherHouses: 'Autres Hôtels des ventes',
+    deals: 'Bonnes affaires',
   },
 
   page: {
@@ -311,7 +312,41 @@ export default {
     gain: 'Gain',
     gainNote: 'Sur chaque exemplaire là-bas ({name}) qui coûte moins de {price}.',
     none: 'Rien n’y coûte moins cher en ce moment.',
+  },  deals: {
+    tab: {
+      usual: 'Sous l’habituel',
+      vendor: 'Sous le marchand',
+      disenchant: 'Sous le désenchantement',
+    },
+    note: {
+      usual: 'Au moins 20 % sous son prix plancher habituel : la médiane du plus bas de chacun des 7 derniers jours, en vente au moins 5 de ces jours. Objets gris exclus.',
+      vendor: 'Acheté ici et revendu à un marchand : aucune commission.',
+      disenchant: 'Sous ce que rapporte en moyenne le désenchantement aux prix les plus bas du moment, revendu ici moins 5 %. Il faut l’Enchantement.',
+    },
+    gainNote: 'Gain : sur chaque exemplaire sous ce prix. Prix de {time}.',
+    worth: {
+      usual: 'Habituellement dès',
+      vendor: 'Le marchand donne',
+      disenchant: 'Désenchanté',
+    },
+    under: 'Sous de',
+    usualTip: 'Habituellement dès {price}',
+    usualHow: 'La médiane du plus bas de chaque jour où il était en vente :',
+    vendorTip: 'Un marchand en donne {price} l’unité',
+    vendorHow: 'Acheté ici, revendu à n’importe quel marchand : aucune commission.',
+    disenchantTip: 'Le désenchantement rapporte {price} en moyenne',
+    disenchantHow: 'Aux prix les plus bas du moment :',
+    afterCut: 'Moins 5 %',
+    lowestNow: 'Plus bas actuel',
+    gainTip: '{price} en tout',
+    gainHow: 'Pour chaque lot à {price} ou moins : (valeur - prix) × quantité.',
+    lot: '{count} à {price}',
+    moreLots: { one: 'et {count} lot de plus', many: 'et {count} de lots de plus', other: 'et {count} lots de plus' },
+    getting: 'Récupération des 7 derniers jours…',
+    noDays: 'Certains des 7 derniers jours n’ont pas pu être obtenus : des affaires peuvent manquer. Réessayez plus tard.',
+    none: 'Rien n’est en dessous en ce moment.',
   },
+
 
   foot: {
     attribution: '{source}, via l’API Battle.net. Twinmap n’est ni affilié à Blizzard ni approuvé par Blizzard.',

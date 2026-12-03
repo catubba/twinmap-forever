@@ -166,6 +166,8 @@ export default {
     find: 'Find',
     // Under auction.nav.find: what costs less at another house than here.
     otherHouses: 'Other houses',
+    // Under auction.nav.find (M26-F4): what is on sale under what it is worth.
+    deals: 'Deals',
   },
 
   // The page of an item.
@@ -423,6 +425,56 @@ export default {
     // In the tip of the column auction.otherHouses.gain. {name}: auction.beside.blackwater or auction.side; {price}: a price in coins.
     gainNote: 'On every piece at {name} that costs less than {price}.',
     none: 'Nothing costs less there now.',
+  },
+  // The list Deals (M26-F4): what is on sale under what it is worth, in three tabs. Its other columns are auction.browse.name,
+  // auction.browse.lowest, auction.otherHouses.pieces, auction.otherHouses.gain, auction.browse.hours.
+  deals: {
+    // The tabs, short buttons side by side.
+    tab: {
+      usual: 'Under the usual',
+      vendor: 'Under the vendor',
+      disenchant: 'Under disenchanting',
+    },
+    // Under the tabs, one for the tab shown, then auction.deals.gainNote.
+    note: {
+      usual: 'At least 20% under what it usually costs at least: the median of the lowest of each of the last 7 days, on sale on 5 of them at least. Poor items left out.',
+      vendor: 'Bought here and sold to a vendor: no cut.',
+      disenchant: 'Under what disenchanting it gives on average at the lowest prices of now, sold here after the 5% cut. Enchanting is needed.',
+    },
+    // {time}: an hour, 14:05.
+    gainNote: 'Gain: on every piece under that price. Prices of {time}.',
+    // The column of what one is worth, in capitals: short.
+    worth: {
+      usual: 'Usually from',
+      vendor: 'Vendor gives',
+      disenchant: 'Disenchanted',
+    },
+    // A column in capitals, short: how far under the worth the lowest is, a percentage.
+    under: 'Under by',
+    // The tip of auction.deals.worth.usual. {price}: a price in coins. Then a line for each day, with auction.chart.today or a date.
+    usualTip: 'Usually from {price}',
+    usualHow: 'The median of the lowest of each day it was on sale:',
+    // The tip of auction.deals.worth.vendor. {price}: a price in coins.
+    vendorTip: 'A vendor gives {price} for one',
+    vendorHow: 'Bought here, sold to any vendor: no cut.',
+    // The tip of auction.deals.worth.disenchant. {price}: a price in coins. Then a line for each draw (auction.page.draw) with its lowest price.
+    disenchantTip: 'Disenchanting gives {price} on average',
+    disenchantHow: 'At the lowest prices of now:',
+    // The last line of that tip, before a price.
+    afterCut: 'After the 5% cut',
+    // The tip of auction.deals.under: two lines, each before a price.
+    lowestNow: 'Lowest now',
+    // The tip of the gain and of the pieces. {price}: a price in coins. Then a line for each lot: auction.deals.lot and its gain.
+    gainTip: '{price} in all',
+    gainHow: 'For each lot at {price} or less: (worth - price) × how many.',
+    // {count}: how many pieces; {price}: a price in coins.
+    lot: '{count} at {price}',
+    // After the first lots of that tip. {count}: how many lots are not shown.
+    moreLots: { one: 'and {count} more lot', other: 'and {count} more lots' },
+    // In place of the list, while the days are fetched; over it, when some could not be.
+    getting: 'Getting the last 7 days…',
+    noDays: 'Some of the last 7 days could not be had: deals may be missing. Try again later.',
+    none: 'Nothing is under it now.',
   },
 
   // The line at the bottom of the tab, that Blizzard's terms ask for.

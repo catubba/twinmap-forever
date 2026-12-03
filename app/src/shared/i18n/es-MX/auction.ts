@@ -129,6 +129,7 @@ export default {
     all: 'Todos los objetos',
     find: 'Encontrar',
     otherHouses: 'Otras casas de subastas',
+    deals: 'Gangas',
   },
 
   page: {
@@ -314,7 +315,41 @@ export default {
     gain: 'Ganancia',
     gainNote: 'En cada unidad de allá ({name}) que cuesta menos de {price}.',
     none: 'Por ahora nada cuesta menos allá.',
+  },  deals: {
+    tab: {
+      usual: 'Bajo lo usual',
+      vendor: 'Bajo el mercader',
+      disenchant: 'Bajo el desencantamiento',
+    },
+    note: {
+      usual: 'Al menos 20% por debajo de lo que suele costar como mínimo: la mediana del mínimo de cada uno de los últimos 7 días, a la venta al menos 5 de ellos. Sin objetos grises.',
+      vendor: 'Comprado aquí y vendido a un mercader: sin comisión.',
+      disenchant: 'Por debajo de lo que da en promedio el desencantamiento a los precios mínimos de ahora, vendido aquí menos el 5%. Se necesita Encantamiento.',
+    },
+    gainNote: 'Ganancia: en cada unidad por debajo de ese precio. Precios de las {time}.',
+    worth: {
+      usual: 'Suele desde',
+      vendor: 'Da el mercader',
+      disenchant: 'Desencantado',
+    },
+    under: 'Por debajo',
+    usualTip: 'Suele costar desde {price}',
+    usualHow: 'La mediana del mínimo de cada día que estuvo a la venta:',
+    vendorTip: 'Un mercader da {price} por unidad',
+    vendorHow: 'Comprado aquí, vendido a cualquier mercader: sin comisión.',
+    disenchantTip: 'Desencantarlo da {price} en promedio',
+    disenchantHow: 'A los precios mínimos de ahora:',
+    afterCut: 'Menos el 5%',
+    lowestNow: 'Mínimo ahora',
+    gainTip: '{price} en total',
+    gainHow: 'Por cada lote a {price} o menos: (valor - precio) × cantidad.',
+    lot: '{count} a {price}',
+    moreLots: { one: 'y {count} lote más', many: 'y {count} lotes más', other: 'y {count} lotes más' },
+    getting: 'Obteniendo los últimos 7 días…',
+    noDays: 'No se pudieron obtener algunos de los últimos 7 días: pueden faltar gangas. Vuelve a intentarlo más tarde.',
+    none: 'Por ahora no hay nada por debajo.',
   },
+
 
   foot: {
     attribution: '{source}, a través de la API de Battle.net. Twinmap no está afiliado a Blizzard ni respaldado por Blizzard.',

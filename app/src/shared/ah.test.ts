@@ -210,6 +210,51 @@ test('the houses beside (M26-F3): Blackwater, the other side when asked, none be
   expect(ah.cheaperAt(here, there)).toEqual([{ key: '1', here: 1000, there: 900, each: 50, pieces: 4, gain: 50 * 3 + 10 }])
 })
 
+test('deals (M26-F4): what it usually costs at least is the median of the lowest of each day; under the usual, the vendor, disenchanting', () => {
+  const at = '2026-12-03T15:17:00.000Z'
+  const day = (d: string, lows: Record<string, number>): ah.DayFile => ({ day: d, hours: [], keys: Object.fromEntries(Object.entries(lows).map(([k, p]) => [k, [p, p, 1, 1]])) })
+  const days: Record<string, ah.DayFile | null> = {
+    '2026-11-27': day('2026-11-27', { 100: 100, 200: 100, 300: 7 }),
+    '2026-11-28': day('2026-11-28', { 100: 110, 200: 110, 300: 7 }),
+    '2026-11-29': day('2026-11-29', { 100: 90, 200: 90, 300: 7 }),
+    '2026-11-30': day('2026-11-30', { 100: 100, 200: 100 }),
+    '2026-12-01': day('2026-12-01', { 100: 120, 200: 120 }),
+    '2026-12-02': null, // not had: no network
+  }
+  // The day of the snapshot from its hours only: 80, not the 999 of the day before.
+  const hours: ah.HoursFile = { hours: ['2026-12-02T23:17:00.000Z', '2026-12-03T14:17:00.000Z', at], keys: { 100: [[999, 1, 1], [95, 1, 1], [80, 1, 1]], 200: [null, null, [80, 1, 1]], 300: [null, null, [7, 1, 1]] } }
+  const lows = ah.dayLows(hours, days, at)
+  expect(lows.days).toEqual(chartDays(at))
+  expect(lows.missing).toEqual(['2026-12-02'])
+  expect(lows.lows['100']).toEqual([100, 110, 90, 100, 120, null, 80])
+  expect(lows.lows['300']).toBeUndefined() // on sale 4 days of the 7
+  // 80 90 100 100 110 120: the higher middle one.
+  expect(ah.usualOf(lows.lows['100'])).toBe(100)
+  expect(ah.usualOf([1, 2, 3, 4, null, null, null])).toBeNull()
+
+  const facts: ItemFacts = {
+    100: ['Cloth', 1, 10, 7, 5, 0, 1, 0, 5, 0, 0, 20],
+    200: ['Junk', 0, 1, 15, 0, 0, 1, 0, 1, 0, 0, 1],
+    300: ['Ore', 1, 0, 7, 7, 0, 1, 0, 5, 0, 0, 20],
+    400: ['Trinket', 1, 500, 15, 0, 0, 1, 0, 1, 0, 0, 1],
+    4310: ['Gloves', 2, 300, 4, 1, 1500, 1, 0, 18, 17, 10, 1],
+  }
+  const listing: Listing = {
+    region: 'eu', house: 111, name: '', snapshot: at,
+    items: { 100: [[75, 10], [80, 5], [90, 100]], 200: [[10, 5]], 300: [[1, 1]], 400: [[450, 2], [499, 1], [500, 3]], 4310: [[400, 1], [476, 2], [477, 1], [478, 1]], 10940: [[100, 5]], 10939: [[1000, 2]], 10978: [[300, 9]] },
+  }
+  const items = ahItems(listing, facts, NAMES), row = (d: ah.Deal): unknown[] => [d.key, d.worth, d.lowest, d.pieces, d.gain]
+  // Under the usual: 20% under 100 is 80 at most, 75 x 10 and 80 x 5; the poor Junk left out, the Ore without 5 days.
+  expect(ah.dealsOf('usual', items, listing, lows).map(row)).toEqual([['100', 100, 75, 15, 25 * 10 + 20 * 5]])
+  expect(ah.dealsOf('usual', items, listing, null)).toEqual([])
+  // Under the vendor: under 500, no cut.
+  expect(ah.dealsOf('vendor', items, listing, lows).map(row)).toEqual([['400', 500, 450, 3, 50 * 2 + 1]])
+  // Under disenchanting: 503 on average (see above), 477 after the cut: 400 x 1 and 476 x 2.
+  expect(ah.dealsOf('disenchant', items, listing, lows).map(row)).toEqual([['4310', 477, 400, 3, 77 + 1 * 2]])
+  expect(ah.dealLimit('usual', 100)).toBe(80)
+  expect(ah.dealLimit('vendor', 500)).toBe(499)
+})
+
 test('buying N (M26-F7): the cheapest lots first, the last one in part; fewer on sale than asked takes them all', () => {
   const ladder: [number, number][] = [[95, 4], [100, 10], [120, 5], [400, 1]]
   // 12: 4 at 95 and 8 of the 10 at 100.
