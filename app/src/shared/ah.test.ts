@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import * as ah from './ah'
-import { ahItems, categoriesOf, chartDays, dayOfHours, historyOf, withListing, gameAhNames, houseFrom, houseNumber, houseOf, listingFrom, nameRank, oneApart, priceOf, search, typical, type AhNames, type Listing } from './ah'
+import { ahItems, categoriesOf, chartDays, dayOfHours, historyOf, withListing, gameAhNames, houseFrom, houseNumber, houseOf, listingFrom, nameRank, oneApart, priceOf, priceScale, search, typical, type AhNames, type Listing } from './ah'
 import type { ItemFacts } from './items'
 import { gameFolderFrom, openClientFiles, registryInstallPath } from '../main/client-files'
 import { sentKeys } from '../main/keys'
@@ -186,4 +186,13 @@ test('the history of a key: the day from the hours is the day the server writes,
   expect(h.hours.map((x) => x.at)).toEqual([snaps[0]![0], at])
   expect(h.days).toEqual([{ day: '2026-11-20', p: [900, 900, 1, 1] }, { day: '2026-11-21', p: [950, 950, 2, 1] }])
   expect(chartDays(at)).toEqual(['2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21'])
+})
+
+test('the chart scale leaves out a spike on a few pieces and follows the rest (M26-F1)', () => {
+  // The Arcanist's Cookbook of 3 December: 13.5g all day, then 60, 55 and 55g.
+  const day = [...Array<number>(42).fill(135000), 600000, 550000, 550000]
+  expect(priceScale(day)).toEqual({ hi: 200000, step: 50000 })
+  expect(priceScale([100000, 120000])).toEqual({ hi: 150000, step: 50000 })
+  expect(priceScale([3, 0])).toEqual({ hi: 4, step: 1 })
+  expect(priceScale([]).hi).toBe(0)
 })

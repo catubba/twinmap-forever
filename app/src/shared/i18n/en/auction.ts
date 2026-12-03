@@ -393,5 +393,20 @@ export default {
     days: '7 days',
     noteHours: 'Only prices really collected are drawn: one point an hour. The lines grow from there.',
     noteDays: 'Only prices really collected are drawn: one point a day, the lowest of the day and the mean of its hours. The lines grow from there.',
+    // Read aloud after the name of the chart: how to move on it with the keys.
+    keys: 'Arrows go from point to point, plus and minus zoom, Escape goes back',
+    // In the box of a point of 7 days, how many on sale. {count}: a number.
+    meanCount: '{count} (mean of its hours)',
+    // In the box when a price is above the scale, drawn at the top with ▲.
+    aboveScale: '▲ above the scale',
+    // On hover over the three small buttons beside the legend (+, -, ⟲), with their keys.
+    zoomIn: 'Zoom in (+)',
+    zoomOut: 'Zoom out (-)',
+    showAll: 'Show all of it (Esc)',
+    // The note under the chart starts with one of these two. {from} and {to}: an hour or a day.
+    drag: 'Drag across the chart to look closer.',
+    zoomed: 'From {from} to {to}: double-click or ⟲ for all of it.',
+    // At the end of the note, when prices far above the rest are drawn at the top. {count}: how many.
+    peaks: { one: '{count} price far above the rest is drawn at the top (▲): point at it to read it.', other: '{count} prices far above the rest are drawn at the top (▲): point at them to read them.' },
   },
 }
