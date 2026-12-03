@@ -97,7 +97,9 @@ export default {
     readFromGame: '(aus dem Spiel gelesen)',
     // The towns by their deDE game names, which are the English ones (GS POSTMASTER_LETTER_*).
     neutral: 'Das neutrale Auktionshaus (Booty Bay, Gadgetzan, Everlook)',
-    note: 'Die Preise kommen einmal pro Stunde von Blizzard. Twinmap lädt etwa 350 KB für Euer Auktionshaus herunter; über Euch wird nichts gesendet.',
+    otherSide: 'Auch das Auktionshaus der {side} zeigen ({number})',
+    otherSideNote: 'Für einen Charakter der anderen Fraktion oder einen Freund dort. Das neutrale Auktionshaus der Schwarzmeerräuber steht immer neben Eurem.',
+    download: 'Die Preise kommen einmal pro Stunde von Blizzard. Twinmap lädt etwa 500 KB für Euer Auktionshaus und das der Schwarzmeerräuber herunter, 400 KB mehr mit der anderen Fraktion; über Euch wird nichts gesendet.',
     show: 'Preise anzeigen',
     follow: 'Meinem Charakter folgen',
     cancel: 'Abbrechen',
@@ -124,6 +126,8 @@ export default {
     alerts: 'Alarme',
     categories: 'Kategorien',
     all: 'Alle Gegenstände',
+    find: 'Finden',
+    otherHouses: 'Andere Auktionshäuser',
   },
 
   page: {
@@ -273,6 +277,31 @@ export default {
       filtersIn: 'Nichts im Angebot passt zu diesen Filtern in der Kategorie {category}.',
     },
     more: '{count} weitere von {total} anzeigen',
+  },
+  beside: {
+    blackwater: 'Schwarzmeerräuber',
+    house: '{name} ({number})',
+    here: 'Hier ({number})',
+    lowestTwo: 'Tiefstpreis in Euren zwei Auktionshäusern',
+    lowestThree: 'Tiefstpreis in den drei Auktionshäusern',
+    notOnSale: 'nicht im Angebot',
+    typicalOnSale: 'üblich {price} · {count} im Angebot',
+    eachAfterCut: '{price} pro Stück nach der Gebühr',
+    soldHere: 'Hier verkauft, abzüglich 5 %',
+    boughtThere: 'Dort gekauft ({name})',
+    each: 'Pro Stück',
+  },
+  otherHouses: {
+    note: 'Dort gekauft, hier zum Tiefstpreis verkauft, abzüglich der 5 %, die das Auktionshaus einbehält; die Anzahlung ist nicht eingerechnet. Preise von {time}.',
+    otherSide: 'Das Auktionshaus der anderen Fraktion ist nicht Eures: über einen Charakter dort oder einen Freund.',
+    name: 'Name',
+    here: 'Hier',
+    difference: 'Unterschied',
+    each: 'Gewinn pro Stück',
+    pieces: 'Stück',
+    gain: 'Gewinn',
+    gainNote: 'Auf jedes Stück dort ({name}), das weniger als {price} kostet.',
+    none: 'Dort ist derzeit nichts günstiger.',
   },
 
   foot: {

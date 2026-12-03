@@ -99,7 +99,9 @@ export default {
     readFromGame: '（从游戏读取）',
     // The towns by their zhCN game names (AreaTable 35, 976, 2255).
     neutral: '中立拍卖行（藏宝海湾、加基森、永望镇）',
-    note: '价格每小时从Blizzard获取一次。Twinmap为你的拍卖行下载约350KB数据，不会发送任何关于你的信息。',
+    otherSide: '同时显示{side}拍卖行（{number}）',
+    otherSideNote: '供另一阵营的角色或那边的朋友使用。中立的黑水拍卖行始终显示在你的拍卖行旁边。',
+    download: '价格每小时从Blizzard获取一次。Twinmap为你的拍卖行和黑水下载约500KB数据，加上另一阵营再多400KB，不会发送任何关于你的信息。',
     show: '显示价格',
     follow: '跟随我的角色',
     cancel: '取消',
@@ -127,6 +129,8 @@ export default {
     alerts: '提醒',
     categories: '分类',
     all: '全部物品',
+    find: '寻找',
+    otherHouses: '其他拍卖行',
   },
 
   page: {
@@ -276,6 +280,31 @@ export default {
       filtersIn: '{category}中没有符合这些筛选条件的在售物品。',
     },
     more: '再显示{count}条（共{total}条）',
+  },
+  beside: {
+    blackwater: '黑水',
+    house: '{name}（{number}）',
+    here: '这里（{number}）',
+    lowestTwo: '你两个拍卖行的最低价',
+    lowestThree: '三个拍卖行的最低价',
+    notOnSale: '未在售',
+    typicalOnSale: '常见价{price} · 在售{count}',
+    eachAfterCut: '扣费后每件{price}',
+    soldHere: '在这里出售，扣除5%',
+    boughtThere: '在{name}购买',
+    each: '每件',
+  },
+  otherHouses: {
+    note: '在那边买入，在这里按最低价卖出，扣除拍卖行收取的5%；未计入保管费。{time}的价格。',
+    otherSide: '另一阵营的拍卖行不是你的：可以通过那边的角色或朋友。',
+    name: '名称',
+    here: '这里',
+    difference: '差价',
+    each: '每件收益',
+    pieces: '件数',
+    gain: '收益',
+    gainNote: '按{name}每件低于{price}的物品计算。',
+    none: '目前那边没有更便宜的物品。',
   },
 
   foot: {

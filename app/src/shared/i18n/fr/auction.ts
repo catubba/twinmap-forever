@@ -97,7 +97,9 @@ export default {
     readFromGame: '(lu dans le jeu)',
     // The towns by their frFR game names.
     neutral: 'L’Hôtel des ventes neutre (Baie-du-Butin, Gadgetzan, Long-guet)',
-    note: 'Les prix arrivent de Blizzard une fois par heure. Twinmap télécharge environ 350 Ko pour votre Hôtel des ventes ; rien sur vous n’est envoyé.',
+    otherSide: 'Afficher aussi l’Hôtel des ventes adverse : {side} ({number})',
+    otherSideNote: 'Pour un personnage de l’autre faction, ou un ami là-bas. Les Flots noirs, l’Hôtel des ventes neutre, sont toujours à côté du vôtre.',
+    download: 'Les prix arrivent de Blizzard une fois par heure. Twinmap télécharge environ 500 Ko pour votre Hôtel des ventes et les Flots noirs, 400 Ko de plus avec l’autre faction ; rien sur vous n’est envoyé.',
     show: 'Afficher les prix',
     follow: 'Suivre mon personnage',
     cancel: 'Annuler',
@@ -125,6 +127,8 @@ export default {
     alerts: 'Alertes',
     categories: 'Catégories',
     all: 'Tous les objets',
+    find: 'Trouver',
+    otherHouses: 'Autres Hôtels des ventes',
   },
 
   page: {
@@ -268,6 +272,31 @@ export default {
       filtersIn: 'Rien en vente ne correspond à ces filtres dans la catégorie {category}.',
     },
     more: 'Afficher {count} de plus sur {total}',
+  },
+  beside: {
+    blackwater: 'Flots noirs',
+    house: '{name} ({number})',
+    here: 'Ici ({number})',
+    lowestTwo: 'Plus bas dans vos deux Hôtels des ventes',
+    lowestThree: 'Plus bas dans les trois Hôtels des ventes',
+    notOnSale: 'pas en vente',
+    typicalOnSale: 'habituel {price} · {count} en vente',
+    eachAfterCut: '{price} chacun après la commission',
+    soldHere: 'Vendu ici, moins 5 %',
+    boughtThere: 'Acheté là-bas ({name})',
+    each: 'Chacun',
+  },
+  otherHouses: {
+    note: 'Acheté là-bas, revendu ici au plus bas moins les 5 % que garde l’Hôtel des ventes ; le dépôt n’est pas compté. Prix de {time}.',
+    otherSide: 'L’Hôtel des ventes de l’autre faction n’est pas le vôtre : passez par un personnage de là-bas, ou par un ami.',
+    name: 'Nom',
+    here: 'Ici',
+    difference: 'Écart',
+    each: 'Gain unitaire',
+    pieces: 'Quantité',
+    gain: 'Gain',
+    gainNote: 'Sur chaque exemplaire là-bas ({name}) qui coûte moins de {price}.',
+    none: 'Rien n’y coûte moins cher en ce moment.',
   },
 
   foot: {

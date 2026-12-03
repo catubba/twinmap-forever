@@ -63,8 +63,12 @@ contextBridge.exposeInMainWorld('twinmap', {
   onPrices: (listener: (told: PricesTold) => void) => {
     ipcRenderer.on('prices', (_event, told: PricesTold) => listener(told))
   },
-  // The house whose prices to fetch, now and every hour; and again at once, after a failure.
-  ahHouse: (region: string, house: number): Promise<void> => ipcRenderer.invoke('ah-house', region, house),
+  // The prices of the houses shown beside it (M26-F3), by their place in the houses asked for: told at load and at every change.
+  onPricesBeside: (listener: (i: number, told: PricesTold) => void) => {
+    ipcRenderer.on('prices-beside', (_event, i: number, told: PricesTold) => listener(i, told))
+  },
+  // The house whose prices to fetch, now and every hour, and the houses beside it; and again at once, after a failure.
+  ahHouse: (region: string, house: number, beside: number[]): Promise<void> => ipcRenderer.invoke('ah-house', region, house, beside),
   ahAgain: (): Promise<void> => ipcRenderer.invoke('ah-again'),
   // The chart's history of these keys of the house on show: the last 24 hours, and with days the last 7 days.
   ahHistory: (keys: string[], days: boolean): Promise<Record<string, History>> => ipcRenderer.invoke('ah-history', keys, days),

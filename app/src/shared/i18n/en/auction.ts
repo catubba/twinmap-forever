@@ -119,7 +119,12 @@ export default {
     readFromGame: '(read from the game)',
     // A checkbox: the house of the goblin towns, open to both sides.
     neutral: 'The neutral house (Booty Bay, Gadgetzan, Everlook)',
-    note: 'Prices come once an hour from Blizzard. Twinmap downloads about 350 KB for your house; nothing about you is sent.',
+    // A checkbox (M26-F3): the house of the other side, beside the player's and Blackwater. {side}: auction.side of the other side; {number}: its house's number.
+    otherSide: 'Show the {side} house too ({number})',
+    // Under it, dimmed. Blackwater is auction.beside.blackwater.
+    otherSideNote: 'For a character on the other side, or a friend there. Blackwater, the neutral house, is always beside yours.',
+    // KB: kilobytes, as Windows writes them.
+    download: 'Prices come once an hour from Blizzard. Twinmap downloads about 500 KB for your house and Blackwater, 400 KB more with the other side; nothing about you is sent.',
     // A button.
     show: 'Show prices',
     // Links beside auction.choose.show.
@@ -157,6 +162,10 @@ export default {
     // A heading, shown in capitals; also read aloud as the name of the list.
     categories: 'Categories',
     all: 'All items',
+    // A heading, shown in capitals (M26): lists that look for something worth doing.
+    find: 'Find',
+    // Under auction.nav.find: what costs less at another house than here.
+    otherHouses: 'Other houses',
   },
 
   // The page of an item.
@@ -349,6 +358,46 @@ export default {
     },
     // A button at the end of a long list. {count}: how many more rows; {total}: how many in all.
     more: 'Show {count} more of {total}',
+  },
+
+  // The houses beside the one on show (M26-F3): Blackwater, the neutral house of the goblin towns, always; the other side's when asked for.
+  beside: {
+    // The neutral house, as the game names it (AuctionHouse 117, "Blackwater Auction House"), short: a column of the list, a label.
+    blackwater: 'Blackwater',
+    // A house, on the page of an item and in tips. {name}: auction.beside.blackwater or auction.side; {number}: its number.
+    house: '{name} ({number})',
+    // The house on show, the same way. {number}: its number.
+    here: 'Here ({number})',
+    // The heading of the tip over a price of another house: with Blackwater, or with Blackwater and the other side.
+    lowestTwo: 'Lowest in your two houses',
+    lowestThree: 'Lowest in the three houses',
+    // In a tip, and on the page of an item, in place of a price.
+    notOnSale: 'not on sale',
+    // On the page of an item, under the lowest of a house. {price}: a price in coins; {count}: how many on sale.
+    typicalOnSale: 'typical {price} · {count} on sale',
+    // Under that at Blackwater, and in the tip of the column: bought there and sold here, what is left of one. {price}: a price in coins.
+    eachAfterCut: '{price} each after the cut',
+    // Lines of a tip, before a price: what selling here leaves, and what it cost there. {name}: auction.beside.blackwater or auction.side.
+    soldHere: 'Sold here, after 5%',
+    boughtThere: 'Bought at {name}',
+    each: 'Each',
+  },
+  // The list Other houses: what costs less at another house than it sells for here.
+  otherHouses: {
+    // Under the buttons with the houses. {time}: an hour, 14:05.
+    note: 'Bought there, sold here at the lowest after the 5% the auction house keeps; the deposit is not counted. Prices of {time}.',
+    // After auction.otherHouses.note, when the other side's house is shown.
+    otherSide: 'The house of the other side is not yours: through a character there, or a friend.',
+    // The columns, in capitals: short. The house's own column is auction.beside.blackwater or auction.side.
+    name: 'Name',
+    here: 'Here',
+    difference: 'Difference',
+    each: 'Gain each',
+    pieces: 'Pieces',
+    gain: 'Gain',
+    // In the tip of the column auction.otherHouses.gain. {name}: auction.beside.blackwater or auction.side; {price}: a price in coins.
+    gainNote: 'On every piece at {name} that costs less than {price}.',
+    none: 'Nothing costs less there now.',
   },
 
   // The line at the bottom of the tab, that Blizzard's terms ask for.

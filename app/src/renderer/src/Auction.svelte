@@ -7,7 +7,7 @@
   // as approved on design/ah/mock.html (design/ui.md, section 5). The game's categories on the left,
   // a row for each item with its kinds, the page of an item with what is on sale cheapest first, a
   // search that forgives a letter, and the line Blizzard's terms ask for. Data: shared/ah.ts.
-  import { afterCut, ahItems, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, lowestOf, nextPrices, countsAt, ownedOf, priceOf, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side } from '../../shared/ah'
+  import { afterCut, ahItems, cheaperAt, typical, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, lowestOf, nextPrices, countsAt, ownedOf, priceOf, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side } from '../../shared/ah'
   import { coins, QUALITY_TEXT as QUALITY_COLORS, typeOf, type ItemFacts } from '../../shared/items'
   import type { Known } from '../../shared/characters'
   import type { Sheets } from '../../shared/sheet'
@@ -15,6 +15,7 @@
   import { columns } from './columns'
   import { untrack } from 'svelte'
   import Glyph from './Glyph.svelte'
+  import Why from './Why.svelte'
   import { AUCTION } from '../../shared/workspaces'
   import { TILES } from './web'
   import { around, clock, langTag, num, t, type Key } from '../../shared/i18n'
@@ -26,7 +27,8 @@
 
   // listing: the prices of the house on show (App.svelte). homes: each character's own house, as the game told it.
   // alerts: of every character (M18-F10); showAlerts: a number new each time Now asks for the Alerts view.
-  let { house, chosen, hints, who, prices, listing, sheets, known, homes, now, alerts, showAlerts, onchoose }: { house: House | null; chosen: boolean; hints: HouseHints | null; who: string | null; prices: PricesTold | null; listing: Listing | null; sheets: Sheets; known: Known[]; homes: Record<string, Home>; now: number; alerts: Alert[]; showAlerts: number; onchoose: (h: House | null) => void } = $props()
+  // besides: the houses shown beside it with their prices (M26-F3), Blackwater first; otherSide: the other side's among them, asked for.
+  let { house, besides, otherSide, onotherside, chosen, hints, who, prices, listing, sheets, known, homes, now, alerts, showAlerts, onchoose }: { house: House | null; besides: { house: House; listing: Listing | null }[]; otherSide: boolean; onotherside: (on: boolean) => void; chosen: boolean; hints: HouseHints | null; who: string | null; prices: PricesTold | null; listing: Listing | null; sheets: Sheets; known: Known[]; homes: Record<string, Home>; now: number; alerts: Alert[]; showAlerts: number; onchoose: (h: House | null) => void } = $props()
 
   // What the game says of each item and the names of its categories and kinds, made beside the map.
   let facts = $state.raw<ItemFacts>({})
@@ -60,7 +62,7 @@
     return [...rows].sort((a, b) => (sort.up ? by(a, b) : by(b, a)))
   }
   const found = $derived(
-    order(search(items, filters), browseSort, (it, by) => (by === 'name' ? it.name : by === 'lowest' ? it.lowest : by === 'typical' ? Math.min(...it.kinds.map((k) => k.typical)) : by === 'available' ? it.available : it.vendor)),
+    order(search(items, filters), browseSort, (it, by) => (by === 'name' ? it.name : by === 'lowest' ? it.lowest : by === 'typical' ? Math.min(...it.kinds.map((k) => k.typical)) : by === 'available' ? it.available : by === 'beside' ? (lowAt(bw?.listing, it.kinds.map((k) => k.key)) ?? Infinity) / it.lowest : it.vendor)),
   )
   const SHOWN = 300 // rows drawn at once: more on asking
   let most = $state(SHOWN)
@@ -77,16 +79,17 @@
   let page = $state<{ id: number; key: string } | null>(null)
   // What the search shows in place of its list: the page of the item, My items or Alerts; the list again where that one is
   // in a panel of the open workspace.
-  type View = 'list' | 'item' | 'mine' | 'alerts'
+  // Other houses (M26-F3) is a list of the search, never a panel of its own.
+  type View = 'list' | 'houses' | 'item' | 'mine' | 'alerts'
   let view = $state<View>('list')
   const out = (id: string): boolean => !frame.missing.includes(id)
-  const shown = $derived<View>(view === 'list' || out(view) ? 'list' : view)
+  const shown = $derived<View>(view === 'houses' ? 'houses' : view === 'list' || out(view) ? 'list' : view)
   // An item chosen here, in My items, in Alerts or elsewhere (Bags, Inventory): its page in the Item panel if the open
   // workspace has one, else in the search instead of the list, with Back to where it was chosen.
   function pick(id: number, key: string, origin: View): void {
     page = { id, key }
     if (out('item')) return
-    from = origin === 'list' || origin === 'item' || out(origin) ? null : origin
+    from = origin === 'houses' ? origin : origin === 'list' || origin === 'item' || out(origin) ? null : origin
     view = 'item'
   }
   let taken = clicked.n
@@ -170,9 +173,34 @@
   // After the name of a kind, as the game's list has it: the level the item asks for, between brackets.
   const levelOf = (it: AhItem): string => (it.level ? ` (${it.level})` : '')
   const kindName = (it: AhItem, k: Kind): string => (k.suffix ? `${it.name} ${k.suffix}` : it.name)
+  // The houses beside (M26-F3): their names, the lowest of some kinds at one of them, how far from here.
+  const nameOf = (h: House): string => (h.side === 'N' ? t('auction.beside.blackwater') : sideName(h.side))
+  const houseLabel = (h: House): string => t('auction.beside.house', { name: nameOf(h), number: houseNumber(h) })
+  const lowAt = (l: Listing | null | undefined, keys: string[]): number | undefined => {
+    const v = keys.map((k) => lowestOf(l, k)).filter((x) => x !== undefined)
+    return v.length ? Math.min(...v) : undefined
+  }
+  const pct = (r: number): string => new Intl.NumberFormat(langTag(), { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 0 }).format(r)
+  const bw = $derived(besides[0]) // Blackwater, where the house on show has houses beside it
+  // Other houses: what costs less at the house chosen there than it sells for here, the most gain first.
+  let besideAt = $state(0)
+  const there = $derived(besides[besideAt] ?? besides[0])
+  let housesSort = $state<Sort>({ by: 'gain', up: false })
+  const cheaper = $derived(
+    order(
+      listing && there?.listing
+        ? cheaperAt(listing, there.listing).map((c) => {
+            const id = Number.parseInt(c.key, 10), f = facts[id], suffix = suffixOf(c.key, names)
+            return { ...c, id, name: `${f?.[0] ?? t('auction.unknownItem', { id })}${suffix ? ` ${suffix}` : ''}`, quality: f?.[1] ?? 1 }
+          })
+        : [],
+      housesSort,
+      (c, by) => (by === 'name' ? c.name : by === 'difference' ? c.there / c.here : (c[by as 'here' | 'there' | 'each' | 'pieces' | 'gain'] ?? 0)),
+    ),
+  )
   // My items (M18-F8): what the characters of this house hold, each kind at its own lowest price.
-  let from = $state<'mine' | 'alerts' | null>(null) // the page of an item was opened from there: Back goes there
-  const YOURS = { mine: (): string => t('auction.nav.mine'), alerts: (): string => t('auction.nav.alerts') }
+  let from = $state<'mine' | 'alerts' | 'houses' | null>(null) // the page of an item was opened from there: Back goes there
+  const YOURS = { mine: (): string => t('auction.nav.mine'), alerts: (): string => t('auction.nav.alerts'), houses: (): string => t('auction.nav.otherHouses') }
   let where = $state<OwnedPlace | null>(null)
   // The word shown of a place: auction.place.<it>, auction.held.<it>. The place itself stays the identifier, for the filter and the sort.
   const PLACE = { Bags: 'bags', Bank: 'bank', Worn: 'worn' } as const
@@ -251,6 +279,55 @@
   </svg>
 {/snippet}
 
+<!-- The houses beside (M26-F3). Where the lowest of some kinds comes from: each house's lowest, and what one bought at
+     Blackwater leaves sold here. -->
+{#snippet lowestTip(keys: string[])}
+  {@const here = lowAt(listing, keys)}
+  {@const bwLow = lowAt(bw?.listing, keys)}
+  <b>{besides.length > 1 ? t('auction.beside.lowestThree') : t('auction.beside.lowestTwo')}</b>
+  <span class="row"><span>{t('auction.beside.here', { number: house ? houseNumber(house) : '' })}</span><span>{@render money(here)}</span></span>
+  {#each besides as b (b.house.side)}
+    {@const low = lowAt(b.listing, keys)}
+    <span class="row"><span>{houseLabel(b.house)}</span><span>{#if low !== undefined}{@render money(low)}{:else}{t('auction.beside.notOnSale')}{/if}</span></span>
+  {/each}
+  {#if here !== undefined && bwLow !== undefined && afterCut(here) > bwLow}{@render afterTheCut(here, bwLow)}{/if}
+{/snippet}
+
+{#snippet afterTheCut(here: number, low: number)}
+  {@const [before, after] = around('auction.beside.eachAfterCut', 'price')}
+  <span class="row"><span>{t('auction.beside.soldHere')}</span><span>{@render money(afterCut(here))}</span></span>
+  <span class="row"><span>{t('auction.beside.boughtThere', { name: t('auction.beside.blackwater') })}</span><span>-{@render money(low)}</span></span>
+  <span class="row"><span>{t('auction.beside.each')}</span><span>{before}{@render money(afterCut(here) - low)}{after}</span></span>
+{/snippet}
+
+<!-- The column Blackwater of the list: its lowest and how far from here, green where it costs less. -->
+{#snippet besideCell(keys: string[], here: number, times: number)}
+  {@const low = lowAt(bw?.listing, keys)}
+  {#if low !== undefined}
+    <Why>{@render money(low * times)} <span class={low < here ? 'up' : low > here ? 'down' : 'dim'}>{pct(low / here - 1)}</span>{#snippet tip()}{@render lowestTip(keys)}{/snippet}</Why>
+  {:else if bw?.listing}<span class="off">-</span>{/if}
+{/snippet}
+
+<!-- A house on the page of an item: its lowest, how far from here, its typical and how many; at Blackwater what one bought there leaves sold here. -->
+{#snippet houseCard(label: string, lots: [number, number][] | undefined, here: number | null, neutral: boolean)}
+  {@const ladder = (lots ?? []).filter(([p, q]) => p > 0 && q > 0).sort((a, b) => a[0] - b[0])}
+  <div class="hcard">
+    <small>{label}</small>
+    {#if ladder.length}
+      {@const low = ladder[0]![0]}
+      {@const [before, after] = around('auction.beside.typicalOnSale', 'price', { count: num(ladder.reduce((n, [, q]) => n + q, 0)) })}
+      <span class="v">{@render money(low)}{#if here !== null}{' '}<span class={low < here ? 'up' : low > here ? 'down' : 'dim'}>{pct(low / here - 1)}</span>{/if}</span>
+      <span class="dim">{before}{@render money(typical(ladder))}{after}</span>
+      {#if neutral && here !== null && afterCut(here) > low}
+        {@const [b2, a2] = around('auction.beside.eachAfterCut', 'price')}
+        <span><Why>{b2}{@render money(afterCut(here) - low)}{a2}{#snippet tip()}{@render afterTheCut(here, low)}{/snippet}</Why></span>
+      {/if}
+    {:else}
+      <span class="dim">{t('auction.beside.notOnSale')}</span>
+    {/if}
+  </div>
+{/snippet}
+
 {#snippet tree(list: Category[], depth: number)}
   {#each list as c (c.key)}
     <button class="cat" class:on={category === c.key} style:padding-left="{16 + depth * 16}px" onclick={() => ((category = category === c.key && !c.kids.length ? null : c.key), (view = 'list'))}>{c.name} <small>{c.n}</small></button>
@@ -323,6 +400,12 @@
           <div><small>{t('auction.page.available')}</small><span>{num(k.available)}</span></div>
           <div><small>{t('auction.page.vendorGives')}</small><span>{@render money(it.vendor)}</span></div>
         </div>
+        {#if besides.length && house}
+          <div class="hs">
+            {@render houseCard(t('auction.beside.here', { number: houseNumber(house) }), k.ladder, null, false)}
+            {#each besides as b (b.house.side)}{@render houseCard(houseLabel(b.house), b.listing?.items[k.key], k.lowest, b.house.side === 'N')}{/each}
+          </div>
+        {/if}
         <Chart history={chartOf?.key === k.key && chartOf.snapshot === listing.snapshot ? chartOf.history : null} snapshot={listing.snapshot} {now} />
         <h5>{t('auction.page.onSale')}</h5>
         <table class="list" use:columns={'ah-ladder'}>
@@ -479,8 +562,13 @@
               <label><input type="radio" name="side" value="H" bind:group={side} disabled={neutral} /> {sideName('H')}</label>
             </span>
             <label><input type="checkbox" bind:checked={neutral} /> {t('auction.choose.neutral')}</label>
+            {#if !neutral}
+              {@const other = side === 'A' ? 'H' : 'A'}
+              <label><input type="checkbox" checked={otherSide} onchange={(e) => onotherside(e.currentTarget.checked)} /> {t('auction.choose.otherSide', { side: sideName(other), number: houseNumber({ region, ruleset, side: other }) })}</label>
+              <p class="note">{t('auction.choose.otherSideNote')}</p>
+            {/if}
           </div>
-          <p class="note">{t('auction.choose.note')}</p>
+          <p class="note">{t('auction.choose.download')}</p>
           <div class="line">
             <button class="btn" onclick={choose}>{t('auction.choose.show')}</button>
             {#if chosen}<button class="link" onclick={() => ((choosing = false), onchoose(null))}>{t('auction.choose.follow')}</button>{/if}
@@ -507,29 +595,34 @@
         <h4>{t('auction.nav.yours')}</h4>
         <button class="cat" class:on={shown === 'mine'} onclick={() => (view = 'mine')}>{t('auction.nav.mine')} <small>{owned.length}</small></button>
         <button class="cat" class:on={shown === 'alerts'} onclick={() => (view = 'alerts')}>{t('auction.nav.alerts')} <small>{here.length}</small></button>
+        {#if besides.length}
+          <h4>{t('auction.nav.find')}</h4>
+          <button class="cat" class:on={shown === 'houses'} onclick={() => (view = 'houses')}>{t('auction.nav.otherHouses')}</button>
+        {/if}
         <h4>{t('auction.nav.categories')}</h4>
-        <button class="cat" class:on={!category && shown !== 'mine' && shown !== 'alerts'} onclick={() => ((category = null), (view = 'list'))}>{t('auction.nav.all')} <small>{items.length}</small></button>
+        <button class="cat" class:on={!category && shown === 'list'} onclick={() => ((category = null), (view = 'list'))}>{t('auction.nav.all')} <small>{items.length}</small></button>
         {@render tree(cats, 0)}
       </nav>
       {#if shown === 'list'}
         <div class="main">
           <table class="list" use:columns={'ah-browse'}>
-            <thead><tr>{#each [['name', t('auction.browse.name'), true], ['lowest', t('auction.browse.lowest')], ['typical', t('auction.browse.typical')], ['available', t('auction.browse.available')], ['vendor', t('auction.browse.vendor')]] as [by, label, text] (by)}{@render head(by as string, label as string, browseSort, (s) => (browseSort = turn(s, by as string, !!text)))}{/each}<th>{t('auction.browse.hours')}</th></tr></thead>
+            <thead><tr>{#each [['name', t('auction.browse.name'), true], ['lowest', t('auction.browse.lowest')], ['typical', t('auction.browse.typical')], ['available', t('auction.browse.available')], ['vendor', t('auction.browse.vendor')], ...(bw ? [['beside', t('auction.beside.blackwater'), true]] : [])] as [by, label, text] (by)}{@render head(by as string, label as string, browseSort, (s) => (browseSort = turn(s, by as string, !!text)))}{/each}<th>{t('auction.browse.hours')}</th></tr></thead>
             <tbody>
               {#each found.slice(0, most) as it (it.id)}
                 {@const many = it.kinds.length > 1}
                 {@const k = it.kinds[0]!}
-                <tr class="item" onclick={() => (many ? ((open = new Set(open.has(it.id) ? [...open].filter((x) => x !== it.id) : [...open, it.id]))) : pick(it.id, k.key, 'list'))}>
+                <tr class="item" data-id={it.id} onclick={() => (many ? ((open = new Set(open.has(it.id) ? [...open].filter((x) => x !== it.id) : [...open, it.id]))) : pick(it.id, k.key, 'list'))}>
                   <td><span class="nm">{@render icon(it.id)}<span class="n" style:color={QUALITY_COLORS[it.quality]}>{it.name}</span>{#if many}<span class="more">{open.has(it.id) ? '▾' : '▸'} {t('auction.browse.kinds', { count: it.kinds.length })}</span>{/if}</span></td>
                   <td>{#if many}<span class="dim">{t('auction.browse.from')}&nbsp;</span>{/if}{@render money(it.lowest * times(it))}</td>
                   <td>{#if !many}{@render money(k.typical * times(it))}{/if}</td>
                   <td>{num(it.available)}</td>
                   <td>{@render money(it.vendor * times(it))}</td>
+                  {#if bw}<td>{@render besideCell(it.kinds.map((x) => x.key), it.lowest, times(it))}</td>{/if}
                   <td class="sp">{#if sparks.snapshot === listing.snapshot && sparks.of[k.key]}{@render spark(sparks.of[k.key])}{/if}</td>
                 </tr>
                 {#if many && open.has(it.id)}
                   {#each it.kinds as x (x.key)}
-                    <tr class="item kind" onclick={() => pick(it.id, x.key, 'list')}><td style:color={QUALITY_COLORS[it.quality]}>{x.suffix || t('auction.browse.plainRow')}{levelOf(it)}</td><td>{@render money(x.lowest * times(it))}</td><td>{@render money(x.typical * times(it))}</td><td>{num(x.available)}</td><td></td><td></td></tr>
+                    <tr class="item kind" onclick={() => pick(it.id, x.key, 'list')}><td style:color={QUALITY_COLORS[it.quality]}>{x.suffix || t('auction.browse.plainRow')}{levelOf(it)}</td><td>{@render money(x.lowest * times(it))}</td><td>{@render money(x.typical * times(it))}</td><td>{num(x.available)}</td><td></td>{#if bw}<td>{@render besideCell([x.key], x.lowest, times(it))}</td>{/if}<td></td></tr>
                   {/each}
                 {/if}
               {/each}
@@ -537,6 +630,35 @@
           </table>
           {#if !found.length}<p class="none">{t(`auction.browse.nothing.${typed.trim() ? 'typed' : 'filters'}${category ? 'In' : ''}`, { typed: typed.trim(), category: category_(category) })}</p>{/if}
           {#if found.length > most}<p class="none"><button class="btn" onclick={() => (most += SHOWN)}>{t('auction.browse.more', { count: num(Math.min(SHOWN, found.length - most)), total: num(found.length) })}</button></p>{/if}
+        </div>
+      {:else if shown === 'houses' && there}
+        <div class="main">
+          <div class="tot houses">
+            {#if besides.length > 1}<span class="seg" role="group" aria-label={t('auction.nav.otherHouses')}>{#each besides as b, i (b.house.side)}<button aria-pressed={b === there} onclick={() => (besideAt = i)}>{houseLabel(b.house)}</button>{/each}</span>{/if}
+            <p class="note">{t('auction.otherHouses.note', { time: clock(snapshot) })}{there.house.side !== 'N' ? ` ${t('auction.otherHouses.otherSide')}` : ''}</p>
+          </div>
+          {#if !there.listing}
+            <p class="none">{t('auction.wait.getting')}</p>
+          {:else}
+            <table class="list" use:columns={'ah-houses'}>
+              <thead><tr>{#each [['name', t('auction.otherHouses.name'), true], ['here', t('auction.otherHouses.here')], ['there', nameOf(there.house)], ['difference', t('auction.otherHouses.difference'), true], ['each', t('auction.otherHouses.each')], ['pieces', t('auction.otherHouses.pieces')], ['gain', t('auction.otherHouses.gain')]] as [by, label, text] (by)}{@render head(by as string, label as string, housesSort, (s) => (housesSort = turn(s, by as string, !!text)))}{/each}</tr></thead>
+              <tbody>
+                {#each cheaper.slice(0, most) as c (c.key)}
+                  <tr class="item" tabindex="0" data-key={c.key} onclick={() => pick(c.id, c.key, 'houses')} onkeydown={(e) => e.key === 'Enter' && pick(c.id, c.key, 'houses')}>
+                    <td><span class="nm">{@render icon(c.id)}<span class="n" style:color={QUALITY_COLORS[c.quality]}>{c.name}</span></span></td>
+                    <td>{@render money(c.here)}</td>
+                    <td>{@render money(c.there)}</td>
+                    <td><span class="up">{pct(c.there / c.here - 1)}</span></td>
+                    <td><Why>{@render money(c.each)}{#snippet tip()}<span class="row"><span>{t('auction.beside.soldHere')}</span><span>{@render money(afterCut(c.here))}</span></span><span class="row"><span>{t('auction.beside.boughtThere', { name: nameOf(there.house) })}</span><span>-{@render money(c.there)}</span></span>{/snippet}</Why></td>
+                    <td>{num(c.pieces)}</td>
+                    <td><Why>{@render money(c.gain)}{#snippet tip()}{@const [before, after] = around('auction.otherHouses.gainNote', 'price', { name: nameOf(there.house) })}{before}{@render money(afterCut(c.here))}{after}{/snippet}</Why></td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            {#if !cheaper.length}<p class="none">{t('auction.otherHouses.none')}</p>{/if}
+            {#if cheaper.length > most}<p class="none"><button class="btn" onclick={() => (most += SHOWN)}>{t('auction.browse.more', { count: num(Math.min(SHOWN, cheaper.length - most)), total: num(cheaper.length) })}</button></p>{/if}
+          {/if}
         </div>
       {/if}
     {/if}
@@ -986,6 +1108,46 @@
   }
   .tot .seg button {
     font: var(--t-label);
+  }
+  .tot.houses {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+  }
+  .tot.houses .seg {
+    margin-left: 0;
+  }
+  /* The houses beside (M26-F3): green where it costs less than here, red where more. */
+  .up {
+    color: #8fe39a;
+  }
+  .down {
+    color: #ff8a7a;
+  }
+  .hs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 0 0 14px;
+  }
+  .hcard {
+    display: grid;
+    gap: 2px;
+    align-content: start;
+    padding: 8px 12px;
+    border: 1px solid var(--bronze-900);
+    border-radius: 4px;
+    background: #0c0a0866;
+    font: var(--t-small);
+  }
+  .hcard small {
+    text-transform: uppercase;
+    font: 600 11.5px/14px var(--font);
+    letter-spacing: 0.07em;
+    color: var(--bronze-400);
+  }
+  .hcard .v {
+    font: 500 18px/22px var(--font);
   }
   tr.who td {
     background: var(--stone-700);

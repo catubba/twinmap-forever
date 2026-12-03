@@ -97,7 +97,9 @@ export default {
     readFromGame: '(tomado del juego)',
     // The towns by their game names (GS POSTMASTER_LETTER_*).
     neutral: 'La casa de subastas neutral (Bahía del Botín, Gadgetzan, Vista Eterna)',
-    note: 'Los precios llegan de Blizzard cada hora. Twinmap descarga unos 350 KB para tu casa de subastas; no se envía ningún dato tuyo.',
+    otherSide: 'Mostrar también la casa de subastas de la {side} ({number})',
+    otherSideNote: 'Para un personaje de la otra facción, o un amigo de ese lado. Aguasnegras, la casa de subastas neutral, siempre aparece junto a la tuya.',
+    download: 'Los precios llegan de Blizzard cada hora. Twinmap descarga unos 500 KB para tu casa de subastas y Aguasnegras, 400 KB más con la otra facción; no se envía ningún dato tuyo.',
     show: 'Mostrar precios',
     follow: 'Seguir a mi personaje',
     cancel: 'Cancelar',
@@ -125,6 +127,8 @@ export default {
     alerts: 'Alertas',
     categories: 'Categorías',
     all: 'Todos los objetos',
+    find: 'Encontrar',
+    otherHouses: 'Otras casas de subastas',
   },
 
   page: {
@@ -271,6 +275,31 @@ export default {
       filtersIn: 'No hay nada en venta que coincida con estos filtros en la categoría {category}.',
     },
     more: 'Mostrar {count} más de {total}',
+  },
+  beside: {
+    blackwater: 'Aguasnegras',
+    house: '{name} ({number})',
+    here: 'Aquí ({number})',
+    lowestTwo: 'Mínimo en tus dos casas de subastas',
+    lowestThree: 'Mínimo en las tres casas de subastas',
+    notOnSale: 'sin subastas',
+    typicalOnSale: 'habitual {price} · {count} a la venta',
+    eachAfterCut: '{price} cada uno después de la comisión',
+    soldHere: 'Vendido aquí, menos el 5%',
+    boughtThere: 'Comprado allá ({name})',
+    each: 'Cada uno',
+  },
+  otherHouses: {
+    note: 'Comprado allá y vendido aquí al mínimo, menos el 5% que se queda la casa de subastas; el depósito no se cuenta. Precios de las {time}.',
+    otherSide: 'La casa de subastas de la otra facción no es la tuya: a través de un personaje de ese lado, o de un amigo.',
+    name: 'Nombre',
+    here: 'Aquí',
+    difference: 'Diferencia',
+    each: 'Ganancia por unidad',
+    pieces: 'Unidades',
+    gain: 'Ganancia',
+    gainNote: 'En cada unidad de allá ({name}) que cuesta menos de {price}.',
+    none: 'Por ahora nada cuesta menos allá.',
   },
 
   foot: {

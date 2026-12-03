@@ -196,3 +196,16 @@ test('the chart scale leaves out a spike on a few pieces and follows the rest (M
   expect(priceScale([3, 0])).toEqual({ hi: 4, step: 1 })
   expect(priceScale([]).hi).toBe(0)
 })
+
+test('the houses beside (M26-F3): Blackwater, the other side when asked, none beside Blackwater; what is worth buying there to sell here', () => {
+  const home = { region: 'EU', ruleset: 2, side: 'A' } as const
+  expect(ah.besideOf(home, false).map(houseNumber)).toEqual([117])
+  expect(ah.besideOf(home, true).map(houseNumber)).toEqual([117, 114])
+  expect(ah.besideOf({ ...home, side: 'H' }, true).map(houseNumber)).toEqual([117, 111])
+  expect(ah.besideOf({ ...home, side: 'N' }, true)).toEqual([])
+  const at = '2026-12-03T15:17:00.000Z'
+  const here: Listing = { region: 'eu', house: 111, name: '', snapshot: at, items: { 1: [[1000, 4]], 2: [[100, 1]], 3: [[1000, 1]], 4: [[500, 2]] } }
+  // 1: after 5% 950; lots there under it: 900 x 3, 940 x 1 (960 is not). 2: dearer there. 3: 960 is not under 950. 4: not there, 5: not here.
+  const there: Listing = { ...here, house: 117, items: { 1: [[960, 5], [900, 3], [940, 1]], 2: [[200, 1]], 3: [[960, 1]], 5: [[1, 1]] } }
+  expect(ah.cheaperAt(here, there)).toEqual([{ key: '1', here: 1000, there: 900, each: 50, pieces: 4, gain: 50 * 3 + 10 }])
+})
