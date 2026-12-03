@@ -183,6 +183,19 @@ export function historyOf(key: string, hours: HoursFile | null, days: Record<str
   return out
 }
 
+/** The price scale of the chart (M26-F1, ui.md section 7): a price more than 2.5 times the median of those shown is a
+ * spike on a few pieces and stays out, drawn at the top; the scale reaches 1.2 times the highest left in (1.15 with none
+ * out), in round steps of 1, 2, 2.5 or 5 and a whole copper at least. */
+export function priceScale(prices: number[]): { hi: number; step: number } {
+  const s = prices.filter((v) => v > 0).sort((a, b) => a - b)
+  if (!s.length) return { hi: 0, step: 1 }
+  const inside = s.filter((v) => v <= 2.5 * s[Math.floor(s.length / 2)]!)
+  const top = inside.at(-1)! * (inside.length < s.length ? 1.2 : 1.15)
+  const e = 10 ** Math.floor(Math.log10(top / 4)), f = top / 4 / e
+  const step = Math.max(1, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e)
+  return { hi: step * Math.ceil(top / step), step }
+}
+
 // The names of the game's categories and of the kinds of items, from its tables (made beside items.json).
 const ITEM_CLASS_FILE = 1140189 // ClassName, ClassID
 const ITEM_SUBCLASS_FILE = 1261604 // DisplayName, VerboseName, ?, ClassID, SubClassID
