@@ -164,6 +164,7 @@ export default {
     buyShort: 'В продаже только {count}',
     buyFrom: '{count} из самых дешевых лотов',
     buyLot: '{count} по {price}',
+    buyMore: 'Еще лотов: {count}, {pieces} шт.',
     buyTotal: 'Итого',
     buyPieces: 'Штук',
     buyAverageWhy: 'Итого, деленное на число штук',

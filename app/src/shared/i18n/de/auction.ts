@@ -158,6 +158,7 @@ export default {
     buyShort: 'Nur {count} im Angebot',
     buyFrom: '{count} aus den günstigsten Angeboten',
     buyLot: '{count} zu {price}',
+    buyMore: '{count} weitere Angebote, {pieces} Stück',
     buyTotal: 'Gesamt',
     buyPieces: 'Stück',
     buyAverageWhy: 'Gesamtpreis geteilt durch die Stückzahl',

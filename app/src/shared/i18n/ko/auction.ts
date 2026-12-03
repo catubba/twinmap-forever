@@ -164,6 +164,7 @@ export default {
     buyShort: '판매 중인 것은 {count}개뿐',
     buyFrom: '가장 싼 묶음부터 {count}개',
     buyLot: '{price}에 {count}개',
+    buyMore: '묶음 {count}개 더, {pieces}개',
     buyTotal: '합계',
     buyPieces: '개수',
     buyAverageWhy: '합계를 개수로 나눈 값',

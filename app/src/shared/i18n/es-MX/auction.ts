@@ -159,6 +159,7 @@ export default {
     buyShort: 'Solo {count} en venta',
     buyFrom: '{count} de los lotes más baratos',
     buyLot: '{count} a {price}',
+    buyMore: '{count} lotes más, {pieces} unidades',
     buyTotal: 'Total',
     buyPieces: 'Unidades',
     buyAverageWhy: 'El total entre las unidades',

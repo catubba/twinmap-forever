@@ -432,8 +432,13 @@
               <span class="res"><Why>{forBefore}{@render money(b.cost)}{forAfter}{#snippet tip()}
                 <b>{t('auction.page.buyFrom', { count: num(b.got) })}</b>
                 {#each b.taken as n, i (i)}
-                  {@const [lotBefore, lotAfter] = around('auction.page.buyLot', 'price', { count: num(n) })}
-                  <span class="row"><span>{lotBefore}{@render money(k.ladder[i]![0])}{lotAfter}</span><span>{@render money(n * k.ladder[i]![0])}</span></span>
+                  {#if b.taken.length <= 8 || i < 6 || i === b.taken.length - 1}
+                    {@const [lotBefore, lotAfter] = around('auction.page.buyLot', 'price', { count: num(n) })}
+                    <span class="row"><span>{lotBefore}{@render money(k.ladder[i]![0])}{lotAfter}</span><span>{@render money(n * k.ladder[i]![0])}</span></span>
+                  {:else if i === 6}
+                    {@const rest = b.taken.slice(6, -1)}
+                    <span class="row"><span>{t('auction.page.buyMore', { count: num(rest.length), pieces: num(rest.reduce((a, x) => a + x, 0)) })}</span><span>{@render money(rest.reduce((a, x, j) => a + x * k.ladder[6 + j]![0], 0))}</span></span>
+                  {/if}
                 {/each}
                 <span class="row"><span>{t('auction.page.buyTotal')}</span><span>{@render money(b.cost)}</span></span>
               {/snippet}</Why></span>
@@ -1226,7 +1231,10 @@
     font: 500 16px/21px var(--font);
   }
   tr.taken td {
-    background: #7fc8ff12;
+    background: #7fc8ff1f;
+  }
+  tr.taken td:first-child {
+    box-shadow: inset 3px 0 #7fc8ff;
   }
   .tag.vendor {
     background: #4d3a1f;

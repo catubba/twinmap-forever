@@ -206,6 +206,8 @@ export default {
     // On hover of auction.page.buyFor: a title, then a line for each lot. {count}: pieces; {price}: coins each.
     buyFrom: '{count} from the cheapest lots',
     buyLot: '{count} at {price}',
+    // On hover, between the lots, when more than 8 are taken: those not shown. {count}: lots; {pieces}: pieces.
+    buyMore: '{count} more lots, {pieces} pieces',
     // On hover: the last line, and the two lines under auction.page.buyAverageWhy.
     buyTotal: 'Total',
     buyPieces: 'Pieces',

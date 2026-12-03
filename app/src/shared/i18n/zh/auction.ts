@@ -162,6 +162,7 @@ export default {
     buyShort: '在售仅{count}件',
     buyFrom: '从最便宜的批次买{count}件',
     buyLot: '{count}件，每件{price}',
+    buyMore: '另外{count}批，共{pieces}件',
     buyTotal: '合计',
     buyPieces: '件数',
     buyAverageWhy: '合计除以件数',
