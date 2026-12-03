@@ -7,7 +7,7 @@
   // as approved on design/ah/mock.html (design/ui.md, section 5). The game's categories on the left,
   // a row for each item with its kinds, the page of an item with what is on sale cheapest first, a
   // search that forgives a letter, and the line Blizzard's terms ask for. Data: shared/ah.ts.
-  import { afterCut, ahItems, cheaperAt, typical, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, lowestOf, nextPrices, countsAt, ownedOf, priceOf, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side } from '../../shared/ah'
+  import { afterCut, ahItems, buyN, cheaperAt, typical, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, lowestOf, nextPrices, countsAt, ownedOf, priceOf, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side } from '../../shared/ah'
   import { coins, QUALITY_TEXT as QUALITY_COLORS, typeOf, type ItemFacts } from '../../shared/items'
   import type { Known } from '../../shared/characters'
   import type { Sheets } from '../../shared/sheet'
@@ -100,6 +100,10 @@
   })
   const pageItem = $derived(page ? items.find((it) => it.id === page!.id) : undefined)
   const pageKind = $derived(pageItem?.kinds.find((k) => k.key === page!.key) ?? pageItem?.kinds[0])
+  // Buying N (M26-F7): how many, written under the chart, kept from item to item; the lots it takes from the cheapest.
+  let buyText = $state('20')
+  const buyWant = $derived(Math.max(1, Number(buyText.replace(/\D/g, '')) || 1))
+  const bought = $derived(pageKind ? buyN(pageKind.ladder, buyWant) : null)
 
   // The history (M18-F9): the last 24 hours of the rows on show for their column, and the days too for the page's chart.
   let sparks = $state.raw<{ snapshot: string; of: Record<string, History> }>({ snapshot: '', of: {} })
@@ -415,17 +419,47 @@
             {#each besides as b (b.house.side)}{@render houseCard(houseLabel(b.house), b.listing?.items[k.key], k.lowest, b.house.side === 'N')}{/each}
           </div>
         {/if}
-        <Chart history={chartOf?.key === k.key && chartOf.snapshot === listing.snapshot ? chartOf.history : null} others={chartBeside?.key === k.key ? chartBeside.of.filter((o) => besides.some((b) => nameOf(b.house) === o.name)) : []} snapshot={listing.snapshot} {now} />
+        <Chart history={chartOf?.key === k.key && chartOf.snapshot === listing.snapshot ? chartOf.history : null} others={chartBeside?.key === k.key ? chartBeside.of.filter((o) => besides.some((b) => nameOf(b.house) === o.name)) : []} bought={bought?.got ? { count: bought.got, price: bought.last } : null} snapshot={listing.snapshot} {now} />
+        {#if bought}
+          {@const b = bought}
+          {@const [forBefore, forAfter] = around('auction.page.buyFor', 'price', { count: num(b.got) })}
+          {@const [avgBefore, avgAfter] = around('auction.page.buyAverage', 'price')}
+          {@const [lastBefore, lastAfter] = around('auction.page.buyLast', 'price')}
+          <h5>{t('auction.page.buy')}</h5>
+          <div class="buy">
+            <label>{t('auction.page.buyCount')} <input class="field" inputmode="numeric" bind:value={buyText} /></label>
+            {#if b.got}
+              <span class="res"><Why>{forBefore}{@render money(b.cost)}{forAfter}{#snippet tip()}
+                <b>{t('auction.page.buyFrom', { count: num(b.got) })}</b>
+                {#each b.taken as n, i (i)}
+                  {@const [lotBefore, lotAfter] = around('auction.page.buyLot', 'price', { count: num(n) })}
+                  <span class="row"><span>{lotBefore}{@render money(k.ladder[i]![0])}{lotAfter}</span><span>{@render money(n * k.ladder[i]![0])}</span></span>
+                {/each}
+                <span class="row"><span>{t('auction.page.buyTotal')}</span><span>{@render money(b.cost)}</span></span>
+              {/snippet}</Why></span>
+              <span class="dim">
+                <Why>{avgBefore}{@render money(b.cost / b.got)}{avgAfter}{#snippet tip()}
+                  <b>{t('auction.page.buyAverageWhy')}</b>
+                  <span class="row"><span>{t('auction.page.buyTotal')}</span><span>{@render money(b.cost)}</span></span>
+                  <span class="row"><span>{t('auction.page.buyPieces')}</span><span>{num(b.got)}</span></span>
+                {/snippet}</Why>
+                ·
+                <Why>{lastBefore}{@render money(b.last)}{lastAfter}{#snippet tip()}{t('auction.page.buyLastWhy', { count: num(b.taken.at(-1)!), all: num(k.ladder[b.taken.length - 1]![1]) })}{/snippet}</Why>
+              </span>
+              {#if b.got < buyWant}<span class="tag bad">{t('auction.page.buyShort', { count: num(b.got) })}</span>{/if}
+            {/if}
+          </div>
+        {/if}
         <h5>{t('auction.page.onSale')}</h5>
         <table class="list" use:columns={'ah-ladder'}>
           <thead><tr><th>{t('auction.page.priceEach')}</th><th>{t('auction.page.howMany')}</th><th>{t('auction.page.upToHere')}</th><th>{t('auction.page.costUpToHere')}</th></tr></thead>
           <tbody>
             {#each k.ladder.reduce<[number, number, number, number][]>((rows, [p, q]) => [...rows, [p, q, (rows.at(-1)?.[2] ?? 0) + q, (rows.at(-1)?.[3] ?? 0) + p * q]], []) as [p, q, upTo, cost], i (i)}
-              <tr><td>{@render money(p)}</td><td>{num(q)}</td><td>{num(upTo)}</td><td>{@render money(cost)}</td></tr>
+              <tr class:taken={i < (bought?.taken.length ?? 0)}><td>{@render money(p)}</td><td>{num(q)}</td><td>{num(upTo)}</td><td>{@render money(cost)}</td></tr>
             {/each}
           </tbody>
         </table>
-        <p class="note">{t('auction.page.asAt', { time: clock(snapshot) })}</p>
+        <p class="note">{t('auction.page.asAt', { time: clock(snapshot) })}{#if bought?.got}{' '}{t('auction.page.buyNote', { count: num(bought.got) })}{/if}</p>
       </div>
       <div class="side">
         {@render holding(it.id, k.key)}
@@ -1173,6 +1207,26 @@
   .tag.ah {
     background: #1f4d2a;
     color: #8fe39a;
+  }
+  .tag.bad {
+    background: #4d1f1f;
+    color: #ff8a7a;
+  }
+  .buy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 6px 0;
+  }
+  .buy .field {
+    width: 74px;
+  }
+  .buy .res {
+    font: 500 16px/21px var(--font);
+  }
+  tr.taken td {
+    background: #7fc8ff12;
   }
   .tag.vendor {
     background: #4d3a1f;

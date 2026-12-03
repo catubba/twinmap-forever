@@ -265,6 +265,28 @@ export function typical(ladder: [number, number][]): number {
   return ladder.at(-1)?.[0] ?? 0
 }
 
+/** Buying N (M26-F7): the lots taken from the cheapest, how many of each, what they cost; got under n when fewer are on sale. */
+export interface Bought {
+  got: number
+  cost: number
+  /** The price of the dearest lot taken; 0 when none. */
+  last: number
+  /** How many from each lot of the ladder, in its order: only the lots taken. */
+  taken: number[]
+}
+export function buyN(ladder: [number, number][], n: number): Bought {
+  const out: Bought = { got: 0, cost: 0, last: 0, taken: [] }
+  for (const [price, q] of ladder) {
+    if (out.got >= n) break
+    const take = Math.min(q, n - out.got)
+    out.got += take
+    out.cost += take * price
+    out.last = price
+    out.taken.push(take)
+  }
+  return out
+}
+
 /** What the bonuses of a key add to the name of the item ("of the Eagle"); "" for the item alone. */
 export const suffixOf = (key: string, names: AhNames): string =>
   (key.split(':')[1] ?? '')

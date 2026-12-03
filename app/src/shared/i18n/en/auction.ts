@@ -192,6 +192,29 @@ export default {
     costUpToHere: 'Cost up to here',
     // Below the list. {time}: an hour, 14:05.
     asAt: 'As the house was at {time}. Prices are per unit; what is on sale now may differ.',
+    // Buying N (M26-F7), under the chart. A heading in capitals.
+    buy: 'Buy',
+    // Beside a field where one writes how many pieces to buy: short.
+    buyCount: 'How many',
+    // Beside the field. {count}: pieces; {price}: the coins of all of them.
+    buyFor: '{count} for {price}',
+    // After auction.page.buyFor, dimmer. {price}: coins each.
+    buyAverage: 'average {price}',
+    buyLast: 'last lot at {price}',
+    // A tag in capitals when fewer are on sale than asked. {count}: all those on sale.
+    buyShort: 'Only {count} on sale',
+    // On hover of auction.page.buyFor: a title, then a line for each lot. {count}: pieces; {price}: coins each.
+    buyFrom: '{count} from the cheapest lots',
+    buyLot: '{count} at {price}',
+    // On hover: the last line, and the two lines under auction.page.buyAverageWhy.
+    buyTotal: 'Total',
+    buyPieces: 'Pieces',
+    // On hover of auction.page.buyAverage: a title.
+    buyAverageWhy: 'The total over the pieces',
+    // On hover of auction.page.buyLast. {count}: pieces taken from that lot; {all}: on sale in it.
+    buyLastWhy: 'The dearest lot taken: {count} of its {all}.',
+    // Under the list of what is on sale. {count}: pieces.
+    buyNote: 'In blue the lots that {count} would take.',
     // A heading in capitals on the right.
     youHave: 'You have',
     // A line under auction.page.youHave. {count}: how many; {who}: a character's name, in its colour; {place}: auction.held.
@@ -436,6 +459,8 @@ export default {
     lowest: 'Lowest',
     // In the legend (M26-F3), dashed: the lowest at a house beside. {name}: auction.beside.blackwater or auction.side.
     otherLowest: '{name} lowest',
+    // On the gold dashed line of buying N on the chart (M26-F7). {count}: pieces; {price}: auction.chart.coin.
+    bought: '{count} bought: up to {price}',
     available: 'Available',
     // Read aloud only: the two buttons beside the legend.
     range: 'Chart range',
