@@ -405,81 +405,22 @@
   // A continent chosen as the game's map (Settings > Appearance), once it is made, is its parchment instead: zoom 5 under
   // everything, stretched above, and 6 and 7 over the cities, which have them only there; its sea all round. Its ground
   // put again only when it changes. folder: none for a dungeon without ground.
-  // The game's map with the pieces of the zones the character shown has not explored shaded, as MapUtils shades them on
-  // the game's own map: the map stays whole, and what is left to explore stands out. Each piece's picture (main/parchment.ts)
-  // is black, its alpha how much of each pixel of zoom 5 it paints; the shade is the tile, multiplied by the colour,
-  // through the pieces not explored.
-  type PieceList = Record<string, Record<string, [number, number, number, number]>>
-  const pieceLists = new Map<string, Promise<PieceList>>(), pieceMasks = new Map<string, Promise<HTMLImageElement | null>>()
-  const piecesOf = (folder: string): Promise<PieceList> => {
-    if (!pieceLists.has(folder)) pieceLists.set(folder, fetch(`${TILES}/${folder}/parchment/pieces.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})))
-    return pieceLists.get(folder)!
-  }
-  const maskOf = (folder: string, name: string): Promise<HTMLImageElement | null> => {
-    const url = `${TILES}/${folder}/parchment/pieces/${name}.png`
-    if (!pieceMasks.has(url)) pieceMasks.set(url, new Promise((done) => {
-      const image = new Image()
-      image.onload = () => done(image)
-      image.onerror = () => done(null)
-      image.src = url
-    }))
-    return pieceMasks.get(url)!
-  }
-  const ShadedLayer = L.GridLayer.extend({
-    createTile(this: L.GridLayer & { options: { folder: string; explored: Record<string, string[]> } }, coords: L.Coords, done: L.DoneCallback) {
-      const { folder, explored } = this.options, canvas = document.createElement('canvas'), picture = new Image()
-      canvas.width = canvas.height = 256
-      picture.onerror = () => done(undefined, canvas)
-      picture.onload = async () => {
-        const g = canvas.getContext('2d')!
-        g.drawImage(picture, 0, 0)
-        const f = 2 ** (coords.z - PARCHMENT_ZOOM), left = coords.x * 256, top = coords.y * 256, wanted: Promise<[HTMLImageElement | null, number, number, number, number]>[] = []
-        for (const [zone, pieces] of Object.entries(await piecesOf(folder))) {
-          const seen = new Set(explored[zone] ?? [])
-          for (const [piece, [x, y, w, h]] of Object.entries(pieces)) {
-            const l = x * f - left, t = y * f - top
-            if (!seen.has(piece) && l < 256 && t < 256 && l + w * f > 0 && t + h * f > 0) wanted.push(maskOf(folder, `${zone}-${piece.replace(':', '-')}`).then((m) => [m, l, t, w * f, h * f]))
-          }
-        }
-        const masks = (await Promise.all(wanted)).filter(([m]) => m)
-        if (masks.length) {
-          const mask = document.createElement('canvas'), shade = document.createElement('canvas')
-          mask.width = mask.height = shade.width = shade.height = 256
-          const m = mask.getContext('2d')!, s = shade.getContext('2d')!
-          m.globalCompositeOperation = 'lighter' // two pieces that overlap shade as much as one whole
-          for (const [image, l, t, w, h] of masks) m.drawImage(image!, l, t, w, h)
-          s.drawImage(picture, 0, 0)
-          s.globalCompositeOperation = 'multiply'
-          s.fillStyle = COLOURS.unexplored
-          s.fillRect(0, 0, 256, 256)
-          s.globalCompositeOperation = 'destination-in'
-          s.drawImage(mask, 0, 0)
-          g.drawImage(shade, 0, 0)
-        }
-        done(undefined, canvas)
-      }
-      picture.src = `${TILES}/${folder}/parchment/${coords.z}/${coords.x}/${coords.y}.png`
-      return canvas
-    },
-  }) as unknown as new (options: L.GridLayerOptions & { folder: string; explored: Record<string, string[]> }) => L.GridLayer
-  const exploredKey = $derived(explored ? JSON.stringify(explored) : '')
 
   let grounded = ''
   function ground(folder: string, opacity = 1): void {
     if (!map) return
-    const sea = opacity === 1 && mapLook.look === 'parchment' ? parchment?.[folder] : undefined, key = `${folder} ${opacity} ${sea} ${sea ? exploredKey : ''}`
+    const sea = opacity === 1 && mapLook.look === 'parchment' ? parchment?.[folder] : undefined, key = `${folder} ${opacity} ${sea}`
     if (key === grounded) return
     grounded = key
     for (const layer of shown) layer.remove()
     holder.style.background = sea ? `rgb(${sea.join(',')})` : ''
     const url = `${TILES}/${folder}/parchment/{z}/{x}/{y}.png`
-    const parchmentLayer = (options: L.GridLayerOptions): L.GridLayer => (explored ? new ShadedLayer({ ...options, folder, explored }) : L.tileLayer(url, { ...options, errorTileUrl: BLANK }))
     shown = !folder
       ? []
       : sea
         ? [
-            parchmentLayer({ minZoom: 0, maxZoom: 9, maxNativeZoom: PARCHMENT_ZOOM, bounds: WORLD_BOUNDS, keepBuffer: 4, zIndex: 1 }),
-            parchmentLayer({ minZoom: PARCHMENT_ZOOM + 0.5, maxZoom: 9, minNativeZoom: PARCHMENT_ZOOM + 1, maxNativeZoom: TOP_ZOOM, bounds: WORLD_BOUNDS, keepBuffer: 3, zIndex: 2 }),
+            L.tileLayer(url, { minZoom: 0, maxZoom: 9, maxNativeZoom: PARCHMENT_ZOOM, bounds: WORLD_BOUNDS, errorTileUrl: BLANK, keepBuffer: 4, zIndex: 1 }),
+            L.tileLayer(url, { minZoom: PARCHMENT_ZOOM + 0.5, maxZoom: 9, minNativeZoom: PARCHMENT_ZOOM + 1, maxNativeZoom: TOP_ZOOM, bounds: WORLD_BOUNDS, errorTileUrl: BLANK, keepBuffer: 3, zIndex: 2 }),
           ]
         : [
             L.tileLayer(`${TILES}/${folder}/{z}/{x}/{y}.png`, { minZoom: 0, maxZoom: 9, maxNativeZoom: TOP_ZOOM - 2, bounds: WORLD_BOUNDS, errorTileUrl: BLANK, keepBuffer: 4, zIndex: 1, opacity }),
@@ -494,7 +435,6 @@
   const onParchment = $derived(mapLook.look === 'parchment' && !inside && !!parchment?.[WORLDS.find((w) => w.continent === continent)!.name])
   $effect(() => {
     void onParchment
-    void exploredKey
     untrack(() => {
       if (inside || !maps.length) return
       ground(WORLDS.find((w) => w.continent === continent)!.name)
@@ -559,6 +499,61 @@
     void zoneGrid(world.name).then((grid) => {
       if (grid && asked === tintFor) tint = new TintLayer({ picture: tinted(grid, at, onParchment), bounds: WORLD_BOUNDS, minZoom: 0, maxZoom: 9, keepBuffer: 4, zIndex: 4, opacity, className: 'tint' }).addTo(view)
     })
+  })
+  // The pieces of the zones the character shown has not explored, shaded as MapUtils shades them on the game's own map:
+  // the map stays whole, and what is left to explore stands out. A layer of its own (Unexplored areas), on both looks,
+  // laid in multiply (.unexplored below): each piece's picture (main/parchment.ts, made with the parchment whatever the
+  // look) is black, its alpha how much of each pixel of zoom 5 it paints, and is filled here with the colour. Over the
+  // levels' tint, which would take the blue away. 2D only.
+  type PieceList = Record<string, Record<string, [number, number, number, number]>>
+  const pieceLists = new Map<string, Promise<PieceList>>(), pieceMasks = new Map<string, Promise<HTMLImageElement | null>>()
+  const piecesOf = (folder: string): Promise<PieceList> => {
+    if (!pieceLists.has(folder)) pieceLists.set(folder, fetch(`${TILES}/${folder}/parchment/pieces.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})))
+    return pieceLists.get(folder)!
+  }
+  const maskOf = (folder: string, name: string): Promise<HTMLImageElement | null> => {
+    const url = `${TILES}/${folder}/parchment/pieces/${name}.png`
+    if (!pieceMasks.has(url)) pieceMasks.set(url, new Promise((done) => {
+      const image = new Image()
+      image.onload = () => done(image)
+      image.onerror = () => done(null)
+      image.src = url
+    }))
+    return pieceMasks.get(url)!
+  }
+  const UnexploredLayer = L.GridLayer.extend({
+    createTile(this: L.GridLayer & { options: { folder: string; explored: Record<string, string[]> } }, coords: L.Coords, done: L.DoneCallback) {
+      const { folder, explored } = this.options, canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 256
+      void (async () => {
+        const f = 2 ** (coords.z - PARCHMENT_ZOOM), left = coords.x * 256, top = coords.y * 256, wanted: Promise<[HTMLImageElement | null, number, number, number, number]>[] = []
+        for (const [zone, pieces] of Object.entries(await piecesOf(folder))) {
+          const seen = new Set(explored[zone] ?? [])
+          for (const [piece, [x, y, w, h]] of Object.entries(pieces)) {
+            const l = x * f - left, t = y * f - top
+            if (!seen.has(piece) && l < 256 && t < 256 && l + w * f > 0 && t + h * f > 0) wanted.push(maskOf(folder, `${zone}-${piece.replace(':', '-')}`).then((m) => [m, l, t, w * f, h * f]))
+          }
+        }
+        const g = canvas.getContext('2d')!
+        g.globalCompositeOperation = 'lighter' // two pieces that overlap shade as much as one whole
+        for (const [image, l, t, w, h] of await Promise.all(wanted)) if (image) g.drawImage(image, l, t, w, h)
+        g.globalCompositeOperation = 'source-in'
+        g.fillStyle = COLOURS.unexplored
+        g.fillRect(0, 0, 256, 256)
+        done(undefined, canvas)
+      })()
+      return canvas
+    },
+  }) as unknown as new (options: L.GridLayerOptions & { folder: string; explored: Record<string, string[]> }) => L.GridLayer
+  // As a string: the sheets come again with every change of any piece, the same pieces explored put nothing again.
+  const exploredKey = $derived(explored ? JSON.stringify(explored) : '')
+  let unexplored: L.Layer | undefined
+  $effect(() => {
+    unexplored?.remove()
+    const world = WORLDS.find((w) => w.continent === continent)
+    unexplored = maps.length > 0 && layers.unexplored && exploredKey && !inside && !threeD && world && parchment?.[world.name] && map
+      ? new UnexploredLayer({ folder: world.name, explored: JSON.parse(exploredKey), bounds: WORLD_BOUNDS, minZoom: 0, maxZoom: 9, maxNativeZoom: PARCHMENT_ZOOM, keepBuffer: 4, zIndex: 5, className: 'unexplored' }).addTo(map)
+      : undefined
   })
   // The same zones name the points of the map, the labels, the search and the pins (zoneAt): both continents, as a search finds on either.
   $effect(() => {
@@ -3138,6 +3133,9 @@
   }
   .map :global(.tint) {
     mix-blend-mode: color;
+  }
+  .map :global(.unexplored) {
+    mix-blend-mode: multiply;
   }
   .map :global(.leaflet-container) {
     font: inherit;
