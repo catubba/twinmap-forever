@@ -72,7 +72,7 @@
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
   const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
-  const NAMES: Record<Continent, string> = { 0: t('map.continents.easternKingdoms'), 1: t('map.continents.kalimdor') }
+  const NAMES: Record<Continent, string> = { 0: t('map.continents.easternKingdoms'), 1: t('map.continents.kalimdor'), 2991: t('map.continents.zephras') }
   // Two cities lie wholly under a roof, though the game calls them outdoors (one can ride there).
   // Ironforge is always on the map from the inside: what is above it is bare mountain, and the
   // player looks for the city there. Undercity shows only from within, as a cave does: above it
@@ -710,7 +710,8 @@
     writeNames()
     showCities()
     showCaves()
-    const whole = maps.find((m) => m.level === 'continent' && m.continent === which && m.parent !== 0)
+    // Zephras Isle has no map of a continent, only its zone's, which is the whole island.
+    const whole = maps.find((m) => m.level === 'continent' && m.continent === which && m.parent !== 0) ?? maps.find((m) => m.level === 'zone' && m.continent === which && m.parent !== 0)
     // At once: a zoom still running would end by putting this view back over whatever came after it.
     if (fit && whole?.rect) map.fitBounds(boundsOf(whole), { animate: false })
   }
@@ -1089,7 +1090,7 @@
     else if (!loose && !gliding && !map.getCenter().equals(here)) map.panTo(here, { animate: !still(), duration: 0.35 })
   }
 
-  // Where the character is on the map, or nothing: a place with no map, or one outside the two continents.
+  // Where the character is on the map, or nothing: a place with no map, or one outside the worlds the map draws.
   let placed = false
   let arriving: number | null = null // yards the 3D view showed when the character went into a dungeon, until its first place in it
   let under = '' // the buildings whose rooms are on show on a continent: the character is under their roof
@@ -2504,7 +2505,7 @@
         <button class="btn" aria-pressed={dungeonRoute} title={t(routesHere.some((r) => r.rough) ? 'map.corner.routeRoughTip' : 'map.corner.routeTip')} onclick={() => setDungeonRoute(!dungeonRoute)}>{t('map.corner.route')}</button>
       {/if}
     {/if}
-    {#each [1, 0] as const as which (which)}
+    {#each [1, 0, 2991] as const as which (which)}
       <button class="btn" aria-pressed={!inside && continent === which} onclick={() => choose(which)}>{NAMES[which]}</button>
     {/each}
     <button class="btn" aria-expanded={layersOpen} aria-controls="layers" title={t('map.layers.buttonTip')} onclick={() => (layersOpen = !layersOpen)}>{t('map.layers.button')}</button>
