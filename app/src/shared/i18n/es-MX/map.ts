@@ -57,6 +57,7 @@ export default {
   continents: {
     easternKingdoms: 'Reinos del Este',
     kalimdor: 'Kalimdor',
+    zephras: 'Zephras',
   },
 
   corner: {
