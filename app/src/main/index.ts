@@ -595,7 +595,7 @@ function createWindow(): void {
     beside.forEach((b, i) => (Array.isArray(others) && others[i] !== undefined ? b.want(region, others[i]) : b.want(null, null)))
   })
   asks('ah-again', (): void => prices.again())
-  asks('ah-history', (keys: unknown, days: unknown) => prices.history(keys, days))
+  asks('ah-history', (keys: unknown, days: unknown, i: unknown) => (typeof i === 'number' && beside[i] ? beside[i].history(keys, days) : prices.history(keys, days)))
   // What the window may ask for, and only this: to let the player pick the game folder, to open the
   // addon's page on CurseForge in the browser, and (further down) to keep the window over the others.
   ipcMain.handle('choose-game-folder', async (): Promise<string | null> => {

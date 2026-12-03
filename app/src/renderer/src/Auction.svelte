@@ -118,6 +118,15 @@
     void window.twinmap.ahHistory([key], true).then((of) => !gone && (chartOf = { key, snapshot, history: of[key] ?? null }))
     return () => (gone = true)
   })
+  // The lowest of the houses beside on the same chart (M26-F3), once each has its prices.
+  let chartBeside = $state.raw<{ key: string; of: { k: string; name: string; history: History | null }[] } | null>(null)
+  $effect(() => {
+    const key = pageKind?.key, them = besides.filter((b) => b.listing)
+    if (!key || !them.length) return
+    let gone = false
+    void Promise.all(them.map((b) => window.twinmap.ahHistory([key], true, besides.indexOf(b)))).then((all) => !gone && (chartBeside = { key, of: them.map((b, i) => ({ k: b.house.side === 'N' ? 'bw' : 'other', name: nameOf(b.house), history: all[i]![key] ?? null })) }))
+    return () => (gone = true)
+  })
 
   // The house chooser: asked for, or shown by itself when the house is not known.
   let choosing = $state(false)
@@ -180,7 +189,7 @@
     const v = keys.map((k) => lowestOf(l, k)).filter((x) => x !== undefined)
     return v.length ? Math.min(...v) : undefined
   }
-  const pct = (r: number): string => new Intl.NumberFormat(langTag(), { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 0 }).format(r)
+  const pct = (r: number): string => num(r, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 0 })
   const bw = $derived(besides[0]) // Blackwater, where the house on show has houses beside it
   // Other houses: what costs less at the house chosen there than it sells for here, the most gain first.
   let besideAt = $state(0)
@@ -406,7 +415,7 @@
             {#each besides as b (b.house.side)}{@render houseCard(houseLabel(b.house), b.listing?.items[k.key], k.lowest, b.house.side === 'N')}{/each}
           </div>
         {/if}
-        <Chart history={chartOf?.key === k.key && chartOf.snapshot === listing.snapshot ? chartOf.history : null} snapshot={listing.snapshot} {now} />
+        <Chart history={chartOf?.key === k.key && chartOf.snapshot === listing.snapshot ? chartOf.history : null} others={chartBeside?.key === k.key ? chartBeside.of.filter((o) => besides.some((b) => nameOf(b.house) === o.name)) : []} snapshot={listing.snapshot} {now} />
         <h5>{t('auction.page.onSale')}</h5>
         <table class="list" use:columns={'ah-ladder'}>
           <thead><tr><th>{t('auction.page.priceEach')}</th><th>{t('auction.page.howMany')}</th><th>{t('auction.page.upToHere')}</th><th>{t('auction.page.costUpToHere')}</th></tr></thead>

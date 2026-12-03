@@ -322,6 +322,7 @@ export default {
     },
     typical: 'Prix habituel (médiane)',
     lowest: 'Plus bas',
+    otherLowest: '{name} : plus bas',
     available: 'Disponible',
     range: 'Période du graphique',
     hours: '24 h',

@@ -339,6 +339,7 @@ export default {
     },
     typical: 'Обычная цена (медиана)',
     lowest: 'Мин. цена',
+    otherLowest: 'Мин. цена: {name}',
     available: 'Доступно',
     range: 'Период графика',
     hours: '24 ч.',

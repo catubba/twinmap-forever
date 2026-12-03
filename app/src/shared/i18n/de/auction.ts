@@ -327,6 +327,7 @@ export default {
     },
     typical: 'Üblicher Preis (Median)',
     lowest: 'Tiefstpreis',
+    otherLowest: 'Tiefstpreis {name}',
     available: 'Verfügbar',
     range: 'Zeitraum des Diagramms',
     hours: '24 Std.',

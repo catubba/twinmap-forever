@@ -434,6 +434,8 @@ export default {
     // The legend under the chart.
     typical: 'Typical price (median)',
     lowest: 'Lowest',
+    // In the legend (M26-F3), dashed: the lowest at a house beside. {name}: auction.beside.blackwater or auction.side.
+    otherLowest: '{name} lowest',
     available: 'Available',
     // Read aloud only: the two buttons beside the legend.
     range: 'Chart range',

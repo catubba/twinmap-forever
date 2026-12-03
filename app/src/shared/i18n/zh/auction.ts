@@ -330,6 +330,7 @@ export default {
     },
     typical: '常见价（中位数）',
     lowest: '最低价',
+    otherLowest: '{name}最低价',
     available: '可用',
     range: '图表范围',
     hours: '24小时',

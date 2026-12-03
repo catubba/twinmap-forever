@@ -326,6 +326,7 @@ export default {
     },
     typical: 'Precio habitual (mediana)',
     lowest: 'Mínimo',
+    otherLowest: 'Mínimo en {name}',
     available: 'Disponible',
     range: 'Periodo del gráfico',
     hours: '24 h',

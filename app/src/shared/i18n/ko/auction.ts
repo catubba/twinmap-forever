@@ -333,6 +333,7 @@ export default {
     },
     typical: '보통 가격 (중앙값)',
     lowest: '최저가',
+    otherLowest: '{name} 최저가',
     available: '구매 가능 수량',
     range: '차트 기간',
     hours: '24시간',
