@@ -186,6 +186,7 @@ test('the history of a key: the day from the hours is the day the server writes,
   expect(h.hours.map((x) => x.at)).toEqual([snaps[0]![0], at])
   expect(h.days).toEqual([{ day: '2026-11-20', p: [900, 900, 1, 1] }, { day: '2026-11-21', p: [950, 950, 2, 1] }])
   expect(chartDays(at)).toEqual(['2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21'])
+  expect([chartDays(at, 30).length, chartDays(at, 30)[0], chartDays(at, 30).at(-1)]).toEqual([30, '2026-10-23', '2026-11-21'])
 })
 
 test('the chart scale leaves out a spike on a few pieces and follows the rest (M26-F1)', () => {

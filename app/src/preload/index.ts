@@ -73,7 +73,7 @@ contextBridge.exposeInMainWorld('twinmap', {
   // The lowest of each of the last 7 days of every key of the house on show, for Deals (M26-F4).
   ahDayLows: (): Promise<DayLows | null> => ipcRenderer.invoke('ah-day-lows'),
   // The chart's history of these keys of the house on show, or of a house beside it by its place: the last 24 hours, and with days the last 7 days.
-  ahHistory: (keys: string[], days: boolean, beside?: number): Promise<Record<string, History>> => ipcRenderer.invoke('ah-history', keys, days, beside),
+  ahHistory: (keys: string[], days: number, beside?: number): Promise<Record<string, History>> => ipcRenderer.invoke('ah-history', keys, days, beside),
   // The alerts on prices of every character: told at load and at every change; one set, one removed by its name.
   onAlerts: (listener: (alerts: Alert[]) => void) => {
     ipcRenderer.on('alerts', (_event, alerts: Alert[]) => listener(alerts))

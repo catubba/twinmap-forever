@@ -14,7 +14,7 @@
   import { holdersOf } from '../../shared/tips'
   import { serves } from '../../shared/services'
   import type { Sheets } from '../../shared/sheet'
-  import Chart, { placed } from './Chart.svelte'
+  import Chart, { placed, type Range } from './Chart.svelte'
   import { columns } from './columns'
   import { untrack } from 'svelte'
   import Glyph from './Glyph.svelte'
@@ -115,24 +115,27 @@
     const snapshot = listing?.snapshot ?? '', keys = shown === 'list' ? found.slice(0, most).map((it) => it.kinds[0]!.key) : shown === 'deals' ? (deals ?? []).slice(0, most).map((d) => d.key) : []
     if (!snapshot || !keys.length) return
     let gone = false
-    void window.twinmap.ahHistory(keys, false).then((of) => !gone && (sparks = { snapshot, of: sparks.snapshot === snapshot ? { ...sparks.of, ...of } : of }))
+    void window.twinmap.ahHistory(keys, 0).then((of) => !gone && (sparks = { snapshot, of: sparks.snapshot === snapshot ? { ...sparks.of, ...of } : of }))
     return () => (gone = true)
   })
+  // The days of the chart: 30 fetched only once the chart shows them (M26-F11).
+  let chartRange = $state<Range>('24h')
+  const chartDays = $derived(chartRange === '30d' ? 30 : 7)
   let chartOf = $state.raw<{ key: string; snapshot: string; history: History | null } | null>(null)
   $effect(() => {
-    const key = pageKind?.key, snapshot = listing?.snapshot
+    const key = pageKind?.key, snapshot = listing?.snapshot, days = chartDays
     if (!key || !snapshot) return
     let gone = false
-    void window.twinmap.ahHistory([key], true).then((of) => !gone && (chartOf = { key, snapshot, history: of[key] ?? null }))
+    void window.twinmap.ahHistory([key], days).then((of) => !gone && (chartOf = { key, snapshot, history: of[key] ?? null }))
     return () => (gone = true)
   })
   // The lowest of the houses beside on the same chart (M26-F3), once each has its prices.
   let chartBeside = $state.raw<{ key: string; of: { k: string; name: string; history: History | null }[] } | null>(null)
   $effect(() => {
-    const key = pageKind?.key, them = besides.filter((b) => b.listing)
+    const key = pageKind?.key, them = besides.filter((b) => b.listing), days = chartDays
     if (!key || !them.length) return
     let gone = false
-    void Promise.all(them.map((b) => window.twinmap.ahHistory([key], true, besides.indexOf(b)))).then((all) => !gone && (chartBeside = { key, of: them.map((b, i) => ({ k: b.house.side === 'N' ? 'bw' : 'other', name: nameOf(b.house), history: all[i]![key] ?? null })) }))
+    void Promise.all(them.map((b) => window.twinmap.ahHistory([key], days, besides.indexOf(b)))).then((all) => !gone && (chartBeside = { key, of: them.map((b, i) => ({ k: b.house.side === 'N' ? 'bw' : 'other', name: nameOf(b.house), history: all[i]![key] ?? null })) }))
     return () => (gone = true)
   })
 
@@ -255,7 +258,7 @@
     const snapshot = listing?.snapshot, keys = [...new Set(owned.map((o) => o.key))]
     if (shown !== 'mine' || !snapshot || !keys.length || (mineHistory?.snapshot === snapshot && keys.every((k) => k in mineHistory!.of))) return
     let gone = false
-    void window.twinmap.ahHistory(keys, true).then((of) => !gone && (mineHistory = { snapshot, of }))
+    void window.twinmap.ahHistory(keys, 7).then((of) => !gone && (mineHistory = { snapshot, of }))
     return () => (gone = true)
   })
   const mineDays = $derived(lows?.snapshot === listing?.snapshot ? lows?.of : null)
@@ -604,7 +607,7 @@
             {#each besides as b (b.house.side)}{@render houseCard(houseLabel(b.house), b.listing?.items[k.key], k.lowest, b.house.side === 'N')}{/each}
           </div>
         {/if}
-        <Chart history={chartOf?.key === k.key && chartOf.snapshot === listing.snapshot ? chartOf.history : null} others={chartBeside?.key === k.key ? chartBeside.of.filter((o) => besides.some((b) => nameOf(b.house) === o.name)) : []} bought={bought?.got ? { count: bought.got, price: bought.last } : null} snapshot={listing.snapshot} {now} />
+        <Chart history={chartOf?.key === k.key && chartOf.snapshot === listing.snapshot ? chartOf.history : null} others={chartBeside?.key === k.key ? chartBeside.of.filter((o) => besides.some((b) => nameOf(b.house) === o.name)) : []} bought={bought?.got ? { count: bought.got, price: bought.last } : null} snapshot={listing.snapshot} {now} bind:range={chartRange} />
         {#if bought}
           {@const b = bought}
           {@const [forBefore, forAfter] = around('auction.page.buyFor', 'price', { count: num(b.got) })}

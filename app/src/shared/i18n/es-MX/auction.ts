@@ -424,6 +424,7 @@ export default {
   chart: {
     label24h: 'Precios de las últimas 24 horas',
     label7d: 'Precios de los últimos 7 días',
+    label30d: 'Precios de los últimos 30 días',
     emptyHours: 'todavía no se registran precios en estas horas',
     emptyDays: 'todavía no se registran precios en estos días',
     pointHour: '{time}: habitual {typical}, mínimo {lowest}, {count} en venta',
@@ -443,6 +444,7 @@ export default {
     range: 'Periodo de la gráfica',
     hours: '24 h',
     days: '7 días',
+    days30: '30 días',
     noteHours: 'Solo se trazan los precios que realmente se registraron: un punto por hora. Las líneas crecen a partir de ahí.',
     noteDays: 'Solo se trazan los precios que realmente se registraron: un punto por día, el mínimo del día y el promedio de sus horas. Las líneas crecen a partir de ahí.',
     keys: 'Las flechas van de un punto a otro, más y menos acercan y alejan, Esc regresa',

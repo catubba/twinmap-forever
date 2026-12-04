@@ -598,6 +598,7 @@ export default {
     // Read aloud only.
     label24h: 'Prices over the last 24 hours',
     label7d: 'Prices over the last 7 days',
+    label30d: 'Prices over the last 30 days',
     // Inside the chart where nothing was collected yet.
     emptyHours: 'no prices collected yet for these hours',
     emptyDays: 'no prices collected yet for these days',
@@ -626,6 +627,7 @@ export default {
     // Buttons: short.
     hours: '24 hours',
     days: '7 days',
+    days30: '30 days',
     noteHours: 'Only prices really collected are drawn: one point an hour. The lines grow from there.',
     noteDays: 'Only prices really collected are drawn: one point a day, the lowest of the day and the mean of its hours. The lines grow from there.',
     // Read aloud after the name of the chart: how to move on it with the keys.

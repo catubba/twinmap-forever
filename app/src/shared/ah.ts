@@ -103,8 +103,8 @@ export interface PricesTold {
   error: string | null
 }
 
-/** How many days the app keeps what came from Blizzard's API at most: the chart goes back 7 (the terms would allow 30, design/product.md). */
-export const KEEP_DAYS = 8
+/** How many days the app keeps what came from Blizzard's API at most: the most the terms allow (design/product.md), as long as the chart goes back. */
+export const KEEP_DAYS = 30
 
 /** When the next prices should be on the bucket: an hour after the snapshot, and the time the hourly Action takes. */
 export const nextPrices = (snapshot: string): number => Date.parse(snapshot) + 75 * 60_000
@@ -167,8 +167,8 @@ export function dayOfHours(hours: HoursFile, key: string, day: string): DayPoint
   return p
 }
 
-/** The 7 days the chart shows, the last one the day of the snapshot (UTC, as the server names its files). */
-export const chartDays = (snapshot: string): string[] => Array.from({ length: 7 }, (_, i) => new Date(Date.parse(snapshot.slice(0, 10)) - (6 - i) * 86_400_000).toISOString().slice(0, 10))
+/** The days the chart shows, 7 or 30, the last one the day of the snapshot (UTC, as the server names its files). */
+export const chartDays = (snapshot: string, count = 7): string[] => Array.from({ length: count }, (_, i) => new Date(Date.parse(snapshot.slice(0, 10)) - (count - 1 - i) * 86_400_000).toISOString().slice(0, 10))
 
 /** The history of a key: each hour and each day it was on sale. The day of the snapshot comes from the hours, the others from their files. */
 export function historyOf(key: string, hours: HoursFile | null, days: Record<string, DayFile | null>, today: string | null): History {
