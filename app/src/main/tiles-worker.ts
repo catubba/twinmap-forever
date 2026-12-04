@@ -200,6 +200,8 @@ try {
     const uiMap = files.read(UI_MAP_FILE), assignments = files.read(UI_MAP_ASSIGNMENT_FILE)
     if (!uiMap || !assignments) throw new Error('the game has no table of its maps')
     writeFileSync(join(folder, MAPS_FILE), JSON.stringify(gameMaps(table(uiMap), table(assignments))))
+    // and the names, which were made from them
+    rmSync(join(folder, PLACES_FILE), { force: true })
   }
   // The names of towns, points of interest and areas, to write over the map. A folder made before
   // the app knew of them gets them now.

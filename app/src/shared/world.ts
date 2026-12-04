@@ -17,6 +17,13 @@ export const WORLDS = [
   { continent: 2991, name: 'zephras', file: 7198644 },
 ] as const
 
+/**
+ * The height (yards) under which a world's ground is no land, though no liquid covers it: Zephras Isle floats over the
+ * void the minimap leaves black, a plain at about 1.5 yards with ledges up to 50 under the island's cliffs. Out in it are
+ * seams of terrain as high as the island, a few chunks wide: see terrainChunks (main/zone-grid.ts).
+ */
+export const FLOORS: Partial<Record<number, number>> = { 2991: 50 }
+
 /** The minimap picture of each block that has one: block (row * 64 + column) -> file number. */
 export const minimapTiles = (wdt: Buffer): Map<number, number> => blockFiles(wdt, 7)
 
