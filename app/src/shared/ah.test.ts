@@ -265,3 +265,28 @@ test('buying N (M26-F7): the cheapest lots first, the last one in part; fewer on
   expect(ah.buyN(ladder, 100)).toEqual({ got: 20, cost: 380 + 1000 + 600 + 400, last: 400, taken: [4, 10, 5, 1] })
   expect(ah.buyN([], 5)).toEqual({ got: 0, cost: 0, last: 0, taken: [] })
 })
+
+test('the price to sell at (M26-F6): under the lowest, past a few far under the typical, the usual with none on sale', () => {
+  const at = (lots: [number, number][] | undefined, usual: number | null): unknown[] => {
+    const s = ah.sellAt(lots, usual)
+    return [s.price, s.how, s.under, s.high]
+  }
+  // A lowest like the rest: 1 copper under it, nothing cheaper.
+  expect(at([[105, 10], [100, 5], [110, 20]], 100)).toEqual([99, 'lowest', 0, false])
+  // Two lots far under the typical (105): an exception, under the first lot that is not one; the two stay under it.
+  const alone = ah.sellAt([[10, 1], [20, 1], [100, 10], [105, 10], [110, 20]], 100)
+  expect([alone.price, alone.how, alone.base, alone.under]).toEqual([99, 'past', 100, 2])
+  expect(alone.passed).toEqual({ lots: 2, pieces: 2, typical: 105, share: 2 / 42 })
+  // Three far under, but 3 pieces of 100: still an exception.
+  expect(at([[10, 1], [11, 1], [12, 1], [100, 97]], null)).toEqual([99, 'past', 3, false])
+  // Three far under with a third of the pieces: they are the price now.
+  expect(at([[50, 10], [55, 10], [60, 10], [100, 60]], null)).toEqual([49, 'lowest', 0, false])
+  // All of them far under: nothing to go past.
+  expect(at([[1, 1]], null)).toEqual([1, 'lowest', 0, false])
+  // None on sale: what it usually costs at least; without that, nothing to say.
+  expect(at(undefined, 120)).toEqual([120, 'usual', 0, false])
+  expect(at([], null)).toEqual([null, 'none', 0, false])
+  // Over 1.5 times the usual: it may not sell.
+  expect(at([[300, 1], [310, 5]], 150)).toEqual([299, 'lowest', 0, true])
+  expect(at([[300, 1], [310, 5]], 200)).toEqual([299, 'lowest', 0, false])
+})

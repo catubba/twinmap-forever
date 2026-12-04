@@ -328,17 +328,49 @@ export default {
     colItem: 'Item',
     colWhere: 'Where',
     colHowMany: 'How many',
-    colLowestEach: 'Lowest each',
-    colAh: 'At the AH',
-    colVendor: 'At a vendor',
+    colPutUp: 'Put it up at',
+    colUnder: 'Under it',
+    colHours: '24 hours',
+    colDays: '7 days',
+    colAll: 'All of them',
     colBetter: 'Better',
     // In the column auction.mine.colBetter, in capitals: very short. AH is the auction house.
     better: {
       ah: 'AH',
       vendor: 'Vendor',
+      disenchant: 'Disenchant',
     },
-    // In the column auction.mine.colLowestEach.
-    notOnSaleRow: 'not on sale',
+    // In the column auction.mine.colPutUp, dimmed: not on sale now, nor on 5 of the last 7 days.
+    setOwn: 'set your own',
+    // The tip of auction.mine.worthAh.
+    worthAhTip: 'At the prices of "Put it up at", after the 5% cut.',
+    // Over the list. "Put it up at" is the column auction.mine.colPutUp.
+    sellNote: '"Put it up at": 1 copper under the lowest, or under the cheapest lot that is not an exception. Point at a price to see why.',
+    // The tips of auction.mine.colPutUp, in bold. {price}: a price in coins.
+    sellLowest: '1 copper under the lowest, {price}',
+    sellPast: 'Just under {price}',
+    // Under auction.mine.sellPast. {count}: how many pieces; {share}: a percentage. Then two lines, auction.deals.lowestNow and auction.mine.typicalNow, each before a price.
+    sellPastHow: {
+      one: 'The cheapest piece is far under the typical of now and only {share} of what is on sale: taken as an exception, it will be bought soon.',
+      other: 'The {count} cheapest are far under the typical of now and only {share} of what is on sale: taken as an exception, they will be bought soon.',
+    },
+    typicalNow: 'Typical now',
+    // In bold; then auction.deals.usualTip and its days.
+    sellNobody: 'Nobody sells it now.',
+    sellNone: 'Not on sale now, nor on 5 of the last 7 days: set your own price.',
+    // The last line of the tip, in orange. {price}: a price in coins.
+    sellHigh: 'Far above what it usually costs at least, {price}: it may not sell.',
+    // The tip of auction.mine.colUnder.
+    underTip: 'Pieces on sale for less than the price to put it up at.',
+    // The tips of auction.mine.colHours and colDays, in bold; then a line for the first hour or day and one for auction.mine.now, each with a price.
+    hoursTip: 'Lowest, last 24 hours',
+    daysTip: 'Typical, last 7 days',
+    now: 'Now',
+    // The tip of auction.mine.colBetter, in bold; then three lines, each before a price.
+    betterTip: 'What reaches you, each',
+    betterAh: 'At the AH, after 5%',
+    betterVendor: 'At a vendor',
+    betterDisenchant: 'Disenchanted, after 5%',
     none: 'No character of this house yet. Play one with the Twinmap Forever addon on, and its bags show here.',
     // "Better" is the column auction.mine.colBetter.
     betterNote: '"Better" counts the 5% the auction house keeps; the deposit is not counted.',
