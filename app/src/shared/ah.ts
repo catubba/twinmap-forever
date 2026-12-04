@@ -688,6 +688,49 @@ export function disenchantValue(draws: Draw[] | null, listing: Listing | null | 
 /** What the auction house keeps of a sale (5%), so what reaches the seller of a lot sold at that price. */
 export const afterCut = (price: number): number => Math.floor(price * 0.95)
 
+// The price to put one up at (M26-F6, design/ui.md section 7): 1 copper under the lowest. Lots under 70% of the typical
+// of now are an exception when they make 10% of the pieces on sale at most, or are 2 lots at most: then 1 copper under
+// the first lot that is not one. None on sale: what it usually costs at least (usualOf). Over 1.5 times that, it may not sell.
+
+/** Lots under this much of the typical of now may be an exception. */
+export const SELL_FAR_UNDER = 0.7
+/** Far above what it usually costs: over this much of it. */
+export const SELL_HIGH = 1.5
+
+export interface SellAt {
+  /** The price of one; null when it is not on sale now and has no usual price. */
+  price: number | null
+  /** Where it comes from: the lowest, the first lot past the exceptions, the usual price, nothing. */
+  how: 'lowest' | 'past' | 'usual' | 'none'
+  /** The lot it goes under (lowest and past). */
+  base?: number
+  /** The exceptions passed (past): how many lots and pieces, the typical they are far under, their share of the pieces. */
+  passed?: { lots: number; pieces: number; typical: number; share: number }
+  usual: number | null
+  /** Over SELL_HIGH times the usual price. */
+  high: boolean
+  /** Pieces on sale for less. */
+  under: number
+}
+
+export function sellAt(lots: [number, number][] | undefined, usual: number | null): SellAt {
+  const ladder = (lots ?? []).filter(([p, q]) => p > 0 && q > 0).sort((a, b) => a[0] - b[0])
+  if (!ladder.length) return { price: usual, how: usual ? 'usual' : 'none', usual, high: false, under: 0 }
+  const all = ladder.reduce((n, [, q]) => n + q, 0), typ = typical(ladder)
+  const far = ladder.filter(([p]) => p < SELL_FAR_UNDER * typ), farPieces = far.reduce((n, [, q]) => n + q, 0)
+  const past = far.length > 0 && far.length < ladder.length && (farPieces <= 0.1 * all || far.length <= 2)
+  const base = ladder[past ? far.length : 0]![0], price = Math.max(1, base - 1)
+  return {
+    price,
+    how: past ? 'past' : 'lowest',
+    base,
+    ...(past ? { passed: { lots: far.length, pieces: farPieces, typical: typ, share: farPieces / all } } : {}),
+    usual,
+    high: usual !== null && price > SELL_HIGH * usual,
+    under: ladder.reduce((n, [p, q]) => n + (p < price ? q : 0), 0),
+  }
+}
+
 // Deals (M26-F4, design/ui.md section 7): what is on sale under what it is worth, in three lists. Under the usual: at
 // least 20% under what it usually costs at least (usualOf), poor items left out. Under the vendor: bought here and sold
 // to a vendor, no cut. Under disenchanting: under what disenchanting it gives on average at the lowest prices of now,

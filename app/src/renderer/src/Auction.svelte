@@ -7,7 +7,7 @@
   // as approved on design/ah/mock.html (design/ui.md, section 5). The game's categories on the left,
   // a row for each item with its kinds, the page of an item with what is on sale cheapest first, a
   // search that forgives a letter, and the line Blizzard's terms ask for. Data: shared/ah.ts.
-  import { afterCut, ahItems, buyN, cheaperAt, dealLimit, dealsOf, DEAL_KINDS, typical, usualOf, type DayLows, type DealKind, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, lowestOf, nextPrices, countsAt, ownedOf, priceOf, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side } from '../../shared/ah'
+  import { afterCut, sellAt, ahItems, buyN, cheaperAt, dealLimit, dealsOf, DEAL_KINDS, typical, usualOf, type DayLows, type DealKind, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, lowestOf, nextPrices, countsAt, ownedOf, priceOf, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side } from '../../shared/ah'
   import { coins, QUALITY_TEXT as QUALITY_COLORS, typeOf, type ItemFacts } from '../../shared/items'
   import type { Known } from '../../shared/characters'
   import type { Sheets } from '../../shared/sheet'
@@ -219,7 +219,7 @@
   let lows = $state.raw<{ snapshot: string; of: DayLows | null } | null>(null)
   $effect(() => {
     const snapshot = listing?.snapshot
-    if (shown !== 'deals' || dealKind !== 'usual' || !snapshot || lows?.snapshot === snapshot) return
+    if (!((shown === 'deals' && dealKind === 'usual') || shown === 'mine') || !snapshot || lows?.snapshot === snapshot) return
     let gone = false
     void window.twinmap.ahDayLows().then((of) => !gone && (lows = { snapshot, of }))
     return () => (gone = true)
@@ -234,7 +234,7 @@
     return order(rows, dealsSort, (d, by) => (by === 'name' ? d.name : d[by as 'lowest' | 'worth' | 'under' | 'pieces' | 'gain']))
   })
   const dayName = (d: string, last: boolean): string => (last ? t('auction.chart.today') : day(Date.parse(d), { day: 'numeric', month: 'short', timeZone: 'UTC' }))
-  // My items (M18-F8): what the characters of this house hold, each kind at its own lowest price.
+  // My items (M18-F8): what the characters of this house hold, each kind at the price to put it up at (M26-F6).
   let from = $state<'mine' | 'alerts' | 'houses' | 'deals' | null>(null) // the page of an item was opened from there: Back goes there
   const YOURS = { mine: (): string => t('auction.nav.mine'), alerts: (): string => t('auction.nav.alerts'), houses: (): string => t('auction.nav.otherHouses'), deals: (): string => t('auction.nav.deals') }
   let where = $state<OwnedPlace | null>(null)
@@ -245,19 +245,46 @@
   // Counted by the side of their race: the game has not told their ruleset yet (an addon older than M18-F7 when they last played).
   const guessed = $derived(ours.filter((key) => !homes[key]))
   const owned = $derived(ours.flatMap((key) => ownedOf(key, sheets[key]!.pieces)))
+  // Selling (M26-F6): the price to put each up at, its trends over 24 hours and 7 days, and what does better, each after
+  // the cut: the AH, a vendor, disenchanting. The days come with the usual price (Deals), the trends from the history.
+  let mineHistory = $state.raw<{ snapshot: string; of: Record<string, History> } | null>(null)
+  $effect(() => {
+    const snapshot = listing?.snapshot, keys = [...new Set(owned.map((o) => o.key))]
+    if (shown !== 'mine' || !snapshot || !keys.length || (mineHistory?.snapshot === snapshot && keys.every((k) => k in mineHistory!.of))) return
+    let gone = false
+    void window.twinmap.ahHistory(keys, true).then((of) => !gone && (mineHistory = { snapshot, of }))
+    return () => (gone = true)
+  })
+  const mineDays = $derived(lows?.snapshot === listing?.snapshot ? lows?.of : null)
   const ownedRows = $derived(
     owned
       .filter((o) => !where || o.place === where)
       .map((o) => {
-        const f = facts[o.id], each = lowestOf(listing, o.key), vendor = (f?.[2] ?? 0) * o.n
-        const at = each === undefined ? 0 : each * o.n
-        return { ...o, name: f?.[0] ?? t('auction.unknownItem', { id: o.id }), suffix: suffixOf(o.key, names), quality: f?.[1] ?? 1, each, at, vendor, better: each === undefined && !vendor ? '' : afterCut(at) > vendor ? 'AH' : 'VENDOR' }
+        const f = facts[o.id], lots = listing?.items[o.key], h = mineHistory?.snapshot === listing?.snapshot ? mineHistory?.of[o.key] : undefined
+        const sell = sellAt(lots, usualOf(mineDays?.lows[o.key]))
+        const de = disenchantValue(disenchantOf({ cls: f?.[3] ?? -1, quality: f?.[1] ?? 1, itemLevel: f?.[8] ?? 0 }), listing)
+        const each = { AH: sell.price ? afterCut(sell.price) : 0, VENDOR: f?.[2] ?? 0, DISENCHANT: de ? afterCut(de) : 0 }
+        const better = (['AH', 'VENDOR', 'DISENCHANT'] as const).reduce((a, b) => (each[b] > each[a] ? b : a))
+        const now = lots?.length ? { low: Math.min(...lots.map((l) => l[0])), typ: typical([...lots].sort((a, b) => a[0] - b[0])) } : null
+        const hour = h?.hours[0], dayFirst = h?.days[0]
+        return {
+          ...o,
+          name: f?.[0] ?? t('auction.unknownItem', { id: o.id }),
+          suffix: suffixOf(o.key, names),
+          quality: f?.[1] ?? 1,
+          sell,
+          each,
+          better: each[better] ? better : '',
+          all: each[better] * o.n,
+          hours: now && hour ? { then: hour.p[0], at: hour.at, now: now.low } : null,
+          days: now && dayFirst ? { then: dayFirst.p[1], at: dayFirst.day, now: now.typ } : null,
+        }
       })
-      .sort((a, b) => ours.indexOf(a.who) - ours.indexOf(b.who) || b.at - a.at || b.vendor - a.vendor || a.name.localeCompare(b.name)),
+      .sort((a, b) => ours.indexOf(a.who) - ours.indexOf(b.who) || b.all - a.all || a.name.localeCompare(b.name)),
   )
   // Sorted by the heading clicked, each character's items kept together.
   const ownedSorted = $derived(
-    order(ownedRows, mineSort, (o, by) => (by === 'name' ? `${o.name} ${o.suffix}` : by === 'place' ? t(`auction.place.${PLACE[o.place]}`) : by === 'n' ? o.n : by === 'each' ? (o.each ?? -1) : by === 'at' ? o.at : by === 'vendor' ? o.vendor : o.better)).sort((a, b) => ours.indexOf(a.who) - ours.indexOf(b.who)),
+    order(ownedRows, mineSort, (o, by) => (by === 'name' ? `${o.name} ${o.suffix}` : by === 'place' ? t(`auction.place.${PLACE[o.place]}`) : by === 'n' ? o.n : by === 'sell' ? (o.sell.price ?? -1) : by === 'under' ? o.sell.under : by === 'hours' ? (o.hours ? o.hours.now / o.hours.then : -Infinity) : by === 'days' ? (o.days ? o.days.now / o.days.then : -Infinity) : by === 'all' ? o.all : o.better)).sort((a, b) => ours.indexOf(a.who) - ours.indexOf(b.who)),
   )
   const colorOf = (key: string): string | undefined => known.find((k) => k.key === key)?.color
   let copied = $state(false)
@@ -365,12 +392,16 @@
 {/snippet}
 
 <!-- Deals (M26-F4): where the worth of a row comes from, how far under it is, and the lots that make its gain. -->
+{#snippet usualTip(key: string, worth: number)}
+  {@const [before, after] = around('auction.deals.usualTip', 'price')}
+  {@const ds = lows!.of!.days}
+  <b>{before}{@render money(worth)}{after}</b>{t('auction.deals.usualHow')}
+  {#each lows!.of!.lows[key] ?? [] as low, i (i)}<span class="row"><span>{dayName(ds[i]!, i === ds.length - 1)}</span><span>{#if low !== null}{@render money(low)}{:else}{t('auction.beside.notOnSale')}{/if}</span></span>{/each}
+{/snippet}
+
 {#snippet worthTip(d: { kind: DealKind; key: string; worth: number; it: AhItem })}
   {#if d.kind === 'usual' && lows?.of}
-    {@const [before, after] = around('auction.deals.usualTip', 'price')}
-    {@const ds = lows.of.days}
-    <b>{before}{@render money(d.worth)}{after}</b>{t('auction.deals.usualHow')}
-    {#each lows.of.lows[d.key] ?? [] as low, i (i)}<span class="row"><span>{dayName(ds[i]!, i === ds.length - 1)}</span><span>{#if low !== null}{@render money(low)}{:else}{t('auction.beside.notOnSale')}{/if}</span></span>{/each}
+    {@render usualTip(d.key, d.worth)}
   {:else if d.kind === 'vendor'}
     {@const [before, after] = around('auction.deals.vendorTip', 'price')}
     <b>{before}{@render money(d.worth)}{after}</b>{t('auction.deals.vendorHow')}
@@ -558,30 +589,62 @@
   {/if}
 {/snippet}
 
+<!-- Selling (M26-F6): where the price to put it up at comes from, and how a trend was made. -->
+{#snippet sellTip(o: (typeof ownedRows)[number])}
+  {@const s = o.sell}
+  {#if s.how === 'lowest'}
+    {@const [before, after] = around('auction.mine.sellLowest', 'price')}
+    <b>{before}{@render money(s.base)}{after}</b>
+  {:else if s.how === 'past' && s.passed}
+    {@const [before, after] = around('auction.mine.sellPast', 'price')}
+    <b>{before}{@render money(s.base)}{after}</b>{t('auction.mine.sellPastHow', { count: s.passed.pieces, share: num(s.passed.share, { style: 'percent', maximumFractionDigits: 0 }) })}
+    <span class="row"><span>{t('auction.deals.lowestNow')}</span><span>{@render money(Math.min(...(listing?.items[o.key] ?? []).map((l) => l[0])))}</span></span>
+    <span class="row"><span>{t('auction.mine.typicalNow')}</span><span>{@render money(s.passed.typical)}</span></span>
+  {:else if s.how === 'usual'}
+    <b>{t('auction.mine.sellNobody')}</b>{@render usualTip(o.key, s.usual!)}
+  {:else}
+    {t('auction.mine.sellNone')}
+  {/if}
+  {#if s.high}
+    {@const [before, after] = around('auction.mine.sellHigh', 'price')}
+    <span class="high">{before}{@render money(s.usual)}{after}</span>
+  {/if}
+{/snippet}
+
+{#snippet trend(tr: { then: number; at: string; now: number } | null, head: string, when: string)}
+  {#if tr}
+    <Why><span class={tr.now > tr.then ? 'down' : tr.now < tr.then ? 'up' : 'dim'}>{tr.now > tr.then ? '▲' : tr.now < tr.then ? '▼' : '='} {pct(tr.now / tr.then - 1)}</span>{#snippet tip()}<b>{head}</b><span class="row"><span>{when}</span><span>{@render money(tr.then)}</span></span><span class="row"><span>{t('auction.mine.now')}</span><span>{@render money(tr.now)}</span></span>{/snippet}</Why>
+  {:else}<span class="off">-</span>{/if}
+{/snippet}
+
 {#snippet minePart()}
   {#if house && listing}
-      {@const ah = ownedRows.reduce((n, o) => n + o.at, 0)}
-      {@const vendor = ownedRows.reduce((n, o) => n + o.vendor, 0)}
+      {@const ah = ownedRows.reduce((n, o) => n + o.each.AH * o.n, 0)}
+      {@const vendor = ownedRows.reduce((n, o) => n + o.each.VENDOR * o.n, 0)}
       <div class="main">
         <div class="tot">
-          <div><small>{t('auction.mine.worthAh')}</small><span>{@render money(ah)}</span></div>
+          <div><small>{t('auction.mine.worthAh')}</small><span><Why>{@render money(ah)}{#snippet tip()}{t('auction.mine.worthAhTip')}{/snippet}</Why></span></div>
           <div><small>{t('auction.mine.atVendor')}</small><span>{@render money(vendor)}</span></div>
-          <div><small>{t('auction.mine.notOnSale')}</small><span>{t('auction.mine.items', { count: ownedRows.filter((o) => o.each === undefined).length })}</span></div>
+          <div><small>{t('auction.mine.notOnSale')}</small><span>{t('auction.mine.items', { count: ownedRows.filter((o) => !listing!.items[o.key]?.length).length })}</span></div>
           <span class="seg" role="group" aria-label={t('auction.mine.where')}>{#each [null, 'Bags', 'Bank', 'Worn'] as const as p (p)}<button aria-pressed={where === p} onclick={() => (where = p)}>{p ? t(`auction.place.${PLACE[p]}`) : t('auction.mine.everything')}</button>{/each}</span>
         </div>
+        <p class="note pad">{t('auction.mine.sellNote')}</p>
         <table class="list" use:columns={'ah-mine'}>
-          <thead><tr>{#each [['name', t('auction.mine.colItem'), true], ['place', t('auction.mine.colWhere'), true], ['n', t('auction.mine.colHowMany')], ['each', t('auction.mine.colLowestEach')], ['at', t('auction.mine.colAh')], ['vendor', t('auction.mine.colVendor')], ['better', t('auction.mine.colBetter'), true]] as [by, label, text] (by)}{@render head(by as string, label as string, mineSort, (s) => (mineSort = turn(s, by as string, !!text)))}{/each}</tr></thead>
+          <thead><tr>{#each [['name', t('auction.mine.colItem'), true], ['place', t('auction.mine.colWhere'), true], ['n', t('auction.mine.colHowMany')], ['sell', t('auction.mine.colPutUp')], ['under', t('auction.mine.colUnder')], ['hours', t('auction.mine.colHours')], ['days', t('auction.mine.colDays')], ['all', t('auction.mine.colAll')], ['better', t('auction.mine.colBetter'), true]] as [by, label, text] (by)}{@render head(by as string, label as string, mineSort, (s) => (mineSort = turn(s, by as string, !!text)))}{/each}</tr></thead>
           <tbody>
             {#each ownedSorted as o, i (o.who + o.place + o.key)}
-              {#if o.who !== ownedSorted[i - 1]?.who}<tr class="who"><td colspan="7" style:color={colorOf(o.who)}>{o.who}</td></tr>{/if}
-              <tr data-key={o.key} data-who={o.who} data-place={o.place} class:item={o.each !== undefined} onclick={() => o.each !== undefined && pick(o.id, o.key, 'mine')}>
+              {@const onSale = !!byId.get(o.id)}
+              {#if o.who !== ownedSorted[i - 1]?.who}<tr class="who"><td colspan="9" style:color={colorOf(o.who)}>{o.who}</td></tr>{/if}
+              <tr data-key={o.key} data-who={o.who} data-place={o.place} class:item={onSale} tabindex={onSale ? 0 : undefined} onclick={() => onSale && pick(o.id, o.key, 'mine')} onkeydown={(e) => onSale && e.key === 'Enter' && pick(o.id, o.key, 'mine')}>
                 <td><span class="nm">{@render icon(o.id)}<span class="n" style:color={QUALITY_COLORS[o.quality]}>{o.name}{o.suffix ? ` ${o.suffix}` : ''}</span></span></td>
                 <td class="dim">{t(`auction.place.${PLACE[o.place]}`)}</td>
                 <td>{num(o.n)}</td>
-                <td>{#if o.each !== undefined}{@render money(o.each)}{:else}<span class="off">{t('auction.mine.notOnSaleRow')}</span>{/if}</td>
-                <td>{#if o.at}{@render money(o.at)}{/if}</td>
-                <td>{@render money(o.vendor)}</td>
-                <td>{#if o.better}<span class="tag {o.better.toLowerCase()}">{o.better === 'AH' ? t('auction.mine.better.ah') : t('auction.mine.better.vendor')}</span>{/if}</td>
+                <td><Why>{#if o.sell.price}{@render money(o.sell.price)}{:else}<span class="off">{t('auction.mine.setOwn')}</span>{/if}{#snippet tip()}{@render sellTip(o)}{/snippet}</Why></td>
+                <td>{#if o.sell.under}<Why>{num(o.sell.under)}{#snippet tip()}{t('auction.mine.underTip')}{/snippet}</Why>{:else}<span class="off">0</span>{/if}</td>
+                <td>{@render trend(o.hours, t('auction.mine.hoursTip'), o.hours ? clock(Date.parse(o.hours.at)) : '')}</td>
+                <td>{@render trend(o.days, t('auction.mine.daysTip'), o.days ? dayName(o.days.at, false) : '')}</td>
+                <td>{@render money(o.all)}</td>
+                <td>{#if o.better}<Why><span class="tag {o.better.toLowerCase()}">{t(`auction.mine.better.${o.better === 'AH' ? 'ah' : o.better === 'VENDOR' ? 'vendor' : 'disenchant'}`)}</span>{#snippet tip()}<b>{t('auction.mine.betterTip')}</b><span class="row"><span>{t('auction.mine.betterAh')}</span><span>{@render money(o.each.AH)}</span></span><span class="row"><span>{t('auction.mine.betterVendor')}</span><span>{@render money(o.each.VENDOR)}</span></span><span class="row"><span>{t('auction.mine.betterDisenchant')}</span><span>{@render money(o.each.DISENCHANT)}</span></span>{/snippet}</Why>{/if}</td>
               </tr>
             {/each}
           </tbody>
@@ -1325,6 +1388,15 @@
   .tag.vendor {
     background: #4d3a1f;
     color: #e3c48f;
+  }
+  .tag.disenchant {
+    background: #33204d;
+    color: #c9a3f5;
+  }
+  /* Selling (M26-F6): far above what it usually costs. */
+  .high {
+    display: block;
+    color: #ffb86b;
   }
   .facts.two {
     grid-template-columns: auto auto;
