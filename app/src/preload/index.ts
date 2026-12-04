@@ -80,6 +80,8 @@ contextBridge.exposeInMainWorld('twinmap', {
   },
   ahAlert: (alert: Omit<Alert, 't' | 'met' | 'at' | 'away'>): Promise<void> => ipcRenderer.invoke('ah-alert', alert),
   ahUnalert: (t: number): Promise<void> => ipcRenderer.invoke('ah-unalert', t),
+  // My auctions (M26-F9): whether an auction undercut is told as an alert; set when given, the choice now in answer.
+  ahUndercut: (on?: boolean): Promise<boolean> => ipcRenderer.invoke('ah-undercut', on),
   // Who sells an item, who drops it, where it is found.
   itemSources: (item: number): Promise<ItemSources> => ipcRenderer.invoke('item-sources', item),
   onQuests: (listener: (status: QuestsStatus) => void) => {

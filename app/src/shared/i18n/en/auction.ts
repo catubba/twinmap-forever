@@ -439,6 +439,45 @@ export default {
     worn: 'worn',
   },
 
+  // My auctions (M26-F9): the characters' own auctions, read by the addon at the auction house, against the prices.
+  auctions: {
+    // In the list on the left, under auction.nav.yours, and on Back from the page of an item.
+    nav: 'My auctions',
+    // A small red mark beside auction.auctions.nav. {count}: how many auctions.
+    badge: '{count} undercut',
+    // On top of the list. {total}: how many auctions; {time}: the hour of the prices.
+    undercutAt: { one: '{count} of {total} undercut at {time}', other: '{count} of {total} undercut at {time}' },
+    // A box to tick: an auction undercut becomes an alert, said in the game's chat too.
+    tell: 'Tell me, and in game, when one is undercut',
+    readBy: 'Read by the addon when a character opens the auction house; compared with every new listing.',
+    // After auction.auctions.readBy. {list}: auction.auctions.readOne for each character, joined by commas.
+    lastRead: 'Last read: {list}.',
+    // {who}: a character; {time}: a day and an hour.
+    readOne: '{who} on {time}',
+    // The columns, in capitals: short.
+    colName: 'Name',
+    colEach: 'Yours, each',
+    colLowest: 'Lowest now',
+    colStatus: 'Status',
+    colEnds: 'Ends',
+    colAgain: 'Put again at',
+    // In the column auction.auctions.colStatus, in capitals: very short.
+    undercut: 'Undercut',
+    lowest: 'Lowest',
+    // After auction.auctions.undercut. {count}: how many pieces are on sale cheaper.
+    under: { one: '{count} under', other: '{count} under' },
+    // On hover over auction.auctions.undercut, then a line for each lot: auction.auctions.lot.
+    whyLots: { one: '{count} lot cheaper than yours:', other: '{count} lots cheaper than yours:' },
+    // {count}: how many in the lot; the price of one follows.
+    lot: '{count} at',
+    // The last line on hover; the price follows.
+    again: 'To be the lowest again:',
+    // In the column auction.auctions.colEnds. {count}: minutes or hours.
+    endsMinutes: { one: 'in about {count} min', other: 'in about {count} min' },
+    endsHours: { one: 'in about {count} h', other: 'in about {count} h' },
+    none: 'No auction of yours on sale at this house. Open the auction house in the game with the Twinmap Forever addon on, and your auctions show here.',
+  },
+
   // The list of every item on sale.
   browse: {
     // The columns, in capitals: short.
