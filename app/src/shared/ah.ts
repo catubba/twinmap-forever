@@ -872,6 +872,8 @@ export interface Alert {
   at: number | null
   /** For 'appears': a listing of the house had none on sale since the alert was set. */
   away: boolean
+  /** Set by the app for one of the character's own auctions undercut (M26-F9): the game's number of the auction. */
+  auction?: number
 }
 
 /** An alert as a screen asks for it or the file kept it, checked; null for anything else. */
@@ -884,7 +886,7 @@ export function alertFrom(v: unknown): Alert | null {
   if (key !== null && (typeof key !== 'string' || (key !== `${a.item}` && !key.startsWith(`${a.item}:`)) || !/^\d+(:\d+(\.\d+)*)?$/.test(key))) return null
   if (!Number.isInteger(a.price) || (a.price as number) < 0 || (a.when !== 'appears' && !a.price)) return null
   const met = typeof a.met === 'string' && !Number.isNaN(Date.parse(a.met)) ? a.met : null
-  return { t: a.t as number, who: a.who, region: a.region.toUpperCase(), house: a.house as number, item: a.item as number, key, name: typeof a.name === 'string' ? a.name.slice(0, 120) : t('auction.unknownItem', { id: a.item as number }), when: a.when as AlertWhen, price: a.when === 'appears' ? 0 : (a.price as number), game: a.game === true, met, at: met && Number.isInteger(a.at) ? (a.at as number) : null, away: a.away === true }
+  return { t: a.t as number, who: a.who, region: a.region.toUpperCase(), house: a.house as number, item: a.item as number, key, name: typeof a.name === 'string' ? a.name.slice(0, 120) : t('auction.unknownItem', { id: a.item as number }), when: a.when as AlertWhen, price: a.when === 'appears' ? 0 : (a.price as number), game: a.game === true, met, at: met && Number.isInteger(a.at) ? (a.at as number) : null, away: a.away === true, ...(Number.isInteger(a.auction) ? { auction: a.auction } : {}) }
 }
 
 /** The lowest price an alert looks at in a listing: of its kind, or of any kind of its item. */

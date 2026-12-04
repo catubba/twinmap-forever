@@ -20,6 +20,7 @@
   import Glyph from './Glyph.svelte'
   import Why from './Why.svelte'
   import { AUCTION } from '../../shared/workspaces'
+  import { auctionsAt, myAuctions, standing } from '../../shared/ah-auctions'
   import { TILES } from './web'
   import { around, clock, day, langTag, num, t, type Key } from '../../shared/i18n'
   import { frame, section } from './frame.svelte'
@@ -127,17 +128,17 @@
   let page = $state<{ id: number; key: string } | null>(null)
   // What the search shows in place of its list: the page of the item, My items or Alerts; the list again where that one is
   // in a panel of the open workspace.
-  // Other houses (M26-F3), Deals (M26-F4), Crafting (M26-F5) and Favorites (M26-F8) are lists of the search, never panels of their own.
-  type View = 'list' | 'houses' | 'deals' | 'crafting' | 'fav' | 'item' | 'mine' | 'alerts'
+  // Other houses (M26-F3), Deals (M26-F4), Crafting (M26-F5), Favorites (M26-F8) and My auctions (M26-F9) are lists of the search, never panels of their own.
+  type View = 'list' | 'houses' | 'deals' | 'crafting' | 'fav' | 'auctions' | 'item' | 'mine' | 'alerts'
   let view = $state<View>('list')
   const out = (id: string): boolean => !frame.missing.includes(id)
-  const shown = $derived<View>(view === 'houses' || view === 'deals' || view === 'crafting' || view === 'fav' ? view : view === 'list' || out(view) ? 'list' : view)
+  const shown = $derived<View>(view === 'houses' || view === 'deals' || view === 'crafting' || view === 'fav' || view === 'auctions' ? view : view === 'list' || out(view) ? 'list' : view)
   // An item chosen here, in My items, in Alerts or elsewhere (Bags, Inventory): its page in the Item panel if the open
   // workspace has one, else in the search instead of the list, with Back to where it was chosen.
   function pick(id: number, key: string, origin: View): void {
     page = { id, key }
     if (out('item')) return
-    from = origin === 'houses' || origin === 'deals' || origin === 'crafting' || origin === 'fav' ? origin : origin === 'list' || origin === 'item' || out(origin) ? null : origin
+    from = origin === 'houses' || origin === 'deals' || origin === 'crafting' || origin === 'fav' || origin === 'auctions' ? origin : origin === 'list' || origin === 'item' || out(origin) ? null : origin
     view = 'item'
   }
   let taken = clicked.n
@@ -312,8 +313,8 @@
   })
   const dayName = (d: string, last: boolean): string => (last ? t('auction.chart.today') : day(Date.parse(d), { day: 'numeric', month: 'short', timeZone: 'UTC' }))
   // My items (M18-F8): what the characters of this house hold, each kind at the price to put it up at (M26-F6).
-  let from = $state<'mine' | 'alerts' | 'houses' | 'deals' | 'crafting' | 'fav' | null>(null) // the page of an item was opened from there: Back goes there
-  const YOURS = { mine: (): string => t('auction.nav.mine'), alerts: (): string => t('auction.nav.alerts'), houses: (): string => t('auction.nav.otherHouses'), deals: (): string => t('auction.nav.deals'), crafting: (): string => t('auction.nav.crafting'), fav: (): string => t('auction.kept.favorites') }
+  let from = $state<'mine' | 'alerts' | 'houses' | 'deals' | 'crafting' | 'fav' | 'auctions' | null>(null) // the page of an item was opened from there: Back goes there
+  const YOURS = { mine: (): string => t('auction.nav.mine'), alerts: (): string => t('auction.nav.alerts'), houses: (): string => t('auction.nav.otherHouses'), deals: (): string => t('auction.nav.deals'), crafting: (): string => t('auction.nav.crafting'), fav: (): string => t('auction.kept.favorites'), auctions: (): string => t('auction.auctions.nav') }
   let where = $state<OwnedPlace | null>(null)
   // The word shown of a place: auction.place.<it>, auction.held.<it>. The place itself stays the identifier, for the filter and the sort.
   const PLACE = { Bags: 'bags', Bank: 'bank', Worn: 'worn' } as const
@@ -450,6 +451,32 @@
     const key = pageKind?.key
     if (key) untrack(() => ((alertPrice = (Math.round(pageKind!.lowest * 0.9) / 100).toFixed(2)), (alertSet = '')))
   })
+  // My auctions (M26-F9): every character's at the house on show, still on sale, against its prices; the one in game first.
+  const mineRead = $derived(myAuctions(sheets))
+  const firstWho = (a: string, b: string): number => (a === b ? 0 : a === who ? -1 : b === who ? 1 : a.localeCompare(b))
+  const auctionRows = $derived(
+    listing
+      ? auctionsAt(mineRead.auctions, listing)
+          .filter((a) => a.ends > now)
+          .map((a) => ({ ...a, ...standing(a, listing!), name: facts[a.item]?.[0] ?? t('auction.unknownItem', { id: a.item }), suffix: suffixOf(a.key, names), quality: facts[a.item]?.[1] ?? 1 }))
+      : [],
+  )
+  const undercutCount = $derived(auctionRows.filter((a) => a.again !== null).length)
+  const reads = $derived(listing ? auctionsAt(mineRead.reads, listing).sort((a, b) => firstWho(a.who, b.who)) : [])
+  let auctionsSort = $state<Sort>(null)
+  const auctionsSorted = $derived(
+    order(
+      [...auctionRows].sort((a, b) => (a.again === null ? 1 : 0) - (b.again === null ? 1 : 0) || a.ends - b.ends),
+      auctionsSort,
+      (a, by) => (by === 'name' ? `${a.name} ${a.suffix}` : by === 'each' ? a.each : by === 'lowest' ? (a.lowest ?? -1) : by === 'status' ? (a.again === null ? 1 : 0) : by === 'ends' ? a.ends : (a.again ?? -1)),
+    ).sort((a, b) => firstWho(a.who, b.who)),
+  )
+  const endsIn = (ms: number): string => (ms < 3_600_000 ? t('auction.auctions.endsMinutes', { count: Math.max(1, Math.round(ms / 60_000)) }) : t('auction.auctions.endsHours', { count: Math.round(ms / 3_600_000) }))
+  const readAt = (ms: number): string => new Date(ms).toLocaleString(langTag(), { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  // Whether an auction undercut is told as an alert (main/undercut.ts): asked once, set on a tick.
+  let tellUndercut = $state(true)
+  $effect(() => void window.twinmap.ahUndercut().then((on) => (tellUndercut = on)))
+
   function setAlert(it: AhItem, k: Kind): void {
     const price = alertWhen === 'appears' ? 0 : silver(alertPrice)
     if (!house || !who || price === undefined || !alertPriceOk) return
@@ -839,6 +866,43 @@
   {/if}
 {/snippet}
 
+{#snippet auctionsPart()}
+  <div class="main">
+    <div class="tot">
+      <span class={undercutCount ? 'down' : 'up'}>{t('auction.auctions.undercutAt', { count: undercutCount, total: auctionRows.length, time: clock(snapshot) })}</span>
+      <label class="opt dim"><input type="checkbox" checked={tellUndercut} onchange={(e) => void window.twinmap.ahUndercut((tellUndercut = e.currentTarget.checked))} /> {t('auction.auctions.tell')}</label>
+    </div>
+    <p class="note pad">{t('auction.auctions.readBy')}{#if reads.length}{' '}{t('auction.auctions.lastRead', { list: reads.map((r) => t('auction.auctions.readOne', { who: r.who, time: readAt(r.read) })).join(', ') })}{/if}</p>
+    <table class="list" use:columns={'ah-auctions'}>
+      <thead><tr>{#each [['name', t('auction.auctions.colName'), true], ['each', t('auction.auctions.colEach')], ['lowest', t('auction.auctions.colLowest')], ['status', t('auction.auctions.colStatus'), true], ['ends', t('auction.auctions.colEnds')], ['again', t('auction.auctions.colAgain')]] as [by, label, text] (by)}{@render head(by as string, label as string, auctionsSort, (s) => (auctionsSort = turn(s, by as string, !!text)))}{/each}</tr></thead>
+      <tbody>
+        {#each auctionsSorted as a, i (a.who + a.id)}
+          {#if a.who !== auctionsSorted[i - 1]?.who}<tr class="who"><td colspan="6" style:color={colorOf(a.who)}>{a.who}</td></tr>{/if}
+          <tr class="item" class:under={a.again !== null} data-auction={a.id} onclick={() => pick(a.item, a.key, 'auctions')}>
+            <td><span class="nm">{@render icon(a.item)}<span class="n" style:color={QUALITY_COLORS[a.quality]}>{a.name}{a.suffix ? ` ${a.suffix}` : ''}</span>{#if a.n > 1}<span class="more">× {num(a.n)}</span>{/if}</span></td>
+            <td>{@render money(a.each)}</td>
+            <td>{@render money(a.lowest)}</td>
+            <td>
+              {#if a.again !== null}
+                <Why><span class="tag bad">{t('auction.auctions.undercut')}</span> <span class="dim">{t('auction.auctions.under', { count: num(a.pieces) })}</span>{#snippet tip()}
+                    <b>{t('auction.auctions.whyLots', { count: a.below.length })}</b>
+                    {#each a.below.slice(0, 5) as [p, q], j (j)}<span class="row"><span>{t('auction.auctions.lot', { count: num(q) })}</span><span>{@render money(p)}</span></span>{/each}
+                    <span class="row"><span>{t('auction.auctions.again')}</span><span>{@render money(a.again)}</span></span>
+                  {/snippet}</Why>
+              {:else}
+                <span class="tag ah">{t('auction.auctions.lowest')}</span>
+              {/if}
+            </td>
+            <td><span class={a.ends - now < 2 * 3_600_000 ? 'down' : 'dim'}>{endsIn(a.ends - now)}</span></td>
+            <td>{#if a.again !== null}{@render money(a.again)}{/if}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    {#if !auctionRows.length}<p class="none">{t('auction.auctions.none')}</p>{/if}
+  </div>
+{/snippet}
+
 {#snippet alertsPart()}
   {#if house && listing}
       <div class="main">
@@ -940,6 +1004,7 @@
       <nav class="cats" aria-label={t('auction.nav.categories')}>
         <h4>{t('auction.nav.yours')}</h4>
         <button class="cat" class:on={shown === 'mine'} onclick={() => (view = 'mine')}>{t('auction.nav.mine')} <small>{owned.length}</small></button>
+        <button class="cat" class:on={shown === 'auctions'} onclick={() => (view = 'auctions')}>{t('auction.auctions.nav')} {#if undercutCount}<span class="badge">{t('auction.auctions.badge', { count: undercutCount })}</span>{:else}<small>{auctionRows.length}</small>{/if}</button>
         <button class="cat" class:on={shown === 'alerts'} onclick={() => (view = 'alerts')}>{t('auction.nav.alerts')} <small>{here.length}</small></button>
         <button class="cat" class:on={shown === 'fav'} onclick={() => (view = 'fav')}>★ {t('auction.kept.favorites')} <small>{ours_.stars.length}</small></button>
         <h4>{t('auction.nav.find')}</h4>
@@ -963,6 +1028,7 @@
         <button class="cat" class:on={!category && shown === 'list'} onclick={() => ((category = null), (view = 'list'))}>{t('auction.nav.all')} <small>{items.length}</small></button>
         {@render tree(cats, 0)}
       </nav>
+      {#if shown === 'auctions'}{@render auctionsPart()}{/if}
       {#if shown === 'list'}
         <div class="main">
           {#if typed.trim() || category || active}
@@ -1791,6 +1857,18 @@
   }
   tr.taken td:first-child {
     box-shadow: inset 3px 0 #7fc8ff;
+  }
+  /* My auctions (M26-F9): an undercut row tinted gold, the red mark on the list. */
+  tr.under td {
+    background: #ffd1000d;
+  }
+  .badge {
+    margin-left: auto;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: #7a1d14;
+    color: #ffd9d2;
+    font: 600 11.5px/16px var(--font);
   }
   .tag.vendor {
     background: #4d3a1f;

@@ -74,6 +74,7 @@ if (!inApp) {
     onAlerts: on('alerts'),
     ahAlert: call('ah-alert', undefined),
     ahUnalert: call('ah-unalert', undefined),
+    ahUndercut: call('ah-undercut', true),
     // What belongs to the computer stays on the computer.
     chooseGameFolder: () => Promise.resolve(t('app.web.chooseOnComputer')),
     openCurseForge: (addon?: string) => Promise.resolve(void window.open(pageOf(addon), '_blank', 'noopener')),
