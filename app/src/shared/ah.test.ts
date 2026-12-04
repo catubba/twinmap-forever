@@ -209,3 +209,14 @@ test('the houses beside (M26-F3): Blackwater, the other side when asked, none be
   const there: Listing = { ...here, house: 117, items: { 1: [[960, 5], [900, 3], [940, 1]], 2: [[200, 1]], 3: [[960, 1]], 5: [[1, 1]] } }
   expect(ah.cheaperAt(here, there)).toEqual([{ key: '1', here: 1000, there: 900, each: 50, pieces: 4, gain: 50 * 3 + 10 }])
 })
+
+test('buying N (M26-F7): the cheapest lots first, the last one in part; fewer on sale than asked takes them all', () => {
+  const ladder: [number, number][] = [[95, 4], [100, 10], [120, 5], [400, 1]]
+  // 12: 4 at 95 and 8 of the 10 at 100.
+  expect(ah.buyN(ladder, 12)).toEqual({ got: 12, cost: 4 * 95 + 8 * 100, last: 100, taken: [4, 8] })
+  // Exactly the first lot.
+  expect(ah.buyN(ladder, 4)).toEqual({ got: 4, cost: 380, last: 95, taken: [4] })
+  // More than the 20 on sale: all of them, short by 80.
+  expect(ah.buyN(ladder, 100)).toEqual({ got: 20, cost: 380 + 1000 + 600 + 400, last: 400, taken: [4, 10, 5, 1] })
+  expect(ah.buyN([], 5)).toEqual({ got: 0, cost: 0, last: 0, taken: [] })
+})

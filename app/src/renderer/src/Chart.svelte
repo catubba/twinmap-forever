@@ -35,12 +35,13 @@
   // point nearest the pointer, the finger or the arrow keys; the legend turns a line off and on; dragging across
   // zooms in, a double click or ⟲ shows all of it. A spike on a few pieces stays out of the scale, drawn at the top.
   // The lowest of the houses beside (M26-F3) on the same chart, dashed: on at first, off from the legend.
+  // Buying N (M26-F7): a gold dashed line at the price of the dearest lot taken.
   import { priceScale } from '../../shared/ah'
   import { coins } from '../../shared/items'
   import { clock, day, num, t } from '../../shared/i18n'
 
-  // others: the houses beside, Blackwater (k bw) and the other side (k other), with their history.
-  let { history, others = [], snapshot, now }: { history: History | null; others?: { k: string; name: string; history: History | null }[]; snapshot: string; now: number } = $props()
+  // others: the houses beside, Blackwater (k bw) and the other side (k other), with their history. bought: buying N, how many and up to what price.
+  let { history, others = [], bought = null, snapshot, now }: { history: History | null; others?: { k: string; name: string; history: History | null }[]; bought?: { count: number; price: number } | null; snapshot: string; now: number } = $props()
   let range = $state<Range>('24h')
   let zoom = $state<[number, number] | null>(null) // the first and last slot shown
   let hide = $state<Record<string, boolean>>({})
@@ -202,6 +203,11 @@
     {#each ticks as i (i)}
       <text x={X(i)} y={H - 5} fill="#b9a88c" font-size="11" text-anchor={i === to ? 'end' : i === from && zoom ? 'start' : 'middle'}>{slotName(i)}</text>
     {/each}
+    {#if bought && scale.hi}
+      {@const y = Y(bought.price)}
+      <line class="bought" x1={L} x2={W - R} y1={y} y2={y} stroke="#ffd100" stroke-dasharray="6 4" stroke-width="1.2" data-price={bought.price} />
+      <text x={L + 6} y={y < T + 16 ? y + 15 : y - 5} fill="#ffd100" font-size="11.5" paint-order="stroke" stroke="#0c0a08" stroke-width="4">{t('auction.chart.bought', { count: num(bought.count), price: short(bought.price) })}{above(bought.price) ? ' ▲' : ''}</text>
+    {/if}
     {#if at}<line x1={X(at.i)} x2={X(at.i)} y1={T} y2={H - AX} stroke="#fff2dd" stroke-opacity=".55" />{/if}
     {#if sel}<rect x={Math.min(...sel)} y={T} width={Math.abs(sel[1] - sel[0])} height={H - AX - T} fill="#7fc8ff22" stroke="#7fc8ff88" />{/if}
   </svg>
