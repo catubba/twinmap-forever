@@ -463,6 +463,39 @@ export function lowestOf(listing: Listing | null | undefined, key: string): numb
   return Math.min(...lots.map((l) => l[0]))
 }
 
+/** The houses shown beside a house of a side (M26-F3): Blackwater always, then the other side's when the player asks for it; none beside Blackwater. */
+export function besideOf(h: House, otherSide: boolean): House[] {
+  if (h.side === 'N') return []
+  return [{ ...h, side: 'N' }, ...(otherSide ? [{ ...h, side: h.side === 'A' ? ('H' as const) : ('A' as const) }] : [])]
+}
+
+/** An item that costs less at another house than it sells for here after the cut: bought there, sold here (M26-F3, Other houses). */
+export interface Cheaper {
+  key: string
+  /** The lowest price of one here, and there. */
+  here: number
+  there: number
+  /** Sold here at the lowest after the cut, less the lowest there. */
+  each: number
+  /** The pieces there that cost less than that, and what is left of all of them. */
+  pieces: number
+  gain: number
+}
+
+/** What is worth buying at that house to sell here: every key on sale in both whose lots there cost less than its lowest here after the cut, the most gain first. */
+export function cheaperAt(here: Listing, there: Listing): Cheaper[] {
+  const out: Cheaper[] = []
+  for (const [key, lots] of Object.entries(there.items)) {
+    const low = lowestOf(here, key)
+    if (low === undefined || !Array.isArray(lots)) continue
+    const sell = afterCut(low), under = lots.filter(([p, q]) => p > 0 && q > 0 && p < sell)
+    if (!under.length) continue
+    const least = Math.min(...under.map((l) => l[0]))
+    out.push({ key, here: low, there: least, each: sell - least, pieces: under.reduce((n, [, q]) => n + q, 0), gain: under.reduce((n, [p, q]) => n + (sell - p) * q, 0) })
+  }
+  return out.sort((a, b) => b.gain - a.gain)
+}
+
 /** Where a character's own house is: the house of its region, ruleset and side, never the neutral one. */
 export type Home = Omit<House, 'side'> & { side: 'A' | 'H' }
 

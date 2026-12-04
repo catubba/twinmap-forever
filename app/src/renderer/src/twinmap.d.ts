@@ -24,9 +24,10 @@ declare global {
       onTips: (listener: (tips: import('../../shared/tips').Tips) => void) => void
       itemSources: (item: number) => Promise<import('../../shared/tips').ItemSources>
       onPrices: (listener: (told: import('../../shared/ah').PricesTold) => void) => void
-      ahHouse: (region: string, house: number) => Promise<void>
+      onPricesBeside: (listener: (i: number, told: import('../../shared/ah').PricesTold) => void) => void
+      ahHouse: (region: string, house: number, beside: number[]) => Promise<void>
       ahAgain: () => Promise<void>
-      ahHistory: (keys: string[], days: boolean) => Promise<Record<string, import('../../shared/ah').History>>
+      ahHistory: (keys: string[], days: boolean, beside?: number) => Promise<Record<string, import('../../shared/ah').History>>
       onAlerts: (listener: (alerts: import('../../shared/ah').Alert[]) => void) => void
       ahAlert: (alert: Omit<import('../../shared/ah').Alert, 't' | 'met' | 'at' | 'away'>) => Promise<void>
       ahUnalert: (t: number) => Promise<void>

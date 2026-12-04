@@ -58,6 +58,12 @@ test('the prices of a house come from the bucket, stay on disk for when the netw
     again.want('EU', 112)
     await until(() => told!.error !== null)
     expect([told!.house, told!.listing, told!.error]).toEqual([112, null, 'This house has no prices.'])
+    // A house taken off: nothing told of it, and asked for again it comes again.
+    again.want(null, null)
+    expect([told!.house, told!.listing]).toEqual([null, null])
+    again.want('EU', 111)
+    await until(() => told!.checked !== null)
+    expect(told!.listing).toEqual(LISTING)
     again.stop()
   } finally {
     server.close()

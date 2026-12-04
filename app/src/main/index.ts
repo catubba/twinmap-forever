@@ -579,15 +579,23 @@ function createWindow(): void {
     lan?.tell('prices', told)
     if (told.listing !== checked) alerts.check((checked = told.listing))
   }, process.env.TWINMAP_PRICES)
+  // The houses shown beside it (M26-F3): Blackwater, and the other side's when the player asks for it. Not to the phone.
+  const beside = [0, 1].map((i) => startPrices(join(app.getPath('userData'), 'prices'), (told) => {
+    if (!win.isDestroyed()) win.webContents.send('prices-beside', i, told)
+  }, process.env.TWINMAP_PRICES))
   win.webContents.on('did-finish-load', () => {
     win.webContents.send('prices', prices.told())
+    beside.forEach((b, i) => win.webContents.send('prices-beside', i, b.told()))
     win.webContents.send('alerts', alerts.all())
   })
   asks('ah-alert', (asked: unknown): void => alerts.set(asked, prices.told().listing))
   asks('ah-unalert', (t: unknown): void => alerts.remove(t))
-  asks('ah-house', (region: unknown, house: unknown): void => prices.want(region, house))
+  asks('ah-house', (region: unknown, house: unknown, others: unknown): void => {
+    prices.want(region, house)
+    beside.forEach((b, i) => (Array.isArray(others) && others[i] !== undefined ? b.want(region, others[i]) : b.want(null, null)))
+  })
   asks('ah-again', (): void => prices.again())
-  asks('ah-history', (keys: unknown, days: unknown) => prices.history(keys, days))
+  asks('ah-history', (keys: unknown, days: unknown, i: unknown) => (typeof i === 'number' && beside[i] ? beside[i].history(keys, days) : prices.history(keys, days)))
   // What the window may ask for, and only this: to let the player pick the game folder, to open the
   // addon's page on CurseForge in the browser, and (further down) to keep the window over the others.
   ipcMain.handle('choose-game-folder', async (): Promise<string | null> => {
@@ -1298,6 +1306,7 @@ function createWindow(): void {
     quests.stop()
     walks.stop()
     prices.stop()
+    for (const b of beside) b.stop()
     protocol.unhandle('twinmap')
   })
 }

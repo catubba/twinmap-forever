@@ -1,7 +1,7 @@
 // The prices of the auction house the window asks for (M18-F7): from prices.twinmap.app when it is
 // asked, then about once an hour (when the hourly Action has written the next snapshot), kept on
 // disk so they show without the network. Only the listing of one house is fetched, never anything
-// about the player. Their history for the chart (M18-F9) only when the window asks for it: the last
+// about the player; one such for each house shown beside it (M26-F3). Their history for the chart (M18-F9) only when the window asks for it: the last
 // 24 hours once a snapshot, a past day once. Files older than KEEP_DAYS are taken away at the start.
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { writeAtomic } from './atomic'
@@ -131,7 +131,14 @@ export function startPrices(folder: string, tell: (told: PricesTold) => void, ba
 
   return {
     history,
+    // A house asked for; none (null) to stop asking: the other side's house when it is taken off (M26-F3).
     want(region, house) {
+      if (region === null) {
+        asking++
+        clearTimeout(timer)
+        if (told.house !== null) say({ region: null, house: null, listing: null, checked: null, error: null })
+        return
+      }
       if (typeof region !== 'string' || !/^[a-z]{2}$/i.test(region) || !Number.isInteger(house)) return
       if (region === told.region && house === told.house) return
       let listing = null

@@ -34,14 +34,16 @@
   // typical and lowest price, how many on sale as bars, over 24 hours or 7 days. A vertical line and a box on the
   // point nearest the pointer, the finger or the arrow keys; the legend turns a line off and on; dragging across
   // zooms in, a double click or ⟲ shows all of it. A spike on a few pieces stays out of the scale, drawn at the top.
+  // The lowest of the houses beside (M26-F3) on the same chart, dashed: on at first, off from the legend.
   import { priceScale } from '../../shared/ah'
   import { coins } from '../../shared/items'
   import { clock, day, num, t } from '../../shared/i18n'
 
-  let { history, snapshot, now }: { history: History | null; snapshot: string; now: number } = $props()
+  // others: the houses beside, Blackwater (k bw) and the other side (k other), with their history.
+  let { history, others = [], snapshot, now }: { history: History | null; others?: { k: string; name: string; history: History | null }[]; snapshot: string; now: number } = $props()
   let range = $state<Range>('24h')
   let zoom = $state<[number, number] | null>(null) // the first and last slot shown
-  let hide = $state({ typ: false, low: false })
+  let hide = $state<Record<string, boolean>>({})
   let focus = $state<number | null>(null) // the slot of the point read
   let sel = $state<[number, number] | null>(null) // a drag, in pixels
   let width = $state(640)
@@ -49,19 +51,31 @@
   let wrap: HTMLDivElement
 
   const H = 240, L = 52, R = 10, T = 12, AX = 20, BARS = 34, BOTTOM = H - AX - BARS - 8
-  const LINES = [
-    ['typ', '#7fc8ff', 2.5],
-    ['low', '#eacba4', 1.5],
-  ] as const
+  // The lines: what they are called, their colour, width and dashes, their points and which price of them.
+  interface Line {
+    k: string
+    name: string
+    color: string
+    w: number
+    dash?: string
+    pts: Placed[]
+    field: 'typ' | 'low'
+  }
   const W = $derived(Math.max(280, width))
   const slots = $derived(SLOTS[range])
   const from = $derived(zoom?.[0] ?? 0)
   const to = $derived(zoom?.[1] ?? slots - 1)
   const X = (i: number): number => L + ((i - from) / Math.max(1, to - from)) * (W - L - R)
   const pts = $derived(placed(history, range, snapshot))
-  const seen = $derived(pts.filter((x) => x.i >= from && x.i <= to))
-  const lines = $derived(LINES.filter(([k]) => !hide[k]))
-  const scale = $derived(priceScale(seen.flatMap((x) => lines.map(([k]) => x[k]))))
+  const inView = (list: Placed[]): Placed[] => list.filter((x) => x.i >= from && x.i <= to)
+  const seen = $derived(inView(pts))
+  const LINES = $derived<Line[]>([
+    { k: 'typ', name: t('auction.page.typical'), color: '#7fc8ff', w: 2.5, pts: seen, field: 'typ' },
+    { k: 'low', name: t('auction.page.lowest'), color: '#eacba4', w: 1.5, pts: seen, field: 'low' },
+    ...others.map((o): Line => ({ k: o.k, name: o.name, color: o.k === 'bw' ? '#7ddc7a' : '#ff8a7a', w: 1.5, dash: o.k === 'bw' ? '5 3' : '2 3', pts: inView(placed(o.history, range, snapshot)), field: 'low' })),
+  ])
+  const lines = $derived(LINES.filter((l) => !hide[l.k]))
+  const scale = $derived(priceScale(lines.flatMap((l) => l.pts.map((x) => x[l.field]))))
   const Y = (v: number): number => BOTTOM - (scale.hi ? Math.min(v, scale.hi) / scale.hi : 0) * (BOTTOM - T)
   const above = (v: number): boolean => v > scale.hi
   const most = $derived(Math.max(1, ...seen.map((x) => x.n)))
@@ -69,8 +83,8 @@
   // The prices above the scale: a ▲ at the top, its value written one every 30 px, on the typical line while it is on.
   const peaks = $derived.by(() => {
     let last = -99
-    return lines.flatMap(([k, color]) =>
-      seen.filter((x) => above(x[k])).map((x) => ({ k, i: x.i, v: x[k], color, written: (k === 'typ' || hide.typ) && X(x.i) - last > 30 && ((last = X(x.i)), true) })),
+    return lines.flatMap(({ k, color, pts, field }) =>
+      pts.filter((x) => above(x[field])).map((x) => ({ k, i: x.i, v: x[field], color, written: (k === 'typ' || hide.typ) && X(x.i) - last > 30 && ((last = X(x.i)), true) })),
     )
   })
   const outside = $derived(new Set(peaks.map((p) => p.i)).size)
@@ -175,10 +189,10 @@
       <rect x={X(x.i) - bw / 2} y={H - AX - bar} width={bw} height={bar} fill={focus === x.i ? '#8a7259' : '#4e4033'} />
       {#if focus === x.i}<text x={X(x.i)} y={H - AX - bar - 3} fill="#e8d7b5" font-size="11" text-anchor="middle">{num(x.n)}</text>{/if}
     {/each}
-    {#each lines as [field, color, w] (field)}
-      {#if seen.length > 1}<polyline fill="none" stroke={color} stroke-width={w} stroke-linejoin="round" points={seen.map((x) => `${X(x.i)},${Y(x[field])}`).join(' ')} />{/if}
-      {#each seen as x (x.i)}
-        {#if !above(x[field])}<circle class={field} cx={X(x.i)} cy={Y(x[field])} r={focus === x.i ? w + 2.5 : w + 1} fill={color} data-at={x.at} data-low={x.low} data-typ={x.typ} data-n={x.n} />{/if}
+    {#each lines as { k, field, color, w, dash, pts } (k)}
+      {#if pts.length > 1}<polyline fill="none" stroke={color} stroke-width={w} stroke-dasharray={dash} stroke-linejoin="round" points={pts.map((x) => `${X(x.i)},${Y(x[field])}`).join(' ')} />{/if}
+      {#each pts as x (x.i)}
+        {#if !above(x[field])}<circle class={k} cx={X(x.i)} cy={Y(x[field])} r={focus === x.i ? w + 2.5 : dash ? w : w + 1} fill={color} data-at={x.at} data-low={x.low} data-typ={x.typ} data-n={x.n} />{/if}
       {/each}
     {/each}
     {#each peaks as p (`${p.k}${p.i}`)}
@@ -195,18 +209,19 @@
     {@const x = X(at.i)}
     <div class="box" bind:offsetWidth={boxWidth} style:left="{x + 12 + boxWidth > W ? x - 12 - boxWidth : x + 12}px">
       <b>{range === '24h' ? clock(Date.parse(at.at)) : dayName(Date.parse(at.at))}</b>
-      {#each lines as [field, color] (field)}
-        <div><span><i style:background={color}></i>{field === 'typ' ? t('auction.page.typical') : t('auction.page.lowest')}</span><span>{money(at[field])}{above(at[field]) ? ' ▲' : ''}</span></div>
+      {#each lines as { k, name, color, field, pts } (k)}
+        {@const v = pts.find((x) => x.i === at.i)?.[field]}
+        {#if v !== undefined}<div><span><i style:background={color}></i>{name}</span><span>{money(v)}{above(v) ? ' ▲' : ''}{#if pts !== seen}{' '}<span class="dim">{num(v / at.low - 1, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 0 })}</span>{/if}</span></div>{/if}
       {/each}
       <div><span>{t('auction.page.available')}</span><span>{range === '24h' ? num(at.n) : t('auction.chart.meanCount', { count: num(at.n) })}</span></div>
-      {#if lines.some(([field]) => above(at[field]))}<div class="dim">{t('auction.chart.aboveScale')}</div>{/if}
+      {#if lines.some((l) => l.pts.some((x) => x.i === at.i && above(x[l.field])))}<div class="dim">{t('auction.chart.aboveScale')}</div>{/if}
     </div>
   {/if}
   <div class="sr" aria-live="polite">{at ? said(at) : ''}</div>
 </div>
 <div class="legend">
-  {#each LINES as [field, color] (field)}
-    <button aria-pressed={!hide[field]} onclick={() => (hide[field] = !hide[field])}><i style:background={color}></i>{field === 'typ' ? t('auction.chart.typical') : t('auction.chart.lowest')}</button>
+  {#each LINES as { k, name, color, dash } (k)}
+    <button aria-pressed={!hide[k]} onclick={() => (hide[k] = !hide[k])}><i style:background={dash ? `repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 7px)` : color}></i>{k === 'typ' ? t('auction.chart.typical') : k === 'low' ? t('auction.chart.lowest') : t('auction.chart.otherLowest', { name })}</button>
   {/each}
   <span class="bars"><i></i>{t('auction.chart.available')}</span>
   <span class="zoom">

@@ -66,6 +66,7 @@ if (!inApp) {
     onTips: on('tips'),
     itemSources: call('item-sources', { sold: [], drops: [], found: [] }),
     onPrices: on('prices'),
+    onPricesBeside: () => {}, // the houses beside stay on the computer (M26-F3)
     ahHouse: call('ah-house', undefined),
     ahAgain: call('ah-again', undefined),
     ahHistory: call('ah-history', {}),
