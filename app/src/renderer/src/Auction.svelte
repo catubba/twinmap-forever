@@ -7,9 +7,12 @@
   // as approved on design/ah/mock.html (design/ui.md, section 5). The game's categories on the left,
   // a row for each item with its kinds, the page of an item with what is on sale cheapest first, a
   // search that forgives a letter, and the line Blizzard's terms ask for. Data: shared/ah.ts.
-  import { afterCut, sellAt, ahItems, buyN, cheaperAt, dealLimit, dealsOf, DEAL_KINDS, typical, usualOf, type DayLows, type DealKind, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, lowestOf, nextPrices, countsAt, ownedOf, priceOf, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side } from '../../shared/ah'
+  import { afterCut, sellAt, ahItems, buyN, cheaperAt, dealLimit, dealsOf, DEAL_KINDS, typical, usualOf, type DayLows, type DealKind, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, lowestOf, nextPrices, countsAt, ownedOf, priceOf, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side, cheapestOf, craftOf, materialOf, FEW_ON_SALE, VENDORS_AT_LEAST, type Craft } from '../../shared/ah'
   import { coins, QUALITY_TEXT as QUALITY_COLORS, typeOf, type ItemFacts } from '../../shared/items'
-  import type { Known } from '../../shared/characters'
+  import { firstName, type Known } from '../../shared/characters'
+  import { heldBy, planOf, recipeOf, type ShoppingLists } from '../../shared/shopping'
+  import { holdersOf } from '../../shared/tips'
+  import { serves } from '../../shared/services'
   import type { Sheets } from '../../shared/sheet'
   import Chart, { placed } from './Chart.svelte'
   import { columns } from './columns'
@@ -28,7 +31,7 @@
   // listing: the prices of the house on show (App.svelte). homes: each character's own house, as the game told it.
   // alerts: of every character (M18-F10); showAlerts: a number new each time Now asks for the Alerts view.
   // besides: the houses shown beside it with their prices (M26-F3), Blackwater first; otherSide: the other side's among them, asked for.
-  let { house, besides, otherSide, onotherside, chosen, hints, who, prices, listing, sheets, known, homes, now, alerts, showAlerts, onchoose }: { house: House | null; besides: { house: House; listing: Listing | null }[]; otherSide: boolean; onotherside: (on: boolean) => void; chosen: boolean; hints: HouseHints | null; who: string | null; prices: PricesTold | null; listing: Listing | null; sheets: Sheets; known: Known[]; homes: Record<string, Home>; now: number; alerts: Alert[]; showAlerts: number; onchoose: (h: House | null) => void } = $props()
+  let { house, besides, otherSide, onotherside, chosen, hints, who, prices, listing, sheets, known, homes, now, alerts, showAlerts, onchoose, lists }: { house: House | null; besides: { house: House; listing: Listing | null }[]; otherSide: boolean; onotherside: (on: boolean) => void; chosen: boolean; hints: HouseHints | null; who: string | null; prices: PricesTold | null; listing: Listing | null; sheets: Sheets; known: Known[]; homes: Record<string, Home>; now: number; alerts: Alert[]; showAlerts: number; onchoose: (h: House | null) => void; lists: ShoppingLists } = $props()
 
   // What the game says of each item and the names of its categories and kinds, made beside the map.
   let facts = $state.raw<ItemFacts>({})
@@ -80,17 +83,17 @@
   let page = $state<{ id: number; key: string } | null>(null)
   // What the search shows in place of its list: the page of the item, My items or Alerts; the list again where that one is
   // in a panel of the open workspace.
-  // Other houses (M26-F3) and Deals (M26-F4) are lists of the search, never panels of their own.
-  type View = 'list' | 'houses' | 'deals' | 'item' | 'mine' | 'alerts'
+  // Other houses (M26-F3), Deals (M26-F4) and Crafting (M26-F5) are lists of the search, never panels of their own.
+  type View = 'list' | 'houses' | 'deals' | 'crafting' | 'item' | 'mine' | 'alerts'
   let view = $state<View>('list')
   const out = (id: string): boolean => !frame.missing.includes(id)
-  const shown = $derived<View>(view === 'houses' || view === 'deals' ? view : view === 'list' || out(view) ? 'list' : view)
+  const shown = $derived<View>(view === 'houses' || view === 'deals' || view === 'crafting' ? view : view === 'list' || out(view) ? 'list' : view)
   // An item chosen here, in My items, in Alerts or elsewhere (Bags, Inventory): its page in the Item panel if the open
   // workspace has one, else in the search instead of the list, with Back to where it was chosen.
   function pick(id: number, key: string, origin: View): void {
     page = { id, key }
     if (out('item')) return
-    from = origin === 'houses' || origin === 'deals' ? origin : origin === 'list' || origin === 'item' || out(origin) ? null : origin
+    from = origin === 'houses' || origin === 'deals' || origin === 'crafting' ? origin : origin === 'list' || origin === 'item' || out(origin) ? null : origin
     view = 'item'
   }
   let taken = clicked.n
@@ -219,7 +222,7 @@
   let lows = $state.raw<{ snapshot: string; of: DayLows | null } | null>(null)
   $effect(() => {
     const snapshot = listing?.snapshot
-    if (!((shown === 'deals' && dealKind === 'usual') || shown === 'mine') || !snapshot || lows?.snapshot === snapshot) return
+    if (!((shown === 'deals' && dealKind === 'usual') || shown === 'mine' || shown === 'crafting') || !snapshot || lows?.snapshot === snapshot) return
     let gone = false
     void window.twinmap.ahDayLows().then((of) => !gone && (lows = { snapshot, of }))
     return () => (gone = true)
@@ -235,8 +238,8 @@
   })
   const dayName = (d: string, last: boolean): string => (last ? t('auction.chart.today') : day(Date.parse(d), { day: 'numeric', month: 'short', timeZone: 'UTC' }))
   // My items (M18-F8): what the characters of this house hold, each kind at the price to put it up at (M26-F6).
-  let from = $state<'mine' | 'alerts' | 'houses' | 'deals' | null>(null) // the page of an item was opened from there: Back goes there
-  const YOURS = { mine: (): string => t('auction.nav.mine'), alerts: (): string => t('auction.nav.alerts'), houses: (): string => t('auction.nav.otherHouses'), deals: (): string => t('auction.nav.deals') }
+  let from = $state<'mine' | 'alerts' | 'houses' | 'deals' | 'crafting' | null>(null) // the page of an item was opened from there: Back goes there
+  const YOURS = { mine: (): string => t('auction.nav.mine'), alerts: (): string => t('auction.nav.alerts'), houses: (): string => t('auction.nav.otherHouses'), deals: (): string => t('auction.nav.deals'), crafting: (): string => t('auction.nav.crafting') }
   let where = $state<OwnedPlace | null>(null)
   // The word shown of a place: auction.place.<it>, auction.held.<it>. The place itself stays the identifier, for the filter and the sort.
   const PLACE = { Bags: 'bags', Bank: 'bank', Worn: 'worn' } as const
@@ -287,6 +290,70 @@
     order(ownedRows, mineSort, (o, by) => (by === 'name' ? `${o.name} ${o.suffix}` : by === 'place' ? t(`auction.place.${PLACE[o.place]}`) : by === 'n' ? o.n : by === 'sell' ? (o.sell.price ?? -1) : by === 'under' ? o.sell.under : by === 'hours' ? (o.hours ? o.hours.now / o.hours.then : -Infinity) : by === 'days' ? (o.days ? o.days.now / o.days.then : -Infinity) : by === 'all' ? o.all : o.better)).sort((a, b) => ours.indexOf(a.who) - ours.indexOf(b.who)),
   )
   const colorOf = (key: string): string | undefined => known.find((k) => k.key === key)?.color
+  // Crafting (M26-F5): the recipes the characters of this house know, with what they cost, sell for and leave (craftOf),
+  // and one character's shopping list with what is missing bought at the AH. The recipes are the game's (trainers.json).
+  let crafts = $state.raw<Record<string, number[]>>({}), lines = $state.raw<Record<string, string>>({})
+  $effect(() => {
+    if (shown !== 'crafting' || Object.keys(crafts).length) return
+    void fetch(`${TILES}/trainers.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v: { crafts?: Record<string, number[]>; lines?: Record<string, string> } | null) => v && ((crafts = v.crafts ?? {}), (lines = v.lines ?? {})))
+      .catch(() => {})
+  })
+  let craftTab = $state<'recipes' | 'list'>('recipes')
+  let craftWho = $state<string | null>(null) // Recipes: null for all of them; the shopping list is always one character's
+  let craftSort = $state<Sort>({ by: 'profit', up: false }), shopSort = $state<Sort>(null)
+  let craftOpen = $state(new Set<number>())
+  const knownOf = (key: string): number[] => {
+    const r = (sheets[key]?.pieces.recipes ?? {}) as { known?: unknown }
+    return Array.isArray(r.known) ? (r.known as number[]).filter((s) => crafts[s]) : []
+  }
+  const crafters = $derived(ours.filter((key) => knownOf(key).length))
+  const tradesOf = (key: string): string => [...new Set(knownOf(key).map((s) => lines[crafts[s]![0]!] ?? ''))].filter(Boolean).join(', ')
+  const shoppers = $derived(ours.filter((key) => lists[key]?.length))
+  const shopKey = $derived(craftWho && shoppers.includes(craftWho) ? craftWho : who && shoppers.includes(who) ? who : (shoppers[0] ?? null))
+  const plan = $derived(shopKey && Object.keys(crafts).length ? planOf(lists[shopKey]!, crafts, new Set(knownOf(shopKey)), (item) => heldBy(holdersOf(sheets, item), shopKey)) : null)
+  const spellsShown = $derived([...new Set((craftWho && crafters.includes(craftWho) ? [craftWho] : crafters).flatMap(knownOf))])
+  // How many vendors of the side sell each material, asked once of QuestieDB as the shopping list does; the price is the
+  // game's, for perBuy of them.
+  let sold = $state.raw<Record<number, number>>({})
+  const asked = new Set<number>()
+  const sellable = (item: number): boolean => !!facts[item] && facts[item]![5] > 0 && !facts[item]![7]
+  const vendorOf = (item: number): number | null => ((sold[item] ?? 0) >= VENDORS_AT_LEAST && sellable(item) ? facts[item]![5] / facts[item]![6] : null)
+  const wanted = $derived(shown !== 'crafting' ? [] : [...new Set([...spellsShown.flatMap((s) => recipeOf(crafts, s)?.takes.map(([i]) => i) ?? []), ...(plan ? [...plan.missing, ...plan.ready].map((m) => m.item) : [])])].filter(sellable))
+  const asking = $derived(wanted.some((item) => !(item in sold)))
+  $effect(() => {
+    const side = house?.side === 'N' ? undefined : house?.side
+    for (const item of wanted)
+      if (!asked.has(item)) {
+        asked.add(item)
+        void window.twinmap.itemSources(item).then((s) => (sold = { ...sold, [item]: s.sold.filter((x) => serves(x, side)).length }))
+      }
+  })
+  const usualAt = (key: string): number | null => usualOf(lows?.of?.lows[key])
+  const nameOfItem = (id: number): string => facts[id]?.[0] ?? t('auction.unknownItem', { id })
+  // Ready once the days are had (the usual) and every vendor asked: before, the sums would move under the pointer.
+  const craftReady = $derived(!!listing && lows?.snapshot === listing.snapshot && !asking && !!Object.keys(crafts).length)
+  const recipeRows = $derived.by(() => {
+    if (!craftReady) return []
+    const rows = spellsShown.flatMap((s) => {
+      const r = recipeOf(crafts, s)
+      if (!r) return []
+      const c = craftOf(r, listing!, usualAt, vendorOf)
+      return [{ ...c, name: nameOfItem(c.item), quality: facts[c.item]?.[1] ?? 1, margin: c.profit !== null && c.cost ? c.profit / c.cost : null }]
+    })
+    return order(rows, craftSort, (c, by) => (by === 'name' ? c.name : by === 'line' ? (lines[c.line] ?? '') : (c[by as 'cost' | 'sells' | 'profit' | 'margin' | 'onSale'] ?? -Infinity)))
+  })
+  const shopRows = $derived.by(() => {
+    if (!plan || !craftReady) return []
+    const rows = [...plan.missing, ...plan.ready].map((m) => {
+      const has = m.bags + m.bank, miss = Math.max(0, m.need - has), mat = materialOf(m.item, miss, listing!, vendorOf)
+      const lots = miss && mat.from === 'ah' ? cheapestOf(listing, `${m.item}`, miss) : null
+      return { ...m, has, miss, each: mat.each, from: mat.from, lots, cost: !miss ? 0 : lots ? lots.cost : mat.each !== null ? mat.each * miss : null, name: nameOfItem(m.item), quality: facts[m.item]?.[1] ?? 1 }
+    })
+    return order(rows, shopSort, (r, by) => (by === 'name' ? r.name : (r[by as 'need' | 'has' | 'miss' | 'each' | 'cost'] ?? -Infinity)))
+  })
+  const shopTotal = $derived(shopRows.reduce((n, r) => n + (r.cost ?? 0), 0))
   let copied = $state(false)
   function copy(text: string): void {
     void navigator.clipboard.writeText(text).then(() => {
@@ -423,6 +490,40 @@
     <span class="row"><span>{lotBefore}{@render money(p)}{lotAfter}</span><span>{@render money((d.worth - p) * q)}</span></span>
   {/each}
   {#if d.lots.length > 6}<span class="dim">{t('auction.deals.moreLots', { count: d.lots.length - 6 })}</span>{/if}
+{/snippet}
+
+<!-- Crafting (M26-F5): where the cost of the materials and the price of what is made come from. -->
+{#snippet costTip(c: Craft)}
+  {@const [before, after] = around('auction.crafting.costTip', 'price')}
+  <b>{before}{@render money(c.cost)}{after}</b>
+  {#each c.materials as m (m.item)}
+    <span class="row"><span>{t('auction.crafting.times', { count: m.n, item: nameOfItem(m.item) })} <span class="dim">{m.from === 'vendor' ? t('auction.crafting.vendor') : t('auction.crafting.lowest')}</span></span><span>{@render money(m.n * (m.each ?? 0))}</span></span>
+  {/each}
+{/snippet}
+
+{#snippet sellsTip(c: Craft)}
+  {@const [before, after] = around('auction.crafting.sellsTip', 'price')}
+  <b>{before}{@render money(c.sells)}{after}</b>
+  <span class="row"><span>{t('auction.deals.lowestNow')}</span><span>{@render money(c.lowest)}</span></span>
+  <span class="row"><span>{t('auction.deals.worth.usual')}</span><span>{#if c.usual !== null}{@render money(c.usual)}{:else}<span class="off">-</span>{/if}</span></span>
+  <span class="row"><span>{t('auction.crafting.theLower')}</span><span>{@render money(c.at)}</span></span>
+  <span class="row"><span>{c.makes > 1 ? t('auction.crafting.afterCutFor', { count: c.makes }) : t('auction.deals.afterCut')}</span><span>{@render money(c.sells)}</span></span>
+  {#if c.onSale < FEW_ON_SALE}<span class="few">{t('auction.crafting.few', { count: c.onSale })}</span>{/if}
+{/snippet}
+
+{#snippet shopCostTip(r: { miss: number; each: number | null; from: 'ah' | 'vendor' | null; lots: { got: number; lots: [number, number][] } | null })}
+  {#if r.lots}
+    <b>{t('auction.crafting.fromLots', { count: r.miss })}</b>
+    {#each r.lots.lots.slice(0, 6) as [p, q] (p)}
+      {@const [lotBefore, lotAfter] = around('auction.deals.lot', 'price', { count: num(q) })}
+      <span class="row"><span>{lotBefore}{@render money(p)}{lotAfter}</span><span>{@render money(p * q)}</span></span>
+    {/each}
+    {#if r.lots.lots.length > 6}<span class="dim">{t('auction.deals.moreLots', { count: r.lots.lots.length - 6 })}</span>{/if}
+    {#if r.lots.got < r.miss}<span class="few">{t('auction.crafting.onlyOnSale', { count: r.lots.got })}</span>{/if}
+  {:else if r.from === 'vendor'}
+    {@const [before, after] = around('auction.crafting.fromVendor', 'price', { count: r.miss })}
+    {before}{@render money(r.each)}{after}
+  {/if}
 {/snippet}
 
 {#snippet tree(list: Category[], depth: number)}
@@ -761,6 +862,7 @@
         <button class="cat" class:on={shown === 'alerts'} onclick={() => (view = 'alerts')}>{t('auction.nav.alerts')} <small>{here.length}</small></button>
         <h4>{t('auction.nav.find')}</h4>
         <button class="cat" class:on={shown === 'deals'} onclick={() => (view = 'deals')}>{t('auction.nav.deals')}</button>
+        <button class="cat" class:on={shown === 'crafting'} onclick={() => (view = 'crafting')}>{t('auction.nav.crafting')}</button>
         {#if besides.length}<button class="cat" class:on={shown === 'houses'} onclick={() => (view = 'houses')}>{t('auction.nav.otherHouses')}</button>{/if}
         <h4>{t('auction.nav.categories')}</h4>
         <button class="cat" class:on={!category && shown === 'list'} onclick={() => ((category = null), (view = 'list'))}>{t('auction.nav.all')} <small>{items.length}</small></button>
@@ -852,6 +954,73 @@
             </table>
             {#if !deals.length}<p class="none">{t('auction.deals.none')}</p>{/if}
             {#if deals.length > most}<p class="none"><button class="btn" onclick={() => (most += SHOWN)}>{t('auction.browse.more', { count: num(Math.min(SHOWN, deals.length - most)), total: num(deals.length) })}</button></p>{/if}
+          {/if}
+        </div>
+      {:else if shown === 'crafting'}
+        <div class="main">
+          <div class="tot houses">
+            <span class="seg" role="group" aria-label={t('auction.nav.crafting')}>{#each ['recipes', 'list'] as const as tab (tab)}<button aria-pressed={craftTab === tab} onclick={() => (craftTab = tab)}>{tab === 'recipes' ? t('auction.crafting.recipes') : t('items.shopping.title')}</button>{/each}</span>
+            {#if craftTab === 'recipes'}
+              {#if crafters.length > 1}<span class="seg" role="group" aria-label={t('auction.crafting.who')}><button aria-pressed={!craftWho || !crafters.includes(craftWho)} onclick={() => (craftWho = null)}>{t('auction.crafting.everyone')}</button>{#each crafters as key (key)}<button aria-pressed={craftWho === key} onclick={() => (craftWho = key)}>{firstName(key)} · {tradesOf(key)}</button>{/each}</span>{/if}
+              <p class="note">{t('auction.crafting.note', { count: num(spellsShown.length) })} {t('auction.crafting.prices', { time: clock(snapshot) })}</p>
+            {:else}
+              {#if shoppers.length > 1}<span class="seg" role="group" aria-label={t('auction.crafting.who')}>{#each shoppers as key (key)}<button aria-pressed={shopKey === key} onclick={() => (craftWho = key)}>{firstName(key)}</button>{/each}</span>{/if}
+              {#if shopKey}
+                <div><small>{t('auction.crafting.missingAh')}</small><span><Why>{@render money(shopTotal)}{#snippet tip()}<b>{t('auction.crafting.missingFor', { name: firstName(shopKey) })}</b>{#each shopRows.filter((r) => r.miss) as r (r.item)}<span class="row"><span>{t('auction.crafting.times', { count: r.miss, item: r.name })}{#if r.from === 'vendor'} <span class="dim">{t('auction.crafting.vendor')}</span>{/if}</span><span>{#if r.cost !== null}{@render money(r.cost)}{:else}<span class="off">{t('auction.beside.notOnSale')}</span>{/if}</span></span>{/each}{/snippet}</Why></span></div>
+                <p class="note">{t('auction.crafting.listNote', { name: firstName(shopKey) })} {t('auction.crafting.prices', { time: clock(snapshot) })}</p>
+              {/if}
+            {/if}
+            {#if lows?.snapshot === listing.snapshot && (!lows.of || lows.of.missing.length)}<p class="note bad">{t('auction.deals.noDays')}</p>{/if}
+          </div>
+          {#if !craftReady}
+            <p class="none">{t('auction.crafting.getting')}</p>
+          {:else if craftTab === 'recipes'}
+            <table class="list" use:columns={'ah-crafting'}>
+              <thead><tr>{#each [['name', t('auction.crafting.recipe'), true], ['line', t('auction.crafting.trade'), true], ['cost', t('auction.crafting.materialsCol')], ['sells', t('auction.crafting.sellsFor')], ['profit', t('auction.crafting.profit')], ['margin', t('auction.crafting.margin')], ['onSale', t('auction.crafting.onSale')]] as [by, label, text] (by)}{@render head(by as string, label as string, craftSort, (s) => (craftSort = turn(s, by as string, !!text)))}{/each}</tr></thead>
+              <tbody>
+                {#each recipeRows as c (c.spell)}
+                  <tr class="item" tabindex="0" data-key={c.item} onclick={() => pick(c.item, `${c.item}`, 'crafting')} onkeydown={(e) => e.key === 'Enter' && e.target === e.currentTarget && pick(c.item, `${c.item}`, 'crafting')}>
+                    <td><span class="nm">{@render icon(c.item)}<span class="n" style:color={QUALITY_COLORS[c.quality]}>{c.name}</span>{#if c.makes > 1}<span class="more">× {c.makes}</span>{/if}{#if c.cooldown}<Why><span class="tag cd">{t('auction.crafting.cooldown')}</span>{#snippet tip()}{t('auction.crafting.cooldownTip')}{/snippet}</Why>{/if}<button class="mats" aria-expanded={craftOpen.has(c.spell)} onclick={(e) => (e.stopPropagation(), (craftOpen = new Set(craftOpen.has(c.spell) ? [...craftOpen].filter((x) => x !== c.spell) : [...craftOpen, c.spell])))}>{craftOpen.has(c.spell) ? '▾' : '▸'} {t('auction.crafting.materials', { count: c.materials.length })}</button></span></td>
+                    <td class="dim">{lines[c.line] ?? ''}</td>
+                    <td>{#if c.cost === null}<span class="off">{t('auction.crafting.notAllOnSale')}</span>{:else}<Why>{@render money(c.cost)}{#snippet tip()}{@render costTip(c)}{/snippet}</Why>{/if}</td>
+                    <td>{#if c.sells !== null}<Why>{@render money(c.sells)}{#if c.onSale < FEW_ON_SALE}{' '}<span class="few">!</span>{/if}{#snippet tip()}{@render sellsTip(c)}{/snippet}</Why>{:else}<span class="off">{t('auction.beside.notOnSale')}</span>{/if}</td>
+                    <td>{#if c.profit !== null}<span class={c.profit >= 0 ? 'up' : 'down'}>{#if c.profit < 0}-{/if}{@render money(Math.abs(c.profit))}</span>{/if}</td>
+                    <td>{#if c.margin !== null}<span class={c.margin >= 0 ? 'up' : 'down'}>{pct(c.margin)}</span>{/if}</td>
+                    <td>{num(c.onSale)}</td>
+                  </tr>
+                  {#if craftOpen.has(c.spell)}
+                    {#each c.materials as m (m.item)}
+                      <tr class="item kind" tabindex="0" data-key={m.item} onclick={() => pick(m.item, `${m.item}`, 'crafting')} onkeydown={(e) => e.key === 'Enter' && pick(m.item, `${m.item}`, 'crafting')}>
+                        <td><span class="nm">{@render icon(m.item)}<span class="n" style:color={QUALITY_COLORS[facts[m.item]?.[1] ?? 1]}>{t('auction.crafting.times', { count: m.n, item: nameOfItem(m.item) })}</span></span></td>
+                        <td></td>
+                        <td>{#if m.each !== null}{@render money(m.n * m.each)}{:else}<span class="off">{t('auction.beside.notOnSale')}</span>{/if}</td>
+                        <td class="dim">{#if m.from === 'vendor'}<span class="tag vendor">{t('auction.mine.better.vendor')}</span>{:else if m.each !== null}{@const [b, a] = around('auction.crafting.each', 'price')}{b}{@render money(m.each)}{a}{/if}</td>
+                        <td></td><td></td><td></td>
+                      </tr>
+                    {/each}
+                  {/if}
+                {/each}
+              </tbody>
+            </table>
+            {#if !recipeRows.length}<p class="none">{t('auction.crafting.noRecipes')}</p>{/if}
+          {:else if plan}
+            <table class="list" use:columns={'ah-shopping'}>
+              <thead><tr>{#each [['name', t('auction.crafting.material'), true], ['need', t('auction.crafting.needed')], ['has', t('auction.crafting.has')], ['miss', t('auction.crafting.missing')], ['each', t('auction.crafting.eachCol')], ['cost', t('auction.crafting.cost')]] as [by, label, text] (by)}{@render head(by as string, label as string, shopSort, (s) => (shopSort = turn(s, by as string, !!text)))}{/each}</tr></thead>
+              <tbody>
+                {#each shopRows as r (r.item)}
+                  <tr class="item" tabindex="0" data-key={r.item} onclick={() => pick(r.item, `${r.item}`, 'crafting')} onkeydown={(e) => e.key === 'Enter' && e.target === e.currentTarget && pick(r.item, `${r.item}`, 'crafting')}>
+                    <td><span class="nm">{@render icon(r.item)}<span class="n" style:color={QUALITY_COLORS[r.quality]}>{r.name}</span></span></td>
+                    <td>{num(r.need)}</td>
+                    <td>{num(r.has)}</td>
+                    <td>{#if r.miss}<span class="down">{num(r.miss)}</span>{:else}<span class="up">{t('auction.crafting.ready')}</span>{/if}</td>
+                    <td>{#if r.each !== null}{@render money(r.each)}{#if r.from === 'vendor'}{' '}<span class="tag vendor">{t('auction.mine.better.vendor')}</span>{/if}{:else if r.miss}<span class="off">{t('auction.beside.notOnSale')}</span>{/if}</td>
+                    <td>{#if r.miss && r.cost !== null}<Why>{@render money(r.cost)}{#if r.lots && r.lots.got < r.miss}{' '}<span class="few">!</span>{/if}{#snippet tip()}{@render shopCostTip(r)}{/snippet}</Why>{/if}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          {:else}
+            <p class="none">{t('items.shopping.empty')}</p>
           {/if}
         </div>
       {/if}
@@ -1297,6 +1466,12 @@
   .tot span {
     font: 500 20px/24px var(--font);
   }
+  /* The box of a sum in the totals (M26-F5) keeps its own size. */
+  .tot .row,
+  .tot .row span,
+  .tot .few {
+    font: inherit;
+  }
   .tot .seg {
     margin-left: auto;
   }
@@ -1397,6 +1572,27 @@
   .high {
     display: block;
     color: #ffb86b;
+  }
+  /* Crafting (M26-F5): a recipe with a cooldown, few on sale, the button that opens the materials. */
+  .tag.cd {
+    background: #2c3340;
+    color: #a9bcd6;
+  }
+  .few {
+    color: #ffb86b;
+  }
+  .mats {
+    border: 0;
+    padding: 0;
+    background: none;
+    font: inherit;
+    font-size: 13.5px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .mats:hover {
+    color: var(--gold);
   }
   .facts.two {
     grid-template-columns: auto auto;

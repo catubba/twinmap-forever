@@ -290,3 +290,21 @@ test('the price to sell at (M26-F6): under the lowest, past a few far under the 
   expect(at([[300, 1], [310, 5]], 150)).toEqual([299, 'lowest', 0, true])
   expect(at([[300, 1], [310, 5]], 200)).toEqual([299, 'lowest', 0, false])
 })
+
+test('a recipe costs its materials at the lowest or a vendor, sells at the lower of lowest and usual after the cut', () => {
+  const listing: Listing = { region: 'eu', house: 111, name: '', snapshot: '2026-12-04T10:00:00Z', items: { 1: [[50, 3], [40, 10]], 2: [[30, 1]], 9: [[1000, 2], [1200, 2]] } }
+  const usual = (key: string): number | null => (key === '9' ? 900 : null)
+  const vendor = (item: number): number | null => (item === 2 ? 25 : item === 3 ? 4 : null)
+  const c = ah.craftOf({ spell: 18560, line: 197, item: 9, makes: 2, takes: [[1, 2], [2, 1], [3, 5]] }, listing, usual, vendor)
+  // 2 x 40 at the AH, 1 x 25 from a vendor (under 30), 5 x 4 from a vendor (not on sale here).
+  expect(c.materials.map((m) => [m.item, m.each, m.from])).toEqual([[1, 40, 'ah'], [2, 25, 'vendor'], [3, 4, 'vendor']])
+  expect(c.cost).toBe(80 + 25 + 20)
+  // Usually 900 under 1000 now: 855 after the cut, two made.
+  expect([c.at, c.sells, c.profit, c.onSale, c.cooldown]).toEqual([900, 1710, 1710 - 125, 4, true])
+  // A material nobody sells: no cost; what is not on sale: no price.
+  const none = ah.craftOf({ spell: 1, line: 171, item: 8, makes: 1, takes: [[7, 1]] }, listing, usual, vendor)
+  expect([none.cost, none.sells, none.profit, none.cooldown]).toEqual([null, null, null, false])
+  // From the cheapest lots: 12 is 10 at 40 and 2 at 50; more than on sale takes all there is.
+  expect(ah.cheapestOf(listing, '1', 12)).toEqual({ got: 12, cost: 500, lots: [[40, 10], [50, 2]] })
+  expect(ah.cheapestOf(listing, '1', 99).got).toBe(13)
+})
