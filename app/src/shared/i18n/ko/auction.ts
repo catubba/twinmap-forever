@@ -133,6 +133,7 @@ export default {
     all: '모든 아이템',
     find: '찾기',
     otherHouses: '다른 경매장',
+    deals: '싼 물품',
   },
 
   page: {
@@ -322,7 +323,41 @@ export default {
     gain: '이익',
     gainNote: '{name}에서 {price}보다 싼 모든 물품 기준입니다.',
     none: '지금은 그곳이 더 싼 물품이 없습니다.',
+  },  deals: {
+    tab: {
+      usual: '평소보다 쌈',
+      vendor: '상인가보다 쌈',
+      disenchant: '마력 추출보다 쌈',
+    },
+    note: {
+      usual: '평소 최저가보다 20% 이상 쌉니다. 평소 최저가는 최근 7일 동안 날마다의 최저가 중앙값이며, 그중 5일 이상 판매된 물품만 셉니다. 회색 아이템은 제외합니다.',
+      vendor: '이곳에서 사서 상인에게 팝니다. 수수료가 없습니다.',
+      disenchant: '지금 최저가 기준 마력 추출 평균 가치를 이곳에서 5%를 빼고 판 값보다 쌉니다. 마법부여가 필요합니다.',
+    },
+    gainNote: '이익: 그 가격보다 싼 모든 물품 기준. {time} 기준 가격.',
+    worth: {
+      usual: '평소 최저가',
+      vendor: '상인 판매가',
+      disenchant: '마력 추출',
+    },
+    under: '더 쌈',
+    usualTip: '평소 최저가 {price}',
+    usualHow: '판매된 날마다의 최저가 중앙값:',
+    vendorTip: '상인이 개당 {price}에 삽니다',
+    vendorHow: '이곳에서 사서 아무 상인에게나 팝니다. 수수료가 없습니다.',
+    disenchantTip: '마력 추출 평균 {price}',
+    disenchantHow: '지금 최저가 기준:',
+    afterCut: '5% 제외',
+    lowestNow: '현재 최저가',
+    gainTip: '모두 {price}',
+    gainHow: '{price} 이하인 묶음마다: (가치 - 가격) × 수량.',
+    lot: '{count}개, {price}',
+    moreLots: { other: '외 {count}묶음' },
+    getting: '최근 7일을 가져오는 중…',
+    noDays: '최근 7일 중 일부를 가져오지 못해 빠진 물품이 있을 수 있습니다. 나중에 다시 시도하세요.',
+    none: '지금은 그보다 싼 물품이 없습니다.',
   },
+
 
   foot: {
     attribution: '{source}, Battle.net API 제공. Twinmap은 Blizzard와 제휴하거나 Blizzard의 보증을 받지 않았습니다.',

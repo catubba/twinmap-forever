@@ -28,6 +28,7 @@ declare global {
       ahHouse: (region: string, house: number, beside: number[]) => Promise<void>
       ahAgain: () => Promise<void>
       ahHistory: (keys: string[], days: boolean, beside?: number) => Promise<Record<string, import('../../shared/ah').History>>
+      ahDayLows: () => Promise<import('../../shared/ah').DayLows | null>
       onAlerts: (listener: (alerts: import('../../shared/ah').Alert[]) => void) => void
       ahAlert: (alert: Omit<import('../../shared/ah').Alert, 't' | 'met' | 'at' | 'away'>) => Promise<void>
       ahUnalert: (t: number) => Promise<void>

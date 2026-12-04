@@ -183,6 +183,49 @@ export function historyOf(key: string, hours: HoursFile | null, days: Record<str
   return out
 }
 
+// What a key usually costs at least (M26-F4, design/ui.md section 7): the median of the lowest of each of the 7 days of
+// the chart it was on sale, on 5 of them at least. Not the typical of the days: a few lots far over the rest make it, and
+// then nearly everything looks cheap. Deals compares with it; Crafting (F5) and selling (F6) use it too.
+
+/** The days it must have been on sale, of the 7. */
+export const USUAL_DAYS = 5
+
+/** The lowest of each of the 7 days of the chart (null: not on sale that day), of every key on sale on USUAL_DAYS of them. */
+export interface DayLows {
+  /** The snapshot they go up to; the last day is its day, from the hours. */
+  snapshot: string
+  days: string[]
+  /** The days before it whose file could not be had (no network): their lowest are missing. */
+  missing: string[]
+  lows: Record<string, (number | null)[]>
+}
+
+/** The lowest of each day, from the days' files and, for the day of the snapshot, from the hours, as the chart has them. */
+export function dayLows(hours: HoursFile | null, days: Record<string, DayFile | null>, snapshot: string): DayLows {
+  const list = chartDays(snapshot), today = list.at(-1)!
+  const all = new Map<string, (number | null)[]>()
+  const of = (key: string): (number | null)[] => all.get(key) ?? (all.set(key, list.map(() => null)), all.get(key)!)
+  list.forEach((d, i) => {
+    if (d !== today) for (const [key, p] of Object.entries(days[d]?.keys ?? {})) if (Array.isArray(p) && p[0] > 0) of(key)[i] = p[0]
+  })
+  if (hours) {
+    const at = hours.hours.flatMap((h, i) => (h.startsWith(today) ? [i] : []))
+    for (const [key, ps] of Object.entries(hours.keys)) {
+      const lows = at.map((i) => ps[i]?.[0]).filter((x): x is number => typeof x === 'number' && x > 0)
+      if (lows.length) of(key)[list.length - 1] = Math.min(...lows)
+    }
+  }
+  const lows: DayLows['lows'] = {}
+  for (const [key, l] of all) if (l.filter((x) => x !== null).length >= USUAL_DAYS) lows[key] = l
+  return { snapshot, days: list, missing: list.filter((d) => d !== today && !days[d]), lows }
+}
+
+/** What a key usually costs at least: the median of the lowest of the days it was on sale (the higher middle one of an even count); null under USUAL_DAYS days. */
+export function usualOf(lows: (number | null)[] | undefined): number | null {
+  const on = (lows ?? []).filter((x): x is number => x !== null).sort((a, b) => a - b)
+  return on.length >= USUAL_DAYS ? on[Math.floor(on.length / 2)]! : null
+}
+
 /** The price scale of the chart (M26-F1, ui.md section 7): a price more than 2.5 times the median of those shown is a
  * spike on a few pieces and stays out, drawn at the top; the scale reaches 1.2 times the highest left in (1.15 with none
  * out), in round steps of 1, 2, 2.5 or 5 and a whole copper at least. */
@@ -644,6 +687,48 @@ export function disenchantValue(draws: Draw[] | null, listing: Listing | null | 
 
 /** What the auction house keeps of a sale (5%), so what reaches the seller of a lot sold at that price. */
 export const afterCut = (price: number): number => Math.floor(price * 0.95)
+
+// Deals (M26-F4, design/ui.md section 7): what is on sale under what it is worth, in three lists. Under the usual: at
+// least 20% under what it usually costs at least (usualOf), poor items left out. Under the vendor: bought here and sold
+// to a vendor, no cut. Under disenchanting: under what disenchanting it gives on average at the lowest prices of now,
+// sold here after the cut. A row for each kind; the gain on every piece of those lots.
+
+export type DealKind = 'usual' | 'vendor' | 'disenchant'
+export const DEAL_KINDS: DealKind[] = ['usual', 'vendor', 'disenchant']
+/** Under the usual: the lowest at most this much of it. */
+export const DEAL_UNDER = 0.8
+/** The highest price a lot of a deal of that kind may cost: at most DEAL_UNDER of the usual, under the other worths. */
+export const dealLimit = (kind: DealKind, worth: number): number => (kind === 'usual' ? Math.floor(DEAL_UNDER * worth) : worth - 1)
+
+export interface Deal {
+  id: number
+  key: string
+  /** What one is worth: usually from, what a vendor gives, or disenchanted after the cut. */
+  worth: number
+  lowest: number
+  /** The lots counted, cheapest first: those at dealLimit or less. */
+  lots: [number, number][]
+  pieces: number
+  /** (worth - price) × how many, of every lot counted. */
+  gain: number
+}
+
+/** The deals of one kind in the house, the most gain first. Under the usual needs the days' lowest. */
+export function dealsOf(kind: DealKind, items: AhItem[], listing: Listing, days: DayLows | null): Deal[] {
+  const out: Deal[] = []
+  for (const it of items) {
+    const de = kind === 'disenchant' ? disenchantValue(disenchantOf(it), listing) : null
+    for (const k of it.kinds) {
+      const usual = kind === 'usual' && it.quality > 0 ? usualOf(days?.lows[k.key]) : null
+      const worth = kind === 'usual' ? usual : kind === 'vendor' ? it.vendor : de === null ? null : afterCut(de)
+      if (!worth) continue
+      const limit = dealLimit(kind, worth), lots = k.ladder.filter(([p]) => p <= limit)
+      if (!lots.length) continue
+      out.push({ id: it.id, key: k.key, worth, lowest: k.lowest, lots, pieces: lots.reduce((n, [, q]) => n + q, 0), gain: lots.reduce((n, [p, q]) => n + (worth - p) * q, 0) })
+    }
+  }
+  return out.sort((a, b) => b.gain - a.gain)
+}
 
 // Alerts on prices (M18-F10): a character asks to be told when the lowest price of an item, or of
 // one kind of it, goes below or above a price, or when it is on sale again after an hour with none.

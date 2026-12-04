@@ -128,6 +128,7 @@ export default {
     all: 'Alle Gegenstände',
     find: 'Finden',
     otherHouses: 'Andere Auktionshäuser',
+    deals: 'Schnäppchen',
   },
 
   page: {
@@ -316,7 +317,41 @@ export default {
     gain: 'Gewinn',
     gainNote: 'Auf jedes Stück dort ({name}), das weniger als {price} kostet.',
     none: 'Dort ist derzeit nichts günstiger.',
+  },  deals: {
+    tab: {
+      usual: 'Unter dem Üblichen',
+      vendor: 'Unter dem Händlerpreis',
+      disenchant: 'Unter dem Entzauberungswert',
+    },
+    note: {
+      usual: 'Mindestens 20 % unter dem, was es üblicherweise mindestens kostet: der Median der Tiefstpreise jedes der letzten 7 Tage, an mindestens 5 davon im Angebot. Graue Gegenstände ausgenommen.',
+      vendor: 'Hier gekauft und an einen Händler verkauft: keine Gebühr.',
+      disenchant: 'Unter dem, was Entzaubern im Schnitt zu den aktuellen Tiefstpreisen bringt, hier abzüglich 5 % verkauft. Verzauberkunst nötig.',
+    },
+    gainNote: 'Gewinn: auf jedes Stück unter diesem Preis. Preise von {time}.',
+    worth: {
+      usual: 'Üblich ab',
+      vendor: 'Händler zahlt',
+      disenchant: 'Entzaubert',
+    },
+    under: 'Darunter um',
+    usualTip: 'Üblich ab {price}',
+    usualHow: 'Der Median der Tiefstpreise jedes Tages, an dem es im Angebot war:',
+    vendorTip: 'Ein Händler zahlt {price} pro Stück',
+    vendorHow: 'Hier gekauft, an einen beliebigen Händler verkauft: keine Gebühr.',
+    disenchantTip: 'Entzaubern bringt im Schnitt {price}',
+    disenchantHow: 'Zu den aktuellen Tiefstpreisen:',
+    afterCut: 'Abzüglich 5 %',
+    lowestNow: 'Tiefstpreis jetzt',
+    gainTip: '{price} insgesamt',
+    gainHow: 'Für jedes Los zu {price} oder weniger: (Wert - Preis) × Anzahl.',
+    lot: '{count} zu {price}',
+    moreLots: { one: 'und {count} weiteres Los', other: 'und {count} weitere Lose' },
+    getting: 'Die letzten 7 Tage werden geholt…',
+    noDays: 'Einige der letzten 7 Tage waren nicht zu bekommen: Es können Schnäppchen fehlen. Später erneut versuchen.',
+    none: 'Derzeit liegt nichts darunter.',
   },
+
 
   foot: {
     attribution: '{source}, über die Battle.net-API. Twinmap ist weder mit Blizzard verbunden noch von Blizzard unterstützt.',

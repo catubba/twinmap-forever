@@ -131,6 +131,7 @@ export default {
     all: '全部物品',
     find: '寻找',
     otherHouses: '其他拍卖行',
+    deals: '捡漏',
   },
 
   page: {
@@ -319,7 +320,41 @@ export default {
     gain: '收益',
     gainNote: '按{name}每件低于{price}的物品计算。',
     none: '目前那边没有更便宜的物品。',
+  },  deals: {
+    tab: {
+      usual: '低于平常',
+      vendor: '低于商人价',
+      disenchant: '低于分解',
+    },
+    note: {
+      usual: '比平常最低价至少低20%：平常最低价是最近7天每天最低价的中位数，其中至少5天有售。不含灰色物品。',
+      vendor: '在这里买入，卖给商人：没有手续费。',
+      disenchant: '低于按当前最低价分解的平均所得（在这里出售，扣除5%）。需要附魔。',
+    },
+    gainNote: '收益：按低于该价格的每件计算。{time}的价格。',
+    worth: {
+      usual: '平常最低',
+      vendor: '商人收购价',
+      disenchant: '分解所得',
+    },
+    under: '低出',
+    usualTip: '平常最低{price}',
+    usualHow: '有售的每一天最低价的中位数：',
+    vendorTip: '商人每件收购{price}',
+    vendorHow: '在这里买入，卖给任何商人：没有手续费。',
+    disenchantTip: '分解平均得到{price}',
+    disenchantHow: '按当前最低价：',
+    afterCut: '扣除5%',
+    lowestNow: '当前最低价',
+    gainTip: '共{price}',
+    gainHow: '每组不高于{price}的物品：（价值 - 价格）× 数量。',
+    lot: '{count}件，{price}',
+    moreLots: { other: '另有{count}组' },
+    getting: '正在获取最近7天…',
+    noDays: '最近7天中有几天的数据无法获取，可能漏掉一些物品。请稍后再试。',
+    none: '目前没有低于它的物品。',
   },
+
 
   foot: {
     attribution: '{source}，通过Battle.net API获取。Twinmap与Blizzard无关联，也未获得其认可。',

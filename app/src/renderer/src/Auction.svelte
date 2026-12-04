@@ -7,7 +7,7 @@
   // as approved on design/ah/mock.html (design/ui.md, section 5). The game's categories on the left,
   // a row for each item with its kinds, the page of an item with what is on sale cheapest first, a
   // search that forgives a letter, and the line Blizzard's terms ask for. Data: shared/ah.ts.
-  import { afterCut, ahItems, buyN, cheaperAt, typical, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, lowestOf, nextPrices, countsAt, ownedOf, priceOf, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side } from '../../shared/ah'
+  import { afterCut, ahItems, buyN, cheaperAt, dealLimit, dealsOf, DEAL_KINDS, typical, usualOf, type DayLows, type DealKind, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, lowestOf, nextPrices, countsAt, ownedOf, priceOf, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side } from '../../shared/ah'
   import { coins, QUALITY_TEXT as QUALITY_COLORS, typeOf, type ItemFacts } from '../../shared/items'
   import type { Known } from '../../shared/characters'
   import type { Sheets } from '../../shared/sheet'
@@ -18,7 +18,7 @@
   import Why from './Why.svelte'
   import { AUCTION } from '../../shared/workspaces'
   import { TILES } from './web'
-  import { around, clock, langTag, num, t, type Key } from '../../shared/i18n'
+  import { around, clock, day, langTag, num, t, type Key } from '../../shared/i18n'
   import { frame, section } from './frame.svelte'
   import { chosen as clicked } from './item-tip.svelte'
   // In panels (M20-F9): this is the search (the tools, the categories, the list); the page of an item, My items and Alerts
@@ -68,6 +68,7 @@
   let most = $state(SHOWN)
   $effect(() => {
     void filters
+    void dealKind
     most = SHOWN
   })
   let open = $state(new Set<number>())
@@ -79,17 +80,17 @@
   let page = $state<{ id: number; key: string } | null>(null)
   // What the search shows in place of its list: the page of the item, My items or Alerts; the list again where that one is
   // in a panel of the open workspace.
-  // Other houses (M26-F3) is a list of the search, never a panel of its own.
-  type View = 'list' | 'houses' | 'item' | 'mine' | 'alerts'
+  // Other houses (M26-F3) and Deals (M26-F4) are lists of the search, never panels of their own.
+  type View = 'list' | 'houses' | 'deals' | 'item' | 'mine' | 'alerts'
   let view = $state<View>('list')
   const out = (id: string): boolean => !frame.missing.includes(id)
-  const shown = $derived<View>(view === 'houses' ? 'houses' : view === 'list' || out(view) ? 'list' : view)
+  const shown = $derived<View>(view === 'houses' || view === 'deals' ? view : view === 'list' || out(view) ? 'list' : view)
   // An item chosen here, in My items, in Alerts or elsewhere (Bags, Inventory): its page in the Item panel if the open
   // workspace has one, else in the search instead of the list, with Back to where it was chosen.
   function pick(id: number, key: string, origin: View): void {
     page = { id, key }
     if (out('item')) return
-    from = origin === 'houses' ? origin : origin === 'list' || origin === 'item' || out(origin) ? null : origin
+    from = origin === 'houses' || origin === 'deals' ? origin : origin === 'list' || origin === 'item' || out(origin) ? null : origin
     view = 'item'
   }
   let taken = clicked.n
@@ -108,7 +109,7 @@
   // The history (M18-F9): the last 24 hours of the rows on show for their column, and the days too for the page's chart.
   let sparks = $state.raw<{ snapshot: string; of: Record<string, History> }>({ snapshot: '', of: {} })
   $effect(() => {
-    const snapshot = listing?.snapshot ?? '', keys = shown !== 'list' ? [] : found.slice(0, most).map((it) => it.kinds[0]!.key)
+    const snapshot = listing?.snapshot ?? '', keys = shown === 'list' ? found.slice(0, most).map((it) => it.kinds[0]!.key) : shown === 'deals' ? (deals ?? []).slice(0, most).map((d) => d.key) : []
     if (!snapshot || !keys.length) return
     let gone = false
     void window.twinmap.ahHistory(keys, false).then((of) => !gone && (sparks = { snapshot, of: sparks.snapshot === snapshot ? { ...sparks.of, ...of } : of }))
@@ -211,9 +212,31 @@
       (c, by) => (by === 'name' ? c.name : by === 'difference' ? c.there / c.here : (c[by as 'here' | 'there' | 'each' | 'pieces' | 'gain'] ?? 0)),
     ),
   )
+  // Deals (M26-F4): what is on sale under what it is worth, a tab for each worth, the most gain first. Under the usual
+  // asks for the lowest of each of the last 7 days, once a snapshot.
+  let dealKind = $state<DealKind>('usual')
+  let dealsSort = $state<Sort>({ by: 'gain', up: false })
+  let lows = $state.raw<{ snapshot: string; of: DayLows | null } | null>(null)
+  $effect(() => {
+    const snapshot = listing?.snapshot
+    if (shown !== 'deals' || dealKind !== 'usual' || !snapshot || lows?.snapshot === snapshot) return
+    let gone = false
+    void window.twinmap.ahDayLows().then((of) => !gone && (lows = { snapshot, of }))
+    return () => (gone = true)
+  })
+  const byId = $derived(new Map(items.map((it) => [it.id, it])))
+  const deals = $derived.by(() => {
+    if (!listing || (dealKind === 'usual' && lows?.snapshot !== listing.snapshot)) return null
+    const rows = dealsOf(dealKind, items, listing, lows?.of ?? null).map((d) => {
+      const it = byId.get(d.id)!, k = it.kinds.find((x) => x.key === d.key)!
+      return { ...d, it, name: kindName(it, k), under: 1 - d.lowest / d.worth }
+    })
+    return order(rows, dealsSort, (d, by) => (by === 'name' ? d.name : d[by as 'lowest' | 'worth' | 'under' | 'pieces' | 'gain']))
+  })
+  const dayName = (d: string, last: boolean): string => (last ? t('auction.chart.today') : day(Date.parse(d), { day: 'numeric', month: 'short', timeZone: 'UTC' }))
   // My items (M18-F8): what the characters of this house hold, each kind at its own lowest price.
-  let from = $state<'mine' | 'alerts' | 'houses' | null>(null) // the page of an item was opened from there: Back goes there
-  const YOURS = { mine: (): string => t('auction.nav.mine'), alerts: (): string => t('auction.nav.alerts'), houses: (): string => t('auction.nav.otherHouses') }
+  let from = $state<'mine' | 'alerts' | 'houses' | 'deals' | null>(null) // the page of an item was opened from there: Back goes there
+  const YOURS = { mine: (): string => t('auction.nav.mine'), alerts: (): string => t('auction.nav.alerts'), houses: (): string => t('auction.nav.otherHouses'), deals: (): string => t('auction.nav.deals') }
   let where = $state<OwnedPlace | null>(null)
   // The word shown of a place: auction.place.<it>, auction.held.<it>. The place itself stays the identifier, for the filter and the sort.
   const PLACE = { Bags: 'bags', Bank: 'bank', Worn: 'worn' } as const
@@ -339,6 +362,36 @@
       <span class="dim">{t('auction.beside.notOnSale')}</span>
     {/if}
   </div>
+{/snippet}
+
+<!-- Deals (M26-F4): where the worth of a row comes from, how far under it is, and the lots that make its gain. -->
+{#snippet worthTip(d: { kind: DealKind; key: string; worth: number; it: AhItem })}
+  {#if d.kind === 'usual' && lows?.of}
+    {@const [before, after] = around('auction.deals.usualTip', 'price')}
+    {@const ds = lows.of.days}
+    <b>{before}{@render money(d.worth)}{after}</b>{t('auction.deals.usualHow')}
+    {#each lows.of.lows[d.key] ?? [] as low, i (i)}<span class="row"><span>{dayName(ds[i]!, i === ds.length - 1)}</span><span>{#if low !== null}{@render money(low)}{:else}{t('auction.beside.notOnSale')}{/if}</span></span>{/each}
+  {:else if d.kind === 'vendor'}
+    {@const [before, after] = around('auction.deals.vendorTip', 'price')}
+    <b>{before}{@render money(d.worth)}{after}</b>{t('auction.deals.vendorHow')}
+  {:else if d.kind === 'disenchant'}
+    {@const draws = disenchantOf(d.it) ?? []}
+    {@const [before, after] = around('auction.deals.disenchantTip', 'price')}
+    <b>{before}{@render money(disenchantValue(draws, listing))}{after}</b>{t('auction.deals.disenchantHow')}
+    {#each draws as [id, chance, least, most] (id)}<span class="row"><span>{t('auction.page.draw', { item: facts[id]?.[0] ?? t('auction.unknownItem', { id }), count: least === most ? least : `${least}-${most}`, chance: num(Math.round(chance * 1000) / 10) })}</span><span>{@render money(lowestOf(listing, `${id}`))}</span></span>{/each}
+    <span class="row"><span>{t('auction.deals.afterCut')}</span><span>{@render money(d.worth)}</span></span>
+  {/if}
+{/snippet}
+
+{#snippet lotsTip(d: { kind: DealKind; worth: number; lots: [number, number][]; gain: number })}
+  {@const [before, after] = around('auction.deals.gainTip', 'price')}
+  {@const [howBefore, howAfter] = around('auction.deals.gainHow', 'price')}
+  <b>{before}{@render money(d.gain)}{after}</b>{howBefore}{@render money(dealLimit(d.kind, d.worth))}{howAfter}
+  {#each d.lots.slice(0, 6) as [p, q] (p)}
+    {@const [lotBefore, lotAfter] = around('auction.deals.lot', 'price', { count: num(q) })}
+    <span class="row"><span>{lotBefore}{@render money(p)}{lotAfter}</span><span>{@render money((d.worth - p) * q)}</span></span>
+  {/each}
+  {#if d.lots.length > 6}<span class="dim">{t('auction.deals.moreLots', { count: d.lots.length - 6 })}</span>{/if}
 {/snippet}
 
 {#snippet tree(list: Category[], depth: number)}
@@ -643,10 +696,9 @@
         <h4>{t('auction.nav.yours')}</h4>
         <button class="cat" class:on={shown === 'mine'} onclick={() => (view = 'mine')}>{t('auction.nav.mine')} <small>{owned.length}</small></button>
         <button class="cat" class:on={shown === 'alerts'} onclick={() => (view = 'alerts')}>{t('auction.nav.alerts')} <small>{here.length}</small></button>
-        {#if besides.length}
-          <h4>{t('auction.nav.find')}</h4>
-          <button class="cat" class:on={shown === 'houses'} onclick={() => (view = 'houses')}>{t('auction.nav.otherHouses')}</button>
-        {/if}
+        <h4>{t('auction.nav.find')}</h4>
+        <button class="cat" class:on={shown === 'deals'} onclick={() => (view = 'deals')}>{t('auction.nav.deals')}</button>
+        {#if besides.length}<button class="cat" class:on={shown === 'houses'} onclick={() => (view = 'houses')}>{t('auction.nav.otherHouses')}</button>{/if}
         <h4>{t('auction.nav.categories')}</h4>
         <button class="cat" class:on={!category && shown === 'list'} onclick={() => ((category = null), (view = 'list'))}>{t('auction.nav.all')} <small>{items.length}</small></button>
         {@render tree(cats, 0)}
@@ -706,6 +758,37 @@
             </table>
             {#if !cheaper.length}<p class="none">{t('auction.otherHouses.none')}</p>{/if}
             {#if cheaper.length > most}<p class="none"><button class="btn" onclick={() => (most += SHOWN)}>{t('auction.browse.more', { count: num(Math.min(SHOWN, cheaper.length - most)), total: num(cheaper.length) })}</button></p>{/if}
+          {/if}
+        </div>
+      {:else if shown === 'deals'}
+        <div class="main">
+          <div class="tot houses">
+            <span class="seg" role="group" aria-label={t('auction.nav.deals')}>{#each DEAL_KINDS as kind (kind)}<button aria-pressed={dealKind === kind} onclick={() => (dealKind = kind)}>{t(`auction.deals.tab.${kind}`)}</button>{/each}</span>
+            <p class="note">{t(`auction.deals.note.${dealKind}`)} {t('auction.deals.gainNote', { time: clock(snapshot) })}</p>
+            {#if dealKind === 'usual' && lows?.snapshot === listing.snapshot && (!lows.of || lows.of.missing.length)}<p class="note bad">{t('auction.deals.noDays')}</p>{/if}
+          </div>
+          {#if !deals}
+            <p class="none">{t('auction.deals.getting')}</p>
+          {:else}
+            <table class="list" use:columns={'ah-deals'}>
+              <thead><tr>{#each [['name', t('auction.browse.name'), true], ['lowest', t('auction.browse.lowest')], ['worth', t(`auction.deals.worth.${dealKind}`)], ['under', t('auction.deals.under')], ['pieces', t('auction.otherHouses.pieces')], ['gain', t('auction.otherHouses.gain')]] as [by, label, text] (by)}{@render head(by as string, label as string, dealsSort, (s) => (dealsSort = turn(s, by as string, !!text)))}{/each}<th>{t('auction.browse.hours')}</th></tr></thead>
+              <tbody>
+                {#each deals.slice(0, most) as d (d.key)}
+                  {@const row = { ...d, kind: dealKind }}
+                  <tr class="item" tabindex="0" data-key={d.key} onclick={() => pick(d.id, d.key, 'deals')} onkeydown={(e) => e.key === 'Enter' && pick(d.id, d.key, 'deals')}>
+                    <td><span class="nm">{@render icon(d.id)}<span class="n" style:color={QUALITY_COLORS[d.it.quality]}>{d.name}</span></span></td>
+                    <td>{@render money(d.lowest)}</td>
+                    <td><Why>{@render money(d.worth)}{#snippet tip()}{@render worthTip(row)}{/snippet}</Why></td>
+                    <td><Why><span class="up">{pct(-d.under)}</span>{#snippet tip()}<span class="row"><span>{t('auction.deals.lowestNow')}</span><span>{@render money(d.lowest)}</span></span><span class="row"><span>{t(`auction.deals.worth.${dealKind}`)}</span><span>{@render money(d.worth)}</span></span>{/snippet}</Why></td>
+                    <td><Why>{num(d.pieces)}{#snippet tip()}{@render lotsTip(row)}{/snippet}</Why></td>
+                    <td><Why>{@render money(d.gain)}{#snippet tip()}{@render lotsTip(row)}{/snippet}</Why></td>
+                    <td class="sp">{#if sparks.snapshot === listing.snapshot && sparks.of[d.key]}{@render spark(sparks.of[d.key])}{/if}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            {#if !deals.length}<p class="none">{t('auction.deals.none')}</p>{/if}
+            {#if deals.length > most}<p class="none"><button class="btn" onclick={() => (most += SHOWN)}>{t('auction.browse.more', { count: num(Math.min(SHOWN, deals.length - most)), total: num(deals.length) })}</button></p>{/if}
           {/if}
         </div>
       {/if}
@@ -1164,6 +1247,9 @@
   }
   .tot.houses .seg {
     margin-left: 0;
+  }
+  .note.bad {
+    color: var(--objective);
   }
   /* The houses beside (M26-F3): green where it costs less than here, red where more. */
   .up {
