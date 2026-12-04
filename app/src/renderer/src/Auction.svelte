@@ -24,6 +24,8 @@
   import { around, clock, day, langTag, num, t, type Key } from '../../shared/i18n'
   import { frame, section } from './frame.svelte'
   import { chosen as clicked } from './item-tip.svelte'
+  import { kept } from './kept.svelte'
+  import { ahKeptFrom, houseKey, NO_KEPT, NO_SEARCH, RECENT_MAX, remember, sameSearch, saveSearch, toggleStar, type HouseKept, type Search } from '../../shared/ah-kept'
   // In panels (M20-F9): this is the search (the tools, the categories, the list); the page of an item, My items and Alerts
   // are sections of their own whose home is here, shown in place of the list as before, until a panel of the open
   // workspace holds them. Then the list stays, and what is chosen in it shows in that panel.
@@ -51,6 +53,48 @@
   const level = (v: string): number | undefined => (/^\d+$/.test(v.trim()) ? Number(v) : undefined)
   const filters = $derived({ typed, category, minLevel: level(minLevel), maxLevel: level(maxLevel), quality: quality === '' ? undefined : Number(quality), minPrice: priceOf(minPrice), maxPrice: priceOf(maxPrice) })
   const active = $derived([minLevel, maxLevel, quality, minPrice, maxPrice].filter((v) => v.trim() !== '').length)
+  // Saved searches, recent ones and favorites (M26-F8): this house's own, kept by the app from one start to the next.
+  const keptAh = kept('auction', ahKeptFrom)
+  const ours_ = $derived<HouseKept>((house && keptAh.value[houseKey(house)]) || NO_KEPT)
+  const change = (to: Partial<HouseKept>): void => {
+    if (house) keptAh.value = { ...keptAh.value, [houseKey(house)]: { ...ours_, ...to } }
+  }
+  const searchNow = $derived<Search>({ typed, category, minLevel, maxLevel, quality, minPrice, maxPrice })
+  const savedAs = $derived(ours_.saved.find((s) => sameSearch(s, searchNow)))
+  let naming = $state<string | null>(null) // the name of the search being saved, while it is typed
+  function saveNow(): void {
+    if (naming?.trim()) change({ saved: saveSearch(ours_.saved, naming, searchNow) })
+    naming = null
+  }
+  function restore(s: Search): void {
+    clearTimeout(still)
+    typed = s.typed
+    category = s.category
+    minLevel = s.minLevel
+    maxLevel = s.maxLevel
+    quality = s.quality
+    minPrice = s.minPrice
+    maxPrice = s.maxPrice
+    filtersOpen = [s.minLevel, s.maxLevel, s.quality, s.minPrice, s.maxPrice].some((v) => v.trim() !== '')
+    view = 'list'
+  }
+  // A search is recent after Enter, or once its text has stood still for a second and a half.
+  let still: ReturnType<typeof setTimeout> | undefined
+  const rememberNow = (): void => {
+    clearTimeout(still)
+    change({ recent: remember(ours_.recent, typed, Date.now()) })
+  }
+  $effect(() => {
+    void house
+    return () => clearTimeout(still) // typed at another house: recent there, not here
+  })
+  let allRecent = $state(false)
+  const ago = (at: number): string => {
+    const m = Math.max(0, Math.round((now - at) / 60_000))
+    return m < 60 ? t('auction.kept.minutes', { count: m }) : m < 2880 ? t('auction.kept.hours', { count: Math.round(m / 60) }) : t('auction.kept.days', { count: Math.round(m / 1440) })
+  }
+  const starred = (key: string): boolean => ours_.stars.includes(key)
+  const focusIt = (node: HTMLElement): void => node.focus()
   // A click on a heading sorts by its column; another turns it round. Names from A, numbers from the most.
   type Sort = { by: string; up: boolean } | null
   let browseSort = $state<Sort>(null), mineSort = $state<Sort>(null)
@@ -65,7 +109,7 @@
     return [...rows].sort((a, b) => (sort.up ? by(a, b) : by(b, a)))
   }
   const found = $derived(
-    order(search(items, filters), browseSort, (it, by) => (by === 'name' ? it.name : by === 'lowest' ? it.lowest : by === 'typical' ? Math.min(...it.kinds.map((k) => k.typical)) : by === 'available' ? it.available : by === 'beside' ? (lowAt(bw?.listing, it.kinds.map((k) => k.key)) ?? Infinity) / it.lowest : it.vendor)),
+    order(search(items, filters), browseSort, (it, by) => (by === 'star' ? Number(it.kinds.some((k) => starred(k.key))) : by === 'name' ? it.name : by === 'lowest' ? it.lowest : by === 'typical' ? Math.min(...it.kinds.map((k) => k.typical)) : by === 'available' ? it.available : by === 'beside' ? (lowAt(bw?.listing, it.kinds.map((k) => k.key)) ?? Infinity) / it.lowest : it.vendor)),
   )
   const SHOWN = 300 // rows drawn at once: more on asking
   let most = $state(SHOWN)
@@ -83,17 +127,17 @@
   let page = $state<{ id: number; key: string } | null>(null)
   // What the search shows in place of its list: the page of the item, My items or Alerts; the list again where that one is
   // in a panel of the open workspace.
-  // Other houses (M26-F3), Deals (M26-F4) and Crafting (M26-F5) are lists of the search, never panels of their own.
-  type View = 'list' | 'houses' | 'deals' | 'crafting' | 'item' | 'mine' | 'alerts'
+  // Other houses (M26-F3), Deals (M26-F4), Crafting (M26-F5) and Favorites (M26-F8) are lists of the search, never panels of their own.
+  type View = 'list' | 'houses' | 'deals' | 'crafting' | 'fav' | 'item' | 'mine' | 'alerts'
   let view = $state<View>('list')
   const out = (id: string): boolean => !frame.missing.includes(id)
-  const shown = $derived<View>(view === 'houses' || view === 'deals' || view === 'crafting' ? view : view === 'list' || out(view) ? 'list' : view)
+  const shown = $derived<View>(view === 'houses' || view === 'deals' || view === 'crafting' || view === 'fav' ? view : view === 'list' || out(view) ? 'list' : view)
   // An item chosen here, in My items, in Alerts or elsewhere (Bags, Inventory): its page in the Item panel if the open
   // workspace has one, else in the search instead of the list, with Back to where it was chosen.
   function pick(id: number, key: string, origin: View): void {
     page = { id, key }
     if (out('item')) return
-    from = origin === 'houses' || origin === 'deals' || origin === 'crafting' ? origin : origin === 'list' || origin === 'item' || out(origin) ? null : origin
+    from = origin === 'houses' || origin === 'deals' || origin === 'crafting' || origin === 'fav' ? origin : origin === 'list' || origin === 'item' || out(origin) ? null : origin
     view = 'item'
   }
   let taken = clicked.n
@@ -138,6 +182,33 @@
     void Promise.all(them.map((b) => window.twinmap.ahHistory([key], days, besides.indexOf(b)))).then((all) => !gone && (chartBeside = { key, of: them.map((b, i) => ({ k: b.house.side === 'N' ? 'bw' : 'other', name: nameOf(b.house), history: all[i]![key] ?? null })) }))
     return () => (gone = true)
   })
+
+  // Favorites (M26-F8): each kind starred, on sale or not, with how its lowest went in 24 hours and its typical in 7 days.
+  let favHistory = $state.raw<{ snapshot: string; of: Record<string, History> }>({ snapshot: '', of: {} })
+  $effect(() => {
+    const snapshot = listing?.snapshot ?? '', keys = shown === 'fav' ? ours_.stars : []
+    if (!snapshot || !keys.length) return
+    let gone = false
+    void window.twinmap.ahHistory(keys, 7).then((of) => !gone && (favHistory = { snapshot, of }))
+    return () => (gone = true)
+  })
+  let favSort = $state<Sort>(null)
+  const favRows = $derived(
+    order(
+      ours_.stars.map((key) => {
+        const id = Number.parseInt(key, 10), it = items.find((x) => x.id === id), k = it?.kinds.find((x) => x.key === key), f = facts[id], suffix = suffixOf(key, names)
+        const h = listing && favHistory.snapshot === listing.snapshot ? favHistory.of[key] : undefined
+        const first = h ? placed(h, '24h', listing!.snapshot)[0] : undefined, week = h ? placed(h, '7d', listing!.snapshot)[0] : undefined
+        return {
+          key, id, h, k, name: `${f?.[0] ?? t('auction.unknownItem', { id })}${suffix ? ` ${suffix}` : ''}`, quality: f?.[1] ?? 1,
+          day: k && first ? { then: first.low, at: first.at, now: k.lowest } : null,
+          week: k && week ? { then: week.typ, at: week.at, now: k.typical } : null,
+        }
+      }),
+      favSort,
+      (r, by) => (by === 'name' ? r.name : by === 'lowest' ? (r.k?.lowest ?? -1) : by === 'typical' ? (r.k?.typical ?? -1) : ((tr) => (tr ? tr.now / tr.then : -Infinity))(by === 'day' ? r.day : r.week)),
+    ),
+  )
 
   // The house chooser: asked for, or shown by itself when the house is not known.
   let choosing = $state(false)
@@ -241,8 +312,8 @@
   })
   const dayName = (d: string, last: boolean): string => (last ? t('auction.chart.today') : day(Date.parse(d), { day: 'numeric', month: 'short', timeZone: 'UTC' }))
   // My items (M18-F8): what the characters of this house hold, each kind at the price to put it up at (M26-F6).
-  let from = $state<'mine' | 'alerts' | 'houses' | 'deals' | 'crafting' | null>(null) // the page of an item was opened from there: Back goes there
-  const YOURS = { mine: (): string => t('auction.nav.mine'), alerts: (): string => t('auction.nav.alerts'), houses: (): string => t('auction.nav.otherHouses'), deals: (): string => t('auction.nav.deals'), crafting: (): string => t('auction.nav.crafting') }
+  let from = $state<'mine' | 'alerts' | 'houses' | 'deals' | 'crafting' | 'fav' | null>(null) // the page of an item was opened from there: Back goes there
+  const YOURS = { mine: (): string => t('auction.nav.mine'), alerts: (): string => t('auction.nav.alerts'), houses: (): string => t('auction.nav.otherHouses'), deals: (): string => t('auction.nav.deals'), crafting: (): string => t('auction.nav.crafting'), fav: (): string => t('auction.kept.favorites') }
   let where = $state<OwnedPlace | null>(null)
   // The word shown of a place: auction.place.<it>, auction.held.<it>. The place itself stays the identifier, for the filter and the sort.
   const PLACE = { Bags: 'bags', Bank: 'bank', Worn: 'worn' } as const
@@ -529,6 +600,12 @@
   {/if}
 {/snippet}
 
+<!-- The star of a kind (M26-F8): on, it is among the favorites of this house. -->
+{#snippet starOf(key: string)}
+  {@const on = starred(key)}
+  <button class="star" class:on aria-pressed={on} aria-label={t('auction.kept.star')} title={t('auction.kept.star')} onclick={(e) => (e.stopPropagation(), change({ stars: toggleStar(ours_.stars, key) }))}>{on ? '★' : '☆'}</button>
+{/snippet}
+
 {#snippet tree(list: Category[], depth: number)}
   {#each list as c (c.key)}
     <button class="cat" class:on={category === c.key} style:padding-left="{16 + depth * 16}px" onclick={() => ((category = category === c.key && !c.kids.length ? null : c.key), (view = 'list'))}>{c.name} <small>{c.n}</small></button>
@@ -593,7 +670,8 @@
       <div class="mid">
         <div class="head">
           {@render icon(it.id, true)}
-          <div><h2 style:color={QUALITY_COLORS[it.quality]}>{kindName(it, k)}</h2><span class="dim">{names.subs[`${it.cls}.${it.sub}`] ? `${names.classes[it.cls]} · ${names.subs[`${it.cls}.${it.sub}`]}` : typeOf(it.cls, it.sub)}{it.level ? ` · ${t('auction.page.requiresLevel', { level: it.level })}` : ''}{it.itemLevel ? ` · ${t('auction.page.itemLevel', { level: it.itemLevel })}` : ''}</span></div>
+          <div class="title"><h2 style:color={QUALITY_COLORS[it.quality]}>{kindName(it, k)}</h2><span class="dim">{names.subs[`${it.cls}.${it.sub}`] ? `${names.classes[it.cls]} · ${names.subs[`${it.cls}.${it.sub}`]}` : typeOf(it.cls, it.sub)}{it.level ? ` · ${t('auction.page.requiresLevel', { level: it.level })}` : ''}{it.itemLevel ? ` · ${t('auction.page.itemLevel', { level: it.itemLevel })}` : ''}</span></div>
+          {@render starOf(k.key)}
         </div>
         <div class="facts">
           <div><small>{t('auction.page.lowest')}</small><span>{@render money(k.lowest)}</span></div>
@@ -792,7 +870,7 @@
 
 <main class="surface" class:shut={sourceShut}>
   <div class="tools">
-    <span class="srch"><span class="glass"><Glyph name="search" /></span><input class="field" type="search" placeholder={t('auction.tools.searchPlaceholder')} aria-label={t('auction.tools.searchLabel')} bind:value={typed} oninput={() => view === 'item' && (view = 'list')} /></span>
+    <span class="srch"><span class="glass"><Glyph name="search" /></span><input class="field" type="search" placeholder={t('auction.tools.searchPlaceholder')} aria-label={t('auction.tools.searchLabel')} bind:value={typed} oninput={() => ((view === 'item' || view === 'fav') && (view = 'list'), clearTimeout(still), (still = setTimeout(rememberNow, 1500)))} onkeydown={(e) => e.key === 'Enter' && rememberNow()} /></span>
     <button class="btn" aria-pressed={filtersOpen} onclick={() => (filtersOpen = !filtersOpen)}>{active ? t('auction.tools.filtersOn', { count: active }) : t('auction.tools.filters')}</button>
     <span class="seg" role="group" aria-label={t('auction.tools.prices')}><button aria-pressed={!perStack} onclick={() => (perStack = false)}>{t('auction.tools.perUnit')}</button><button aria-pressed={perStack} onclick={() => (perStack = true)}>{t('auction.tools.perStack')}</button></span>
     <div class="house">
@@ -863,18 +941,44 @@
         <h4>{t('auction.nav.yours')}</h4>
         <button class="cat" class:on={shown === 'mine'} onclick={() => (view = 'mine')}>{t('auction.nav.mine')} <small>{owned.length}</small></button>
         <button class="cat" class:on={shown === 'alerts'} onclick={() => (view = 'alerts')}>{t('auction.nav.alerts')} <small>{here.length}</small></button>
+        <button class="cat" class:on={shown === 'fav'} onclick={() => (view = 'fav')}>★ {t('auction.kept.favorites')} <small>{ours_.stars.length}</small></button>
         <h4>{t('auction.nav.find')}</h4>
         <button class="cat" class:on={shown === 'deals'} onclick={() => (view = 'deals')}>{t('auction.nav.deals')}</button>
         <button class="cat" class:on={shown === 'crafting'} onclick={() => (view = 'crafting')}>{t('auction.nav.crafting')}</button>
         {#if besides.length}<button class="cat" class:on={shown === 'houses'} onclick={() => (view = 'houses')}>{t('auction.nav.otherHouses')}</button>{/if}
+        <h4>{t('auction.kept.saved')}</h4>
+        {#each ours_.saved as s (s.name)}
+          <div class="kept"><button class="cat" class:on={shown === 'list' && sameSearch(s, searchNow)} onclick={() => restore(s)}>{s.name}</button><button class="x" aria-label={t('auction.kept.unsave', { name: s.name })} title={t('auction.kept.unsave', { name: s.name })} onclick={() => change({ saved: ours_.saved.filter((x) => x !== s) })}><Glyph name="close" size={10} /></button></div>
+        {:else}
+          <p class="cat off">{t('auction.kept.noneSaved')}</p>
+        {/each}
+        <h4 class="split">{t('auction.kept.recent')}{#if ours_.recent.length}<button onclick={() => change({ recent: [] })}>{t('auction.kept.clear')}</button>{/if}</h4>
+        {#each ours_.recent.slice(0, allRecent ? RECENT_MAX : 6) as r (r.typed)}
+          <button class="cat" onclick={() => restore({ ...NO_SEARCH, typed: r.typed })}><span class="n">{r.typed}</span><small>{ago(r.at)}</small></button>
+        {:else}
+          <p class="cat off">{t('auction.kept.noneRecent')}</p>
+        {/each}
+        {#if ours_.recent.length > 6}<button class="cat dim" onclick={() => (allRecent = !allRecent)}>{allRecent ? t('auction.kept.fewerRecent') : t('auction.kept.allRecent', { count: ours_.recent.length })}</button>{/if}
         <h4>{t('auction.nav.categories')}</h4>
         <button class="cat" class:on={!category && shown === 'list'} onclick={() => ((category = null), (view = 'list'))}>{t('auction.nav.all')} <small>{items.length}</small></button>
         {@render tree(cats, 0)}
       </nav>
       {#if shown === 'list'}
         <div class="main">
+          {#if typed.trim() || category || active}
+            <div class="vbar">
+              <span class="dim">{t('auction.kept.found', { count: found.length })}</span>
+              {#if naming !== null}
+                <span class="save"><input class="field" aria-label={t('auction.kept.name')} placeholder={t('auction.kept.name')} bind:value={naming} use:focusIt onkeydown={(e) => (e.key === 'Enter' ? saveNow() : e.key === 'Escape' && (naming = null))} /><button class="btn" disabled={!naming.trim()} onclick={saveNow}>{t('auction.kept.save')}</button><button class="link" onclick={() => (naming = null)}>{t('auction.choose.cancel')}</button></span>
+              {:else if savedAs}
+                <span class="dim">★ {t('auction.kept.savedAs', { name: savedAs.name })}</span>
+              {:else}
+                <button class="btn" onclick={() => (naming = typed.trim() || category_(category).split(' · ').at(-1) || '')}>☆ {t('auction.kept.saveThis')}</button>
+              {/if}
+            </div>
+          {/if}
           <table class="list" use:columns={'ah-browse'}>
-            <thead><tr>{#each [['name', t('auction.browse.name'), true], ['lowest', t('auction.browse.lowest')], ['typical', t('auction.browse.typical')], ['available', t('auction.browse.available')], ['vendor', t('auction.browse.vendor')], ...(bw ? [['beside', t('auction.beside.blackwater'), true]] : [])] as [by, label, text] (by)}{@render head(by as string, label as string, browseSort, (s) => (browseSort = turn(s, by as string, !!text)))}{/each}<th>{t('auction.browse.hours')}</th></tr></thead>
+            <thead><tr>{#each [['name', t('auction.browse.name'), true], ['lowest', t('auction.browse.lowest')], ['typical', t('auction.browse.typical')], ['available', t('auction.browse.available')], ['vendor', t('auction.browse.vendor')], ...(bw ? [['beside', t('auction.beside.blackwater'), true]] : [])] as [by, label, text] (by)}{@render head(by as string, label as string, browseSort, (s) => (browseSort = turn(s, by as string, !!text)))}{/each}<th>{t('auction.browse.hours')}</th>{@render head('star', '★', browseSort, (s) => (browseSort = turn(s, 'star', false)))}</tr></thead>
             <tbody>
               {#each found.slice(0, most) as it (it.id)}
                 {@const many = it.kinds.length > 1}
@@ -887,10 +991,11 @@
                   <td>{@render money(it.vendor * times(it))}</td>
                   {#if bw}<td>{@render besideCell(it.kinds.map((x) => x.key), it.lowest, times(it))}</td>{/if}
                   <td class="sp">{#if sparks.snapshot === listing.snapshot && sparks.of[k.key]}{@render spark(sparks.of[k.key])}{/if}</td>
+                  <td class="st">{#if !many}{@render starOf(k.key)}{/if}</td>
                 </tr>
                 {#if many && open.has(it.id)}
                   {#each it.kinds as x (x.key)}
-                    <tr class="item kind" onclick={() => pick(it.id, x.key, 'list')}><td style:color={QUALITY_COLORS[it.quality]}>{x.suffix || t('auction.browse.plainRow')}{levelOf(it)}</td><td>{@render money(x.lowest * times(it))}</td><td>{@render money(x.typical * times(it))}</td><td>{num(x.available)}</td><td></td>{#if bw}<td>{@render besideCell([x.key], x.lowest, times(it))}</td>{/if}<td></td></tr>
+                    <tr class="item kind" onclick={() => pick(it.id, x.key, 'list')}><td style:color={QUALITY_COLORS[it.quality]}>{x.suffix || t('auction.browse.plainRow')}{levelOf(it)}</td><td>{@render money(x.lowest * times(it))}</td><td>{@render money(x.typical * times(it))}</td><td>{num(x.available)}</td><td></td>{#if bw}<td>{@render besideCell([x.key], x.lowest, times(it))}</td>{/if}<td></td><td class="st">{@render starOf(x.key)}</td></tr>
                   {/each}
                 {/if}
               {/each}
@@ -1025,6 +1130,28 @@
           {:else}
             <p class="none">{t('items.shopping.empty')}</p>
           {/if}
+        </div>
+      {/if}
+      {#if shown === 'fav'}
+        <div class="main">
+          <table class="list" use:columns={'ah-fav'}>
+            <thead><tr>{#each [['name', t('auction.browse.name'), true], ['lowest', t('auction.browse.lowest')], ['typical', t('auction.browse.typical')], ['day', t('auction.browse.hours')], ['week', t('auction.kept.days7')]] as [by, label, text] (by)}{@render head(by as string, label as string, favSort, (s) => (favSort = turn(s, by as string, !!text)))}{/each}<th>{t('auction.kept.lowest24')}</th><th></th></tr></thead>
+            <tbody>
+              {#each favRows as r (r.key)}
+                <tr class="item" data-key={r.key} onclick={() => pick(r.id, r.key, 'fav')}>
+                  <td><span class="nm">{@render icon(r.id)}<span class="n" style:color={QUALITY_COLORS[r.quality]}>{r.name}</span></span></td>
+                  <td>{#if r.k}{@render money(r.k.lowest)}{:else}<span class="off">{t('auction.beside.notOnSale')}</span>{/if}</td>
+                  <td>{#if r.k}{@render money(r.k.typical)}{/if}</td>
+                  <td>{@render trend(r.day, t('auction.mine.hoursTip'), r.day ? clock(Date.parse(r.day.at)) : '')}</td>
+                  <td>{@render trend(r.week, t('auction.mine.daysTip'), r.week ? dayName(r.week.at, false) : '')}</td>
+                  <td class="sp">{#if r.h}{@render spark(r.h)}{/if}</td>
+                  <td class="st">{@render starOf(r.key)}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          {#if !favRows.length}<p class="none">{t('auction.kept.none')}</p>{/if}
+          <p class="note pad">{t('auction.kept.note')}</p>
         </div>
       {/if}
     {/if}
@@ -1349,6 +1476,108 @@
   td.sp {
     padding-top: 0;
     padding-bottom: 0;
+  }
+  /* Saved searches, recent ones, favorites (M26-F8). */
+  .vbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 8px 18px;
+    border-bottom: 1px solid var(--bronze-900);
+  }
+  .save {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .save .field {
+    width: 180px;
+  }
+  .star {
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    font-size: 17px;
+    line-height: 1;
+    color: var(--text-off);
+    cursor: pointer;
+  }
+  .star:hover {
+    color: var(--text);
+  }
+  .star.on {
+    color: #ffd100;
+  }
+  td.st {
+    width: 30px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .head .title {
+    min-width: 0;
+  }
+  .head .star {
+    margin-left: auto;
+    font-size: 24px;
+  }
+  .kept {
+    display: flex;
+  }
+  .kept .cat {
+    min-width: 0;
+  }
+  .kept .x {
+    visibility: hidden;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 10px;
+    border: 0;
+    background: none;
+    color: var(--text-off);
+    cursor: pointer;
+  }
+  .kept:hover .x,
+  .kept .x:focus-visible {
+    visibility: visible;
+  }
+  .kept .x:hover {
+    color: var(--text);
+  }
+  .cat .n {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  p.cat {
+    margin: 0;
+    cursor: default;
+  }
+  p.cat:hover {
+    background: none;
+  }
+  .cat.off {
+    color: var(--text-off);
+  }
+  .cat.dim {
+    color: var(--text-dim);
+  }
+  .cats h4.split {
+    display: flex;
+    justify-content: space-between;
+  }
+  .cats h4 button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-off);
+    font: var(--t-small);
+    text-transform: none;
+    letter-spacing: 0;
+    cursor: pointer;
+  }
+  .cats h4 button:hover {
+    color: var(--text);
   }
   .more {
     color: var(--text-dim);

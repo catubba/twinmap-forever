@@ -79,6 +79,50 @@ export default {
     hours: { other: '{count} hours old' },
     days: { other: '{count} days old' },
   },
+  // Saved searches, recent ones and favorites (M26-F8): in the list on the left, over the list of the search, and the list Favorites.
+  kept: {
+    // In the list on the left, under auction.nav.alerts, after a star: the list of the items starred. Short.
+    favorites: 'Favorites',
+    // A heading in the list on the left, shown in capitals.
+    saved: 'Saved searches',
+    // Under auction.kept.saved, dimmed, while there are none.
+    noneSaved: 'None yet',
+    // Read aloud and on hover: the cross beside a saved search, that removes it. {name}: its name.
+    unsave: 'Remove {name}',
+    // A heading in the list on the left, shown in capitals: the last searches typed.
+    recent: 'Recent',
+    // A small button at the right of auction.kept.recent, that forgets them all. Very short.
+    clear: 'Clear',
+    // Under auction.kept.recent, dimmed, while there are none.
+    noneRecent: 'None',
+    // Under the first six recent searches, a line that shows them all. {count}: how many, up to 30.
+    allRecent: 'All {count}',
+    // In place of auction.kept.allRecent while they all show: back to six.
+    fewerRecent: 'Fewer',
+    // Dimmed at the right of a recent search: how long ago it was typed. {count}: a number. Very short.
+    minutes: { other: '{count} min' },
+    hours: { other: '{count} h' },
+    days: { one: '{count} day', other: '{count} days' },
+    // Over the list of the search, while text is typed or a category or a filter is on. {count}: how many items.
+    found: { one: '{count} item', other: '{count} items' },
+    // A button after an empty star, beside auction.kept.found.
+    saveThis: 'Save this search',
+    // The field for the name of the search being saved: inside it while it is empty, and read aloud.
+    name: 'Name of the search',
+    // A button after that field.
+    save: 'Save',
+    // In place of auction.kept.saveThis when the search on show is saved already, after a star. {name}: the name it was saved with.
+    savedAs: 'Saved as {name}',
+    // Read aloud and on hover: the star of an item, pressed while the item is a favorite.
+    star: 'Favorite',
+    // Columns of Favorites, in capitals: short. The one of the last 24 hours is auction.browse.hours.
+    days7: '7 days',
+    lowest24: 'Lowest, 24 hours',
+    // Under the list of Favorites while it is empty.
+    none: 'No favorites yet: a star on an item puts it here.',
+    // Under the list of Favorites.
+    note: 'A star on any item puts it here. Kept for this house.',
+  },
   // The row of filters below the bar, open with the Filters button.
   filters: {
     // Two fields for the level: {from} and {to} are the fields, in this order.
