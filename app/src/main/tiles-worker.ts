@@ -46,7 +46,7 @@ import { convertWorld, dropOtherBuilds, finished, ICONS_FOLDER, MAPS_FILE, PLACE
 
 // openmap: OpenMap's fills for the parchment, shipped beside the walking grid (scripts/import-openmap.js).
 const { gameFolder, base, nav, openmap } = workerData as { gameFolder: string; base: string; nav: string; openmap?: string }
-// The walking grid shipped with the app for a world, or null: Zephras Isle has none (M27).
+// The walking grid shipped with the app for a world, or null where it has none.
 const navOf = (continent: number): ReturnType<typeof navFrom> => {
   const file = join(nav, `nav${continent}.json`)
   return existsSync(file) ? navFrom(readFileSync(file, 'utf8')) : null

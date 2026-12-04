@@ -21,7 +21,8 @@ const LEVELS: Record<number, MapLevel> = { 1: 'world', 2: 'continent', 3: 'zone'
 
 /** The worlds the tiles come from (world.ts): 0 is the Eastern Kingdoms ("azeroth"), 1 is Kalimdor, 2991 is Zephras Isle. */
 export type Continent = (typeof WORLDS)[number]['continent']
-const drawn = (world: number): Continent | null => WORLDS.find((w) => w.continent === world)?.continent ?? null
+/** The world of the game's map number when Twinmap draws it, else null. */
+export const drawn = (world: number | undefined): Continent | null => WORLDS.find((w) => w.continent === world)?.continent ?? null
 
 export interface Rect { minX: number; minY: number; maxX: number; maxY: number }
 
