@@ -2,6 +2,7 @@
 // prices.twinmap.app has them (written every hour by server/prices/prices.ts), the game's
 // categories, the names of the kinds of an item, and the search over them.
 import type { ItemFacts } from './items'
+import type { Recipe } from './shopping'
 import { fold } from './search'
 import { readTable, type Table } from './wdc5'
 import { t } from './i18n'
@@ -771,6 +772,74 @@ export function dealsOf(kind: DealKind, items: AhItem[], listing: Listing, days:
     }
   }
   return out.sort((a, b) => b.gain - a.gain)
+}
+
+// Crafting (M26-F5, design/ui.md section 7): what a recipe costs, sells for and leaves. Each material at its lowest price
+// here, or from a vendor when that costs less; what is made at the lower of its lowest now and what it usually costs at
+// least (usualOf), after the 5% cut. Few on sale (under FEW_ON_SALE) and the price may not hold.
+
+// ponytail: a material counts as sold by vendors when at least this many of the character's side sell it (QuestieDB): one
+// alone is nearly always a stock that runs out (Lhara's herbs at the Darkmoon Faire, Vi'el's Gromsblood). A few herbs sold
+// in limited stock in several towns (Wild Steelbloom) still count; QuestieDB does not say how many a vendor has.
+export const VENDORS_AT_LEAST = 2
+/** Under this many on sale, what is made may not sell at that price. */
+export const FEW_ON_SALE = 5
+// ponytail: the recipes with a cooldown, by spell, written here (Mooncloth, Cured Rugged Hide, the transmutes of Classic and
+// Forever's Legionite) rather than read from the game's SpellCooldowns; a new one of Forever is added here.
+export const COOLDOWN_SPELLS = new Set([18560, 19047, 11479, 11480, 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 25146, 1317279])
+
+export interface Material {
+  item: number
+  n: number
+  /** One, at the lowest here or from a vendor; null where neither has it. */
+  each: number | null
+  from: 'ah' | 'vendor' | null
+}
+
+export interface Craft extends Recipe {
+  materials: Material[]
+  /** What the materials cost; null when one has no price. */
+  cost: number | null
+  lowest: number | null
+  usual: number | null
+  /** What one made sells for before the cut: the lower of lowest and usual. */
+  at: number | null
+  /** After the cut, for as many as it makes. */
+  sells: number | null
+  profit: number | null
+  onSale: number
+  cooldown: boolean
+}
+
+/** n of a material at its lowest here, or from a vendor when that costs less. vendor: what a vendor asks for one, null if none sells it. */
+export function materialOf(item: number, n: number, listing: Listing, vendor: (item: number) => number | null): Material {
+  const ah = lowestOf(listing, `${item}`) ?? null, v = vendor(item)
+  return v !== null && (ah === null || v < ah) ? { item, n, each: v, from: 'vendor' } : { item, n, each: ah, from: ah === null ? null : 'ah' }
+}
+
+/** A recipe's sums. usual: what a key usually costs at least. */
+export function craftOf(r: Recipe, listing: Listing, usual: (key: string) => number | null, vendor: (item: number) => number | null): Craft {
+  const materials = r.takes.map(([item, n]) => materialOf(item, n, listing, vendor))
+  const cost = materials.some((m) => m.each === null) ? null : materials.reduce((s, m) => s + m.n * m.each!, 0)
+  const lowest = lowestOf(listing, `${r.item}`) ?? null, u = usual(`${r.item}`)
+  const at = lowest === null ? null : u !== null && u < lowest ? u : lowest
+  const sells = at === null ? null : afterCut(at) * r.makes
+  const onSale = (listing.items[`${r.item}`] ?? []).reduce((n, [, q]) => n + q, 0)
+  return { ...r, materials, cost, lowest, usual: u, at, sells, profit: cost !== null && sells !== null ? sells - cost : null, onSale, cooldown: COOLDOWN_SPELLS.has(r.spell) }
+}
+
+/** n bought from the cheapest lots of a key: how many there were, the cost, and each lot taken as [price, how many]. */
+// ponytail: the same walk as buyN of M26-F7 (PR 440); one of the two goes once both are on m26.
+export function cheapestOf(listing: Listing | null | undefined, key: string, n: number): { got: number; cost: number; lots: [number, number][] } {
+  const out = { got: 0, cost: 0, lots: [] as [number, number][] }
+  for (const [p, q] of [...(listing?.items[key] ?? [])].sort((a, b) => a[0] - b[0])) {
+    if (out.got >= n) break
+    const take = Math.min(q, n - out.got)
+    out.got += take
+    out.cost += take * p
+    out.lots.push([p, take])
+  }
+  return out
 }
 
 // Alerts on prices (M18-F10): a character asks to be told when the lowest price of an item, or of

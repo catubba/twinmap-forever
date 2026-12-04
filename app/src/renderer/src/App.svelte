@@ -684,7 +684,7 @@
   <div class="sec" use:section={'professions'}><Professions {sheets} {shown} ready={mapReady} onadd={shown ? addToList : undefined} /></div>
   <div class="sec" use:section={'spellbook'}><Spellbook {sheets} {shown} ready={mapReady} /></div>
   <div class="sec" use:section={'talents'}><Talents {sheets} {shown} ready={mapReady} /></div>
-  <div class="sec" use:section={'search'}><Auction {house} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} /></div>
+  <div class="sec" use:section={'search'}><Auction {house} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></div>
 </div>
 {/if}
 

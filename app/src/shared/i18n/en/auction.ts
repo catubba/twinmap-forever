@@ -168,6 +168,8 @@ export default {
     otherHouses: 'Other houses',
     // Under auction.nav.find (M26-F4): what is on sale under what it is worth.
     deals: 'Deals',
+    // Under auction.nav.find (M26-F5): what the characters' recipes cost and leave, and their shopping lists.
+    crafting: 'Crafting',
   },
 
   // The page of an item.
@@ -507,6 +509,77 @@ export default {
     getting: 'Getting the last 7 days…',
     noDays: 'Some of the last 7 days could not be had: deals may be missing. Try again later.',
     none: 'Nothing is under it now.',
+  },
+
+  // The list Crafting (M26-F5): the recipes the characters know with what they cost and leave, and a shopping list with
+  // what is missing at the AH. Uses auction.deals.lowestNow, auction.deals.worth.usual, auction.deals.lot, auction.deals.noDays.
+  crafting: {
+    // The first of two tabs, short buttons side by side; the other is items.shopping.title.
+    recipes: 'Recipes',
+    // Read aloud: the buttons of the characters, each a first name (and, for the recipes, their professions).
+    who: 'Whose',
+    // The first of those buttons: the recipes of all of them.
+    everyone: 'All my characters',
+    // Under the tabs. {count}: how many recipes.
+    note: { one: 'Each material at its lowest here, or from a vendor when that costs less; what is made at its lowest, or what it usually costs if that is less, after the 5% cut. {count} recipe they know.', other: 'Each material at its lowest here, or from a vendor when that costs less; what is made at its lowest, or what it usually costs if that is less, after the 5% cut. {count} recipes they know.' },
+    // After auction.crafting.note or auction.crafting.listNote. {time}: an hour, 14:05.
+    prices: 'Prices of {time}.',
+    // The total over the shopping list, in capitals, small; a price under it.
+    missingAh: 'Missing, at the AH',
+    // The tip of that total, on top of a line for each missing material. {name}: a character's first name.
+    missingFor: 'What {name} is missing',
+    // Under the tabs of the shopping list. {name}: a character's first name.
+    listNote: 'What {name} is making, as on the shopping list: what is missing, bought from the cheapest lots or a vendor.',
+    // In place of the list while the last 7 days and the vendors are had.
+    getting: 'Working out the recipes…',
+    // The columns of the recipes, in capitals: short.
+    recipe: 'Recipe',
+    trade: 'Profession',
+    materialsCol: 'Materials',
+    sellsFor: 'Sells for',
+    profit: 'Profit',
+    margin: 'Margin',
+    onSale: 'On sale',
+    // A small tag after the name of a recipe made once every few days (Mooncloth, the transmutes), in capitals; then its tip.
+    cooldown: 'Cooldown',
+    cooldownTip: 'Made once every few days: this profit is not there every time.',
+    // After the name of a recipe, a button that shows its materials under it. {count}: how many materials.
+    materials: { one: '{count} material', other: '{count} materials' },
+    // In the column Materials when one of them is neither on sale nor sold by a vendor.
+    notAllOnSale: 'not all on sale',
+    // How many of an item: "2 × Silk Cloth". {count}: a number; {item}: an item's name.
+    times: '{count} × {item}',
+    // Under the column Sells for, on the line of a material. {price}: a price in coins.
+    each: '{price} each',
+    // The word after a material in a tip: it is bought from a vendor. Its tag in the lists is auction.mine.better.vendor.
+    vendor: 'vendor',
+    // The word after a material in a tip: it is bought at its lowest here.
+    lowest: 'lowest',
+    noRecipes: 'No recipe known yet: open the window of each profession in game once, and the addon reads them.',
+    // The columns of the shopping list, in capitals: short.
+    material: 'Material',
+    needed: 'Needed',
+    has: 'Has',
+    missing: 'Missing',
+    eachCol: 'Each',
+    cost: 'Cost',
+    // In the column Missing when nothing is.
+    ready: 'ready',
+    // The tip of the materials. {price}: a price in coins. Then a line for each material.
+    costTip: 'Materials: {price}',
+    // The tip of Sells for. {price}: a price in coins. Then lines, each before a price.
+    sellsTip: 'Sells for {price}',
+    theLower: 'The lower of the two',
+    // The last line of that tip, for a recipe that makes more than one (for one, auction.deals.afterCut). {count}: how many it makes.
+    afterCutFor: 'After the 5% cut, for the {count} made',
+    // In that tip, in orange, and the "!" next to the price says it. {count}: how many are on sale.
+    few: 'Only {count} on sale: this price may not hold.',
+    // The tip of a cost in the shopping list. {count}: how many are missing. Then a line for each lot (auction.deals.lot).
+    fromLots: '{count} from the cheapest lots',
+    // Under it, in orange, when fewer are on sale than are missing. {count}: how many are on sale.
+    onlyOnSale: 'Only {count} on sale',
+    // The tip of a cost bought from a vendor. {count}: how many; {price}: a price in coins.
+    fromVendor: '{count} from a vendor at {price} each',
   },
 
   // The line at the bottom of the tab, that Blizzard's terms ask for.
