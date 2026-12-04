@@ -641,7 +641,8 @@
       const html = `<span>${text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</span>`
       named.push({ tier, text, at, sizes: {}, marker: L.marker(at, { interactive: false, keyboard: false, icon: L.divIcon({ className: `place ${tier}`, html, iconSize: [0, 0] }) }).addTo(labels) })
     }
-    const zones = maps.filter((m) => m.level === 'zone' && m.continent === continent && m.rect)
+    // A map of no area owns no ground and names nothing (Zephras Isle's 2665, an older picture of the island).
+    const zones = maps.filter((m) => m.level === 'zone' && m.continent === continent && m.rect && m.area)
     // ponytail: a city is told from a region by the size of its map (Stormwind, the largest, is 2.0 million
     // square yards; Moonglade, the smallest region, 3.5). Read the kind of area from the game if a city ever outgrows this.
     for (const m of zones) if ((m.rect!.maxX - m.rect!.minX) * (m.rect!.maxY - m.rect!.minY) > CITY_UNDER) name('region', m.name, boundsOf(m).getCenter())
