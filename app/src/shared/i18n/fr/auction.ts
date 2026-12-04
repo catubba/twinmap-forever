@@ -421,6 +421,7 @@ export default {
   chart: {
     label24h: 'Prix sur les dernières 24 heures',
     label7d: 'Prix sur les 7 derniers jours',
+    label30d: 'Prix sur les 30 derniers jours',
     emptyHours: 'aucun prix encore collecté pour ces heures',
     emptyDays: 'aucun prix encore collecté pour ces jours',
     pointHour: '{time} : habituel {typical}, plus bas {lowest}, {count} en vente',
@@ -440,6 +441,7 @@ export default {
     range: 'Période du graphique',
     hours: '24 h',
     days: '7 jours',
+    days30: '30 jours',
     noteHours: 'Seuls les prix réellement collectés sont tracés : un point par heure. Les courbes s’allongent à partir de là.',
     noteDays: 'Seuls les prix réellement collectés sont tracés : un point par jour, le plus bas du jour et la moyenne de ses heures. Les courbes s’allongent à partir de là.',
     keys: 'Les flèches passent d’un point à l’autre, plus et moins zooment, Échap revient en arrière',

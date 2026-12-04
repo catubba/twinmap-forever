@@ -425,6 +425,7 @@ export default {
   chart: {
     label24h: 'Preise der letzten 24 Stunden',
     label7d: 'Preise der letzten 7 Tage',
+    label30d: 'Preise der letzten 30 Tage',
     emptyHours: 'für diese Stunden noch keine Preise gesammelt',
     emptyDays: 'für diese Tage noch keine Preise gesammelt',
     pointHour: '{time}: üblich {typical}, Tiefstpreis {lowest}, {count} im Angebot',
@@ -444,6 +445,7 @@ export default {
     range: 'Zeitraum des Diagramms',
     hours: '24 Std.',
     days: '7 Tage',
+    days30: '30 Tage',
     noteHours: 'Gezeichnet werden nur wirklich gesammelte Preise: ein Punkt pro Stunde. Von dort aus wachsen die Linien.',
     noteDays: 'Gezeichnet werden nur wirklich gesammelte Preise: ein Punkt pro Tag, der Tiefstpreis des Tages und das Mittel seiner Stunden. Von dort aus wachsen die Linien.',
     keys: 'Pfeiltasten springen von Punkt zu Punkt, Plus und Minus zoomen, Esc geht zurück',

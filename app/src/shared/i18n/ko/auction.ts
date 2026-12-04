@@ -432,6 +432,7 @@ export default {
   chart: {
     label24h: '최근 24시간 가격',
     label7d: '최근 7일 가격',
+    label30d: '최근 30일 가격',
     emptyHours: '이 시간대에는 아직 수집된 가격 없음',
     emptyDays: '이 날짜에는 아직 수집된 가격 없음',
     pointHour: '{time}: 보통 {typical}, 최저 {lowest}, 판매 중 {count}개',
@@ -451,6 +452,7 @@ export default {
     range: '차트 기간',
     hours: '24시간',
     days: '7일',
+    days30: '30일',
     noteHours: '실제로 수집한 가격만 표시합니다: 1시간에 한 점. 선은 여기서부터 이어집니다.',
     noteDays: '실제로 수집한 가격만 표시합니다: 하루에 한 점, 그날의 최저가와 시간별 평균. 선은 여기서부터 이어집니다.',
     keys: '화살표 키로 점 사이를 이동하고, 더하기와 빼기로 확대와 축소, Esc로 돌아갑니다',

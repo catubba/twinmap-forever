@@ -1,12 +1,12 @@
 <script lang="ts" module>
-  // Where the points of a history go: a slot an hour (24 hours) or a day (7 days), the last slot the
+  // Where the points of a history go: a slot an hour (24 hours) or a day (7 or 30 days), the last slot the
   // snapshot shown. Only points really collected, joined by one line across the slots with nothing between them.
   import type { History } from '../../shared/ah'
 
   export const HOUR = 3_600_000
   export const DAY = 86_400_000
-  /** The ranges of the chart and their slots. M26-F11 adds 30 days here, once the bucket keeps them. */
-  const SLOTS = { '24h': 24, '7d': 7 } as const
+  /** The ranges of the chart and their slots: 30 days since the bucket keeps them (M26-F11). */
+  const SLOTS = { '24h': 24, '7d': 7, '30d': 30 } as const
   export type Range = keyof typeof SLOTS
 
   export interface Placed {
@@ -31,7 +31,7 @@
 
 <script lang="ts">
   // The chart of the page of an item (M18-F9), read under the pointer (M26-F2, as approved on design/ah2/preview.html):
-  // typical and lowest price, how many on sale as bars, over 24 hours or 7 days. A vertical line and a box on the
+  // typical and lowest price, how many on sale as bars, over 24 hours, 7 or 30 days. A vertical line and a box on the
   // point nearest the pointer, the finger or the arrow keys; the legend turns a line off and on; dragging across
   // zooms in, a double click or ⟲ shows all of it. A spike on a few pieces stays out of the scale, drawn at the top.
   // The lowest of the houses beside (M26-F3) on the same chart, dashed: on at first, off from the legend.
@@ -41,8 +41,8 @@
   import { clock, day, num, t } from '../../shared/i18n'
 
   // others: the houses beside, Blackwater (k bw) and the other side (k other), with their history. bought: buying N, how many and up to what price.
-  let { history, others = [], bought = null, snapshot, now }: { history: History | null; others?: { k: string; name: string; history: History | null }[]; bought?: { count: number; price: number } | null; snapshot: string; now: number } = $props()
-  let range = $state<Range>('24h')
+  // range: bound by the page, which fetches the days the range shows.
+  let { history, others = [], bought = null, snapshot, now, range = $bindable('24h') }: { history: History | null; others?: { k: string; name: string; history: History | null }[]; bought?: { count: number; price: number } | null; snapshot: string; now: number; range?: Range } = $props()
   let zoom = $state<[number, number] | null>(null) // the first and last slot shown
   let hide = $state<Record<string, boolean>>({})
   let focus = $state<number | null>(null) // the slot of the point read
@@ -96,7 +96,7 @@
   const money = (c: number): string => coins(Math.round(c)).map(([n, coin]) => t(COIN[coin], { amount: n })).join(' ')
   const dayName = (ms: number): string => (new Date(ms).toISOString().slice(0, 10) === new Date(now).toISOString().slice(0, 10) ? t('auction.chart.today') : day(ms, { day: 'numeric', month: 'short', timeZone: 'UTC' }))
   const slotName = (i: number): string => (range === '24h' ? clock(Date.parse(snapshot) - (slots - 1 - i) * HOUR) : dayName(Date.parse(snapshot.slice(0, 10)) - (slots - 1 - i) * DAY))
-  const ticks = $derived(zoom ? [...new Set([0, 1, 2, 3, 4].map((g) => Math.round(from + ((to - from) * g) / 4)))] : range === '24h' ? [0, 6, 12, 18, 23] : [0, 2, 4, 6])
+  const ticks = $derived(zoom ? [...new Set([0, 1, 2, 3, 4].map((g) => Math.round(from + ((to - from) * g) / 4)))] : range === '24h' ? [0, 6, 12, 18, 23] : range === '7d' ? [0, 2, 4, 6] : [0, 7, 14, 21, 29])
   const said = (x: Placed): string =>
     range === '24h'
       ? t('auction.chart.pointHour', { time: clock(Date.parse(x.at)), typical: money(x.typ), lowest: money(x.low), count: num(x.n) })
@@ -163,7 +163,7 @@
   bind:clientWidth={width}
   tabindex="0"
   role="img"
-  aria-label="{range === '24h' ? t('auction.chart.label24h') : t('auction.chart.label7d')}. {t('auction.chart.keys')}"
+  aria-label="{t(range === '24h' ? 'auction.chart.label24h' : range === '7d' ? 'auction.chart.label7d' : 'auction.chart.label30d')}. {t('auction.chart.keys')}"
   onpointerdown={pressed}
   onpointermove={moved}
   onpointerup={released}
@@ -235,7 +235,7 @@
     <button title={t('auction.chart.zoomOut')} aria-label={t('auction.chart.zoomOut')} disabled={!zoom} onclick={() => zoomBy('out')}>−</button>
     <button title={t('auction.chart.showAll')} aria-label={t('auction.chart.showAll')} disabled={!zoom} onclick={() => (zoom = null)}>⟲</button>
   </span>
-  <span class="seg" role="group" aria-label={t('auction.chart.range')}><button aria-pressed={range === '24h'} onclick={() => pick('24h')}>{t('auction.chart.hours')}</button><button aria-pressed={range === '7d'} onclick={() => pick('7d')}>{t('auction.chart.days')}</button></span>
+  <span class="seg" role="group" aria-label={t('auction.chart.range')}><button aria-pressed={range === '24h'} onclick={() => pick('24h')}>{t('auction.chart.hours')}</button><button aria-pressed={range === '7d'} onclick={() => pick('7d')}>{t('auction.chart.days')}</button><button aria-pressed={range === '30d'} onclick={() => pick('30d')}>{t('auction.chart.days30')}</button></span>
 </div>
 <p class="note">
   {zoom ? t('auction.chart.zoomed', { from: slotName(from), to: slotName(to) }) : t('auction.chart.drag')}

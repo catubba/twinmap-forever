@@ -429,6 +429,7 @@ export default {
   chart: {
     label24h: '过去24小时的价格',
     label7d: '过去7天的价格',
+    label30d: '过去30天的价格',
     emptyHours: '这段时间尚未收集到价格',
     emptyDays: '这几天尚未收集到价格',
     pointHour: '{time}：常见价{typical}，最低价{lowest}，在售{count}件',
@@ -448,6 +449,7 @@ export default {
     range: '图表范围',
     hours: '24小时',
     days: '7天',
+    days30: '30天',
     noteHours: '只绘制实际收集到的价格：每小时一个点。曲线会从这里开始延伸。',
     noteDays: '只绘制实际收集到的价格：每天一个点，取当天最低价和各小时平均值。曲线会从这里开始延伸。',
     keys: '方向键在点之间移动，加号和减号放大缩小，Esc返回',
