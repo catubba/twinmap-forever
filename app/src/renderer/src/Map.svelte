@@ -72,7 +72,7 @@
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
   const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
-  const NAMES: Record<Continent, string> = { 0: t('map.continents.easternKingdoms'), 1: t('map.continents.kalimdor') }
+  const NAMES: Record<Continent, string> = { 0: t('map.continents.easternKingdoms'), 1: t('map.continents.kalimdor'), 2991: t('map.continents.zephras') }
   // Two cities lie wholly under a roof, though the game calls them outdoors (one can ride there).
   // Ironforge is always on the map from the inside: what is above it is bare mountain, and the
   // player looks for the city there. Undercity shows only from within, as a cave does: above it
@@ -641,7 +641,8 @@
       const html = `<span>${text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</span>`
       named.push({ tier, text, at, sizes: {}, marker: L.marker(at, { interactive: false, keyboard: false, icon: L.divIcon({ className: `place ${tier}`, html, iconSize: [0, 0] }) }).addTo(labels) })
     }
-    const zones = maps.filter((m) => m.level === 'zone' && m.continent === continent && m.rect)
+    // A map of no area owns no ground and names nothing (Zephras Isle's 2665, an older picture of the island).
+    const zones = maps.filter((m) => m.level === 'zone' && m.continent === continent && m.rect && m.area)
     // ponytail: a city is told from a region by the size of its map (Stormwind, the largest, is 2.0 million
     // square yards; Moonglade, the smallest region, 3.5). Read the kind of area from the game if a city ever outgrows this.
     for (const m of zones) if ((m.rect!.maxX - m.rect!.minX) * (m.rect!.maxY - m.rect!.minY) > CITY_UNDER) name('region', m.name, boundsOf(m).getCenter())
@@ -710,7 +711,8 @@
     writeNames()
     showCities()
     showCaves()
-    const whole = maps.find((m) => m.level === 'continent' && m.continent === which && m.parent !== 0)
+    // Zephras Isle has no map of a continent, only its zone's, which is the whole island.
+    const whole = maps.find((m) => m.level === 'continent' && m.continent === which && m.parent !== 0) ?? maps.find((m) => m.level === 'zone' && m.continent === which && m.parent !== 0)
     // At once: a zoom still running would end by putting this view back over whatever came after it.
     if (fit && whole?.rect) map.fitBounds(boundsOf(whole), { animate: false })
   }
@@ -1089,7 +1091,7 @@
     else if (!loose && !gliding && !map.getCenter().equals(here)) map.panTo(here, { animate: !still(), duration: 0.35 })
   }
 
-  // Where the character is on the map, or nothing: a place with no map, or one outside the two continents.
+  // Where the character is on the map, or nothing: a place with no map, or one outside the worlds the map draws.
   let placed = false
   let arriving: number | null = null // yards the 3D view showed when the character went into a dungeon, until its first place in it
   let under = '' // the buildings whose rooms are on show on a continent: the character is under their roof
@@ -2504,7 +2506,7 @@
         <button class="btn" aria-pressed={dungeonRoute} title={t(routesHere.some((r) => r.rough) ? 'map.corner.routeRoughTip' : 'map.corner.routeTip')} onclick={() => setDungeonRoute(!dungeonRoute)}>{t('map.corner.route')}</button>
       {/if}
     {/if}
-    {#each [1, 0] as const as which (which)}
+    {#each [1, 0, 2991] as const as which (which)}
       <button class="btn" aria-pressed={!inside && continent === which} onclick={() => choose(which)}>{NAMES[which]}</button>
     {/each}
     <button class="btn" aria-expanded={layersOpen} aria-controls="layers" title={t('map.layers.buttonTip')} onclick={() => (layersOpen = !layersOpen)}>{t('map.layers.button')}</button>
