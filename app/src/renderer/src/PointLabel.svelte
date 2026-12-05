@@ -12,6 +12,7 @@
   import { gone, pop } from './motion'
   import { TILES } from './web'
   import { t } from '../../shared/i18n'
+  import type { Wowhead } from '../../shared/wowhead'
 
   let {
     title,
@@ -36,6 +37,8 @@
     onclose,
     dungeons = [], // on a door: the dungeons and raids behind it whose maps the app has
     ondungeon,
+    wowhead, // its page on Wowhead (M28-F3): a link under the distance opens it
+    onwowhead,
   }: {
     title: string
     ring?: boolean
@@ -58,6 +61,8 @@
     onremove: () => void
     onclose: () => void
     dungeons?: { id: number; name: string; raid: boolean }[]
+    wowhead?: Wowhead
+    onwowhead?: (page: Wowhead) => void
     ondungeon?: (id: number) => void
   } = $props()
 
@@ -125,6 +130,7 @@
   {#each notes as note}<p>{note}</p>{/each}
   {#if where}<p class="dim">{where}</p>{/if}
   {#if way}<p>{t('map.label.far', { far: way.far, time: way.time })}</p>{/if}
+  {#if wowhead && onwowhead}<button class="wowhead" onclick={() => onwowhead(wowhead)}>{t('map.label.wowhead')}<Glyph name="outside" size={14} /></button>{/if}
   <!-- The maps behind a door, on a row of their own above the others: one is Dungeon Map, or Raid Map; several, a button each by its name. -->
   {#if dungeons.length}
     <div class="go maps">
@@ -246,6 +252,24 @@
   }
   .maps .btn {
     flex: 1;
+  }
+  /* Open on Wowhead: a link of the page, under the distance (chosen on the preview of M28-F1). */
+  .wowhead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 0 -2px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #7fb8f0;
+    font: 400 15px/19px var(--font);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .wowhead:hover {
+    color: #a9d1f7;
   }
   .close {
     position: absolute;

@@ -415,6 +415,11 @@ export function reach(panel: string): boolean {
   return i >= 0
 }
 
+/** A panel of the open workspace in front of its group: a tab behind comes forward (M28-F3, the Web panel asked to open a page). */
+export function front(id: string): void {
+  made[frame.open]?.dock.getGroupPanel(id)?.api.setActive()
+}
+
 /** Edit layout on or off: the open workspace unlocked (all of them, as they are opened), or locked again. */
 export function edit(on: boolean): void {
   if (on === frame.editing || !made.length) return

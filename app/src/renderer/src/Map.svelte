@@ -35,6 +35,8 @@
   import { boxOf, buildingsAt, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
+  import type { Wowhead } from '../../shared/wowhead'
+  import { openWowhead } from './wowhead.svelte'
   import { coins } from '../../shared/items'
   import { gatherColour, GATHER_SKILL, HERBS, iconOf, ORES, panelFor, serves, type FixedLayer, type FixedPin, type Travel } from '../../shared/services'
   import { pictureOfBlock, tileOfPicture } from '../../shared/pixels'
@@ -132,7 +134,7 @@
   const toggled = (list: string[], one: string, on: boolean): string[] => (on ? [...new Set([...list, one])] : list.filter((x) => x !== one))
   // The point the player clicked, with its label: in map units, and where that is in the map's box now.
   // pin: the same point as the game names it, a zone map and a place on it; none where no zone is.
-  let labelled = $state<{ units: Point; continent: Continent; title: string; where: string; spot: Point; box: Size; pin: { m: number; x: number; y: number } | null; plain?: boolean; notes?: string[]; dungeons?: { id: number; name: string; raid: boolean }[]; wing?: string; item?: number; npc?: FixedPin } | null>(null)
+  let labelled = $state<{ units: Point; continent: Continent; title: string; where: string; spot: Point; box: Size; pin: { m: number; x: number; y: number } | null; plain?: boolean; notes?: string[]; dungeons?: { id: number; name: string; raid: boolean }[]; wing?: string; item?: number; npc?: FixedPin; wowhead?: Wowhead } | null>(null)
   // A vendor or a trainer labelled: its panel opens at the top of the side panel (NpcPanel.svelte).
   // A trainer inside a dungeon clicked or found (dungeon-trainers.ts): its panel opens as for a pin of the world map, with no label.
   let insideNpc = $state<FixedPin | null>(null)
@@ -955,7 +957,7 @@
    * Takes the map to a place and opens the label on it: for a row chosen in the panel, for a
    * result of the search. zoom: how near to look, when the map is farther than that.
    */
-  export function goTo(to: { continent: Continent; at: Point; title: string; where?: string; zoom?: number; whole?: GameMap; dungeon?: { id: number; wing?: string; at?: Yards }; item?: number }): void {
+  export function goTo(to: { continent: Continent; at: Point; title: string; where?: string; zoom?: number; whole?: GameMap; dungeon?: { id: number; wing?: string; at?: Yards }; item?: number; wowhead?: Wowhead }): void {
     if (!map || !maps.length) return
     // Someone inside a dungeon: its map, on that place, and the panel of the trainer standing there. Where the app has
     // no rooms of the dungeon, its door on the world map.
@@ -992,6 +994,7 @@
       box: frameSize(),
       pin: found ? { m: found.zone.id, ...found.place } : null,
       ...(to.item && { item: to.item }), // an item found: its picture beside the name
+      ...(to.wowhead && { wowhead: to.wowhead }),
     }
     // A vendor or a trainer found, by its name or as the one who sells the item found: its panel opens as for a click on its pin.
     // The nearest to the place: in a town several vendors of one thing stand within a step of the map.
@@ -1668,6 +1671,7 @@
       // Under each quest, how far it is as the game words it, a line each as in the game's own tracker.
       const quests = p.quests.flatMap((quest) => [...(quest !== p.name ? [quest] : []), ...(p.objectives?.[quest] ?? []).map((o) => `- ${o.text}`)])
       labelPin(units, p.name, [p.kind ? t(`map.pins.objective.${p.kind}`) : t(`map.pins.quest.${p.type}`), ...quests], { zone, place: { x: p.x, y: p.y } })
+      if (labelled && p.wowhead) labelled.wowhead = { ...p.wowhead }
     }
     for (const { p, zone } of alone) {
       if (!zone.rect || p.type === 'objective') continue
@@ -1898,6 +1902,7 @@
           .on('click', () => {
             labelPin({ x: where.lng, y: -where.lat }, p.name, [...(p.sub ? [p.sub] : []), p.layers.map(layerName).join(', ')], { zone, place: { x: p.x, y: p.y } })
             if (labelled && p.npc) labelled.npc = { ...p }
+            if (labelled && p.npc) labelled.wowhead = { kind: 'npc', id: p.npc }
           })
           .addTo(fixedGroup)
       }
@@ -2505,6 +2510,8 @@
       onremove={() => setPins(removePin(myPins, savedIndex))}
       onclose={() => (labelled = null)}
       dungeons={labelled.dungeons}
+      wowhead={labelled.wowhead}
+      onwowhead={openWowhead}
       ondungeon={(id) => openDungeon(id, labelled?.wing)}
     />
   {/key}

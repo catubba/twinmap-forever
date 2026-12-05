@@ -162,6 +162,7 @@ export default {
   label: {
     pinName: 'Name der Markierung',
     far: '{far}, {time}',
+    wowhead: 'Auf Wowhead öffnen',
     dungeonMap: 'Dungeonkarte',
     raidMap: 'Schlachtzugskarte',
     send: 'Ins Spiel senden',
