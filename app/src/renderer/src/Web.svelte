@@ -4,8 +4,8 @@
   // the address, the star, the browser. Its page lives in a webview that never moves, because a webview moved in the
   // page loads its page again and the frame moves every panel's node (M28-F1): it waits in a layer over the window, laid
   // each time on the rectangle of its spot in the panel and hidden while the panel is not on show. Settings, the popups
-  // and the menus of the app go over it; while the layout is edited a picture of the page stands in its spot, so the
-  // drop zones of the frame show. On a phone the saved pages on the web are links, each opening in a tab of its own.
+  // and the menus of the app go over it; while a tab is dragged in Edit layout a picture of the page stands in its spot,
+  // so the drop zones of the frame show (the rest of Edit layout the page stays alive: it is browsed and resized). On a phone the saved pages on the web are links, each opening in a tab of its own.
   import { onMount, untrack } from 'svelte'
   import { t } from '../../shared/i18n'
   import { kindOf, nameFor, onTheWeb, typedUrl, WEB_PARTITION, webUrl, type WebKept, type WebPage } from '../../shared/web-pages'
@@ -44,8 +44,10 @@
   let menu = $state(false)
   let pagesButton: HTMLButtonElement | undefined = $state()
   let spot: HTMLDivElement | undefined = $state()
-  // The page as a picture, in its spot while the layout is edited.
+  // The page as a picture, in its spot while a tab or a block is dragged in Edit layout (M28-F4: a picture for the whole of
+  // Edit layout stayed as it was while the page went on to another address, and did not follow a new size).
   let picture = $state<string | null>(null)
+  let dragging = $state(false)
 
   let layer: HTMLDivElement | undefined
   let guest: Guest | undefined
@@ -164,12 +166,12 @@
     seen.observe(spot)
     return () => seen.disconnect()
   })
-  // Edit layout: the page as a picture, so the drop zones of the frame show over it.
+  // A drag in Edit layout: the page as a picture, so the drop zones of the frame show over it.
   $effect(() => {
-    if (!frame.editing || !at) return void (picture = null)
+    if (!frame.editing || !dragging || !at) return void (picture = null)
     const view = untrack(() => guest)
     void view?.capturePage().then((image) => {
-      if (frame.editing) picture = image.toDataURL()
+      if (frame.editing && dragging) picture = image.toDataURL()
     })
   })
 
@@ -193,9 +195,18 @@
 
   onMount(() => {
     const again = (): void => place()
+    const drag = (on: boolean) => (): void => void (dragging = on)
+    const start = drag(true), end = drag(false)
     addEventListener('resize', again)
+    // HTML5 drags of the page: the tabs of the frame and the handles of Now's blocks (a drag in the webview's own page stays there).
+    addEventListener('dragstart', start, true)
+    addEventListener('dragend', end, true)
+    addEventListener('drop', end, true)
     return () => {
       removeEventListener('resize', again)
+      removeEventListener('dragstart', start, true)
+      removeEventListener('dragend', end, true)
+      removeEventListener('drop', end, true)
       clearTimeout(keeping)
       layer?.remove()
     }
