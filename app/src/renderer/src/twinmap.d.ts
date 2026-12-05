@@ -52,8 +52,10 @@ declare global {
       lang: () => Promise<string>
       setLang: (code: string) => Promise<void>
       langAsked: (keep: string | null) => Promise<void>
-      theme: () => Promise<string>
+      look: () => Promise<import('../../shared/themes').Look | null>
       setTheme: (theme: string) => Promise<void>
+      setAccent: (accent: string) => Promise<void>
+      setDensity: (density: string) => Promise<void>
       newsSeen: () => Promise<void>
       zoomBy: (by: 1 | -1) => Promise<void>
       setLan: (on: boolean) => Promise<void>

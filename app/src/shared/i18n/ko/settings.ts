@@ -46,6 +46,22 @@ export default {
     soon: '다음 버전에서 테마가 더 추가됩니다',
   },
 
+  accent: {
+    label: '강조 색',
+    theme: '테마 기본',
+    faction: '내 진영',
+    class: '내 직업',
+    own: '다른 색',
+    hint: '제목, 열린 화면, 켜진 항목에 쓰입니다. 퀘스트, 목표, 서비스의 색은 그대로입니다.',
+  },
+
+  density: {
+    label: '밀도',
+    normal: '보통',
+    compact: '촘촘하게',
+    hint: '촘촘하게 하면 패널에 줄이 더 많이 보입니다. 줄과 제목이 낮아집니다.',
+  },
+
   mapLook: {
     label: '2D 지도',
     tiles: '미니맵',

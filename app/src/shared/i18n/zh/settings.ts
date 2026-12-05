@@ -47,6 +47,22 @@ export default {
     soon: '更多主题将在后续版本中推出',
   },
 
+  accent: {
+    label: '强调色',
+    theme: '主题默认',
+    faction: '我的阵营',
+    class: '我的职业',
+    own: '其他颜色',
+    hint: '用于标题、当前页面和已开启的项目。任务、目标和服务的颜色保持不变。',
+  },
+
+  density: {
+    label: '密度',
+    normal: '标准',
+    compact: '紧凑',
+    hint: '紧凑模式下面板能显示更多行：行和标题更矮。',
+  },
+
   mapLook: {
     label: '2D地图',
     tiles: '微缩地图',

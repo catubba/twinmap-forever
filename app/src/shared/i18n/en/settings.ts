@@ -69,6 +69,26 @@ export default {
     soon: 'More themes with the next versions',
   },
 
+  // In the tab Themes, under the cards (M29-F6): the accent over any theme. A subtitle; three words in pills (the
+  // theme's own accent, the colour of the side of the character shown, the colour of its class); round swatches and a
+  // picker of any colour, read aloud as Another colour; and the line under them.
+  accent: {
+    label: 'Accent colour',
+    theme: 'The theme\'s',
+    faction: 'My faction',
+    class: 'My class',
+    own: 'Another colour',
+    hint: 'Titles, the section on show and what is on. The colours of quests, objectives and services stay as they are.',
+  },
+
+  // Under the accent: a dropdown of how tall rows, titles of blocks and items of menus are, and the line under it.
+  density: {
+    label: 'Density',
+    normal: 'Normal',
+    compact: 'Compact',
+    hint: 'Compact fits more rows in a panel: lower rows and titles, less air.',
+  },
+
   // In Appearance, under the map's side: a dropdown, the 2D map drawn from the game's minimap pictures or as the game's
   // own world map, with the line under it. Minimap and World map as the game names them.
   mapLook: {

@@ -10,7 +10,7 @@ import { workspacesOf, type Workspaces } from '../shared/workspaces'
 import { questieFile } from './questie'
 import { shortestPathFolder } from './walk'
 import { GUIDE_FOLDERS } from '../shared/guide'
-import { DEFAULT_THEME, themeOf } from '../shared/themes'
+import { accentOf, DEFAULT_THEME, densityOf, themeOf } from '../shared/themes'
 
 const ADDONS = ['_forever_', 'Interface', 'AddOns']
 
@@ -47,6 +47,10 @@ export interface Settings {
   web?: WebKept
   /** The theme of the whole app (M29, shared/themes.ts); missing is the default. */
   theme?: string
+  /** The accent over the theme's (M29-F6): 'faction', 'class' or '#rrggbb'; missing is the theme's own. */
+  accent?: string
+  /** Compact rows (M29-F6); missing is normal. */
+  density?: 'compact'
 }
 
 /** The settings as they were saved; nothing where the file is missing or is not ours. */
@@ -54,7 +58,7 @@ export function readSettings(file: string): Settings {
   try {
     const read: unknown = JSON.parse(readFileSync(file, 'utf8'))
     if (typeof read !== 'object' || !read) return {}
-    const { gameFolder, setupDone, onTop, lan, lanCode, participate, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme } = read as Record<string, unknown>
+    const { gameFolder, setupDone, onTop, lan, lanCode, participate, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme, accent, density } = read as Record<string, unknown>
     const spaces = workspacesOf(workspaces), pages = webKeptOf(web)
     return {
       ...(typeof gameFolder === 'string' ? { gameFolder } : {}),
@@ -71,6 +75,8 @@ export function readSettings(file: string): Settings {
       ...(spaces ? { workspaces: spaces } : {}),
       ...(pages ? { web: pages } : {}),
       ...(themeOf(theme) !== DEFAULT_THEME ? { theme: themeOf(theme) } : {}),
+      ...(accentOf(accent) !== 'theme' ? { accent: accentOf(accent) } : {}),
+      ...(densityOf(density) === 'compact' ? { density: 'compact' as const } : {}),
     }
   } catch {
     return {}
@@ -141,5 +147,7 @@ export function setupStatus(gameFolder: string | null, settings: Settings, versi
     onTop: settings.onTop === true,
     participate: settings.participate ?? null,
     theme: settings.theme ?? DEFAULT_THEME,
+    accent: settings.accent ?? 'theme',
+    density: settings.density ?? 'normal',
   }
 }

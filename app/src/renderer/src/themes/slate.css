@@ -76,7 +76,7 @@
 
 /* The title of a block: small capitals in the accent over a hairline, a short bar of the accent before. */
 :root[data-theme='slate'] .band {
-  height: 30px;
+  height: calc(30px - var(--dense) * 5px);
   padding: 0 16px;
   font: var(--t-title);
   letter-spacing: 0.07em;

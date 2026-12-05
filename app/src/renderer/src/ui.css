@@ -64,7 +64,8 @@
   --bronze-300: #eacba4;
 
   /* Gold: the ivory of the mark, for titles and labels. The yellow of the game is kept for quests (--quest). The plate of the next stop is ivory too, with a bronze band. */
-  --gold: #eacba4;
+  --accent: #eacba4; /* the accent the player may change (M29-F6): the gold is made of it */
+  --gold: var(--accent);
   --gold-pale: #fff2dd;
   --plate-top: #fff2dd;
   --plate-mid: #eacba4;
@@ -240,7 +241,13 @@
 
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .85 0 0 0 0 .6 0 0 0 .24 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 
+  /* Density (M29-F6): 0 normal, 1 compact; the heights of rows, titles of blocks and items of menus are made of it. */
+  --dense: 0;
+
   caret-color: var(--gold);
+}
+:root[data-density='compact'] {
+  --dense: 1;
 }
 
 /* The page says its language (main.ts): Korean and Chinese get their fonts, the Latin letters and the numbers staying in
@@ -534,7 +541,7 @@ body {
 .band {
   display: flex;
   align-items: center;
-  height: 31px;
+  height: calc(31px - var(--dense) * 5px);
   margin: 0;
   padding: 0 16px 0 14px;
   font: var(--t-title);
@@ -576,7 +583,7 @@ body {
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 26px;
+  height: calc(26px - var(--dense) * 5px);
   padding: 0 16px;
   border: 0;
   background: none;
@@ -611,7 +618,7 @@ body {
   content: '';
   position: absolute;
   left: 5px;
-  top: 10px;
+  top: calc(10px - var(--dense) * 2.5px);
   width: 5px;
   height: 5px;
   rotate: 45deg;
@@ -626,7 +633,7 @@ body {
 }
 /* An objective under its quest. */
 .row.small {
-  height: 20px;
+  height: calc(20px - var(--dense) * 3px);
   padding-left: 28px;
   font: var(--t-small);
   color: var(--text-dim);
@@ -783,7 +790,7 @@ body {
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 26px;
+  height: calc(26px - var(--dense) * 4px);
   padding: 0 12px;
   border: 0;
   background: none;

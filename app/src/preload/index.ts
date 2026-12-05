@@ -4,6 +4,7 @@
 // game, to send it a route, to step ahead on that route, to move the guide open in the game, to fetch the prices of an auction house, and to set alerts on them. It says one: that its opening screen is drawn.
 import type { WebKept } from '../shared/web-pages'
 import type { Workspaces } from '../shared/workspaces'
+import type { Look } from '../shared/themes'
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Alert, DayLows, History, PricesTold } from '../shared/ah'
 import type { FeedbackSent, FeedbackWay } from '../shared/feedback'
@@ -121,9 +122,11 @@ contextBridge.exposeInMainWorld('twinmap', {
   lang: (): Promise<string> => ipcRenderer.invoke('lang'),
   setLang: (code: string): Promise<void> => ipcRenderer.invoke('set-lang', code),
   langAsked: (keep: string | null): Promise<void> => ipcRenderer.invoke('lang-asked', keep),
-  // The theme of the whole app (M29), asked as the page loads; and the player's choice of another.
-  theme: (): Promise<string> => ipcRenderer.invoke('theme'),
+  // The look of the whole app (M29): theme, accent and density, asked as the page loads; and the player's choices.
+  look: (): Promise<Look> => ipcRenderer.invoke('look'),
   setTheme: (theme: string): Promise<void> => ipcRenderer.invoke('set-theme', theme),
+  setAccent: (accent: string): Promise<void> => ipcRenderer.invoke('set-accent', accent),
+  setDensity: (density: string): Promise<void> => ipcRenderer.invoke('set-density', density),
   newsSeen: (): Promise<void> => ipcRenderer.invoke('news-seen'),
   // A step bigger (1) or smaller (-1): Ctrl and the wheel.
   zoomBy: (by: 1 | -1): Promise<void> => ipcRenderer.invoke('zoom-by', by),

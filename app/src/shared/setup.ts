@@ -39,6 +39,9 @@ export interface SetupStatus {
   lang?: string
   /** The theme of the whole app (M29, shared/themes.ts), chosen on the computer: a phone's page shows it too. */
   theme?: string
+  /** The accent over the theme's and the density (M29-F6, shared/themes.ts), chosen on the computer too. */
+  accent?: string
+  density?: 'normal' | 'compact'
   /** Every language planned, in its own words, and whether it can be had yet (shared/i18n, planned). */
   langs?: { code: string; name: string; soon: string; ready: boolean }[]
   /** The language the game is in (textLocale), or null when it is not known. */

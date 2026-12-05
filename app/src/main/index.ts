@@ -36,7 +36,7 @@ import type { Answer, Asked, Placed, Sources } from './questie-worker'
 import startQuestieWorker from './questie-worker?nodeWorker'
 import { sendSamples, startSamples } from './samples'
 import { langFor, langNow, offerAll, offered, planned, setLang, t } from '../shared/i18n'
-import { DEFAULT_THEME, themeOf } from '../shared/themes'
+import { accentOf, DEFAULT_THEME, densityOf, themeOf, type Look } from '../shared/themes'
 import { WEB_PARTITION, webKeptOf, webUrl } from '../shared/web-pages'
 import { workspacesOf } from '../shared/workspaces'
 import { addonHearsFonts, addonsFolder, askLangOf, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
@@ -684,7 +684,7 @@ function createWindow(): void {
   // The latest lines of the app's record, for the player to copy.
   asks('read-log', (): string => record.read())
   asks('lang', (): string => langNow())
-  asks('theme', (): string => settings.theme ?? DEFAULT_THEME)
+  asks('look', (): Look => ({ theme: settings.theme ?? DEFAULT_THEME, accent: settings.accent ?? 'theme', density: settings.density ?? 'normal' }))
   // What the player wrote in the Feedback window, sent when they press Send. TWINMAP_API, for trials, names another address.
   asks('send-feedback', (sent: unknown): Promise<string | null> => sendFeedback(sent, record.read, process.env.TWINMAP_API))
   // A conversion that failed is started again, from where it stopped: the cause may be gone (a full disk, a folder in use).
@@ -1056,6 +1056,20 @@ function createWindow(): void {
     const theme = themeOf(asked)
     if (theme === DEFAULT_THEME) delete settings.theme
     else settings.theme = theme
+    writeSettings(settingsFile, settings)
+    setup = lookSetup()
+  })
+  // The accent and the density over the theme (M29-F6), the same way; the theme's own and normal are not written.
+  ipcMain.handle('set-accent', (_event, asked: unknown) => {
+    const accent = accentOf(asked)
+    if (accent === 'theme') delete settings.accent
+    else settings.accent = accent
+    writeSettings(settingsFile, settings)
+    setup = lookSetup()
+  })
+  ipcMain.handle('set-density', (_event, asked: unknown) => {
+    if (densityOf(asked) === 'compact') settings.density = 'compact'
+    else delete settings.density
     writeSettings(settingsFile, settings)
     setup = lookSetup()
   })
