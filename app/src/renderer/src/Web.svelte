@@ -10,6 +10,7 @@
   import { t } from '../../shared/i18n'
   import { kindOf, nameFor, onTheWeb, typedUrl, WEB_PARTITION, webUrl, type WebKept, type WebPage } from '../../shared/web-pages'
   import { frame } from './frame.svelte'
+  import { webAsked } from './wowhead.svelte'
   import Glyph from './Glyph.svelte'
   import { inApp } from './web'
 
@@ -170,6 +171,15 @@
     void view?.capturePage().then((image) => {
       if (frame.editing) picture = image.toDataURL()
     })
+  })
+
+  // A page asked of the panel from elsewhere: Open on Wowhead (M28-F3).
+  let answered = 0
+  $effect(() => {
+    const { n, url } = webAsked
+    if (n === answered || !inApp) return
+    answered = n
+    untrack(() => open(webUrl(url)))
   })
 
   // The page open last, once the computer tells what was kept.

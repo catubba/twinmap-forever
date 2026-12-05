@@ -18,6 +18,7 @@
   import { columns } from './columns'
   import { untrack } from 'svelte'
   import Glyph from './Glyph.svelte'
+  import { openWowhead } from './wowhead.svelte'
   import Why from './Why.svelte'
   import { AUCTION } from '../../shared/workspaces'
   import { auctionsAt, myAuctions, standing } from '../../shared/ah-auctions'
@@ -660,9 +661,11 @@
   {/each}
 {/snippet}
 
-{#snippet findIt(name: string)}
+{#snippet findIt(name: string, id: number)}
   <h5>{t('auction.page.findInGame')}</h5>
   <div class="dim">{t('auction.page.quoted', { name })} · <button class="link" onclick={() => copy(name)}>{copied ? t('auction.page.copied') : t('auction.page.copy')}</button></div>
+  <!-- Open on Wowhead (M28-F3): the item's page, in the Web panel if the workspace has one. -->
+  <button class="wowhead" onclick={() => openWowhead({ kind: 'item', id })}>{t('map.label.wowhead')}<Glyph name="outside" size={14} /></button>
 {/snippet}
 
 <!-- The page of an item chosen that is not on sale here now, or with no prices yet: what the game and the sheets say of it. -->
@@ -676,7 +679,7 @@
     <p class="dim">{listing ? t('auction.page.notOnSale') : t('auction.wait.noPrices')}</p>
     <div class="facts"><div><small>{t('auction.page.vendorGives')}</small><span>{@render money(f?.[2])}</span></div></div>
     {@render holding(id, null)}
-    {#if f}{@render findIt(f[0])}{/if}
+    {#if f}{@render findIt(f[0], id)}{/if}
   </div>
 {/snippet}
 
@@ -790,7 +793,7 @@
           {/if}
           <div class="note">{who ? t('auction.page.checked') : t('auction.page.playFirst')}</div>
         </div>
-        {@render findIt(it.name)}
+        {@render findIt(it.name, it.id)}
       </div>
     </div>
   {:else}
@@ -1344,6 +1347,23 @@
   .field.sel {
     width: auto;
     padding: 0 4px;
+  }
+  .wowhead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #7fb8f0;
+    font: var(--t-body);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .wowhead:hover {
+    color: #a9d1f7;
   }
   .link {
     padding: 0;

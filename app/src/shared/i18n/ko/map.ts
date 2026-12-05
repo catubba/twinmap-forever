@@ -168,6 +168,7 @@ export default {
   label: {
     pinName: '핀 이름',
     far: '{far}, {time}',
+    wowhead: 'Wowhead에서 열기',
     dungeonMap: '던전 지도',
     raidMap: '공격대 지도',
     send: '게임으로 전송',

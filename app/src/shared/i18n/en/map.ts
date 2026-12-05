@@ -236,6 +236,9 @@ export default {
     pinName: 'Name of the pin',
     // A line of the label. {far}: one of map.way, as 260 yd north-east; {time}: map.way.onFoot.
     far: '{far}, {time}',
+    // A link under the distance (M28-F3), also on the page of an item: opens the page of the quest, the NPC, the object or the
+    // item on Wowhead, in the Web panel or the browser. Wowhead is the site's name, never translated.
+    wowhead: 'Open on Wowhead',
     // Buttons on the door of a dungeon or raid, opening its map. Short.
     dungeonMap: 'Dungeon Map',
     raidMap: 'Raid Map',
