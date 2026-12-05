@@ -71,9 +71,9 @@
   const inView = (list: Placed[]): Placed[] => list.filter((x) => x.i >= from && x.i <= to)
   const seen = $derived(inView(pts))
   const LINES = $derived<Line[]>([
-    { k: 'typ', name: t('auction.page.typical'), color: '#7fc8ff', w: 2.5, pts: seen, field: 'typ' },
-    { k: 'low', name: t('auction.page.lowest'), color: '#eacba4', w: 1.5, pts: seen, field: 'low' },
-    ...others.map((o): Line => ({ k: o.k, name: o.name, color: o.k === 'bw' ? '#7ddc7a' : '#ff8a7a', w: 1.5, dash: o.k === 'bw' ? '5 3' : '2 3', pts: inView(placed(o.history, range, snapshot)), field: 'low' })),
+    { k: 'typ', name: t('auction.page.typical'), color: 'var(--service)', w: 2.5, pts: seen, field: 'typ' },
+    { k: 'low', name: t('auction.page.lowest'), color: 'var(--gold)', w: 1.5, pts: seen, field: 'low' },
+    ...others.map((o): Line => ({ k: o.k, name: o.name, color: o.k === 'bw' ? 'var(--chart-blackwater)' : 'var(--chart-other)', w: 1.5, dash: o.k === 'bw' ? '5 3' : '2 3', pts: inView(placed(o.history, range, snapshot)), field: 'low' })),
   ])
   const lines = $derived(LINES.filter((l) => !hide[l.k]))
   const scale = $derived(priceScale(lines.flatMap((l) => l.pts.map((x) => x[l.field]))))
@@ -176,40 +176,40 @@
   <svg viewBox="0 0 {W} {H}" height={H}>
     {#if scale.hi}
       {#each Array.from({ length: scale.hi / scale.step + 1 }, (_, g) => g * scale.step) as v (v)}
-        <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#ffffff12" />
-        <text x={L - 6} y={Y(v) + 4} fill="#b9a88c" font-size="11" text-anchor="end">{short(v)}</text>
+        <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} style:stroke="var(--chart-grid)" />
+        <text x={L - 6} y={Y(v) + 4} style:fill="var(--text-dim)" font-size="11" text-anchor="end">{short(v)}</text>
       {/each}
     {/if}
     {#if emptyTo > L + 20}
-      <rect x={L} y={T} width={emptyTo - L} height={BOTTOM - T} fill="#ffffff05" />
-      {#if emptyTo - L > 250}<text x={(L + emptyTo) / 2} y={(T + BOTTOM) / 2} fill="#7d705c" font-size="12" text-anchor="middle">{range === '24h' ? t('auction.chart.emptyHours') : t('auction.chart.emptyDays')}</text>{/if}
+      <rect x={L} y={T} width={emptyTo - L} height={BOTTOM - T} style:fill="var(--chart-empty)" />
+      {#if emptyTo - L > 250}<text x={(L + emptyTo) / 2} y={(T + BOTTOM) / 2} style:fill="var(--text-off)" font-size="12" text-anchor="middle">{range === '24h' ? t('auction.chart.emptyHours') : t('auction.chart.emptyDays')}</text>{/if}
     {/if}
     {#each seen as x (x.i)}
       {@const bar = (x.n / most) * BARS}
       {@const bw = Math.max(2, Math.min(12, (W - L - R) / (to - from + 1) - 3))}
-      <rect x={X(x.i) - bw / 2} y={H - AX - bar} width={bw} height={bar} fill={focus === x.i ? '#8a7259' : '#4e4033'} />
-      {#if focus === x.i}<text x={X(x.i)} y={H - AX - bar - 3} fill="#e8d7b5" font-size="11" text-anchor="middle">{num(x.n)}</text>{/if}
+      <rect x={X(x.i) - bw / 2} y={H - AX - bar} width={bw} height={bar} style:fill={focus === x.i ? 'var(--chart-bar-on)' : 'var(--stone-500)'} />
+      {#if focus === x.i}<text x={X(x.i)} y={H - AX - bar - 3} style:fill="var(--chart-bar-label)" font-size="11" text-anchor="middle">{num(x.n)}</text>{/if}
     {/each}
     {#each lines as { k, field, color, w, dash, pts } (k)}
-      {#if pts.length > 1}<polyline fill="none" stroke={color} stroke-width={w} stroke-dasharray={dash} stroke-linejoin="round" points={pts.map((x) => `${X(x.i)},${Y(x[field])}`).join(' ')} />{/if}
+      {#if pts.length > 1}<polyline fill="none" style:stroke={color} stroke-width={w} stroke-dasharray={dash} stroke-linejoin="round" points={pts.map((x) => `${X(x.i)},${Y(x[field])}`).join(' ')} />{/if}
       {#each pts as x (x.i)}
-        {#if !above(x[field])}<circle class={k} cx={X(x.i)} cy={Y(x[field])} r={focus === x.i ? w + 2.5 : dash ? w : w + 1} fill={color} data-at={x.at} data-low={x.low} data-typ={x.typ} data-n={x.n} />{/if}
+        {#if !above(x[field])}<circle class={k} cx={X(x.i)} cy={Y(x[field])} r={focus === x.i ? w + 2.5 : dash ? w : w + 1} style:fill={color} data-at={x.at} data-low={x.low} data-typ={x.typ} data-n={x.n} />{/if}
       {/each}
     {/each}
     {#each peaks as p (`${p.k}${p.i}`)}
-      <path class="peak" d="M{X(p.i) - 5} {T + 7} L{X(p.i)} {T} L{X(p.i) + 5} {T + 7}Z" fill={p.color} data-v={p.v} />
-      {#if p.written}<text x={X(p.i)} y={T + 19} fill={p.color} font-size="10.5" text-anchor="middle" paint-order="stroke" stroke="#0c0a08" stroke-width="3">{short(p.v)}</text>{/if}
+      <path class="peak" d="M{X(p.i) - 5} {T + 7} L{X(p.i)} {T} L{X(p.i) + 5} {T + 7}Z" style:fill={p.color} data-v={p.v} />
+      {#if p.written}<text x={X(p.i)} y={T + 19} style:fill={p.color} font-size="10.5" text-anchor="middle" paint-order="stroke" style:stroke="var(--stone-950)" stroke-width="3">{short(p.v)}</text>{/if}
     {/each}
     {#each ticks as i (i)}
-      <text x={X(i)} y={H - 5} fill="#b9a88c" font-size="11" text-anchor={i === to ? 'end' : i === from && zoom ? 'start' : 'middle'}>{slotName(i)}</text>
+      <text x={X(i)} y={H - 5} style:fill="var(--text-dim)" font-size="11" text-anchor={i === to ? 'end' : i === from && zoom ? 'start' : 'middle'}>{slotName(i)}</text>
     {/each}
     {#if bought && scale.hi}
       {@const y = Y(bought.price)}
-      <line class="bought" x1={L} x2={W - R} y1={y} y2={y} stroke="#ffd100" stroke-dasharray="6 4" stroke-width="1.2" data-price={bought.price} />
-      <text x={L + 6} y={y < T + 16 ? y + 15 : y - 5} fill="#ffd100" font-size="11.5" paint-order="stroke" stroke="#0c0a08" stroke-width="4">{t('auction.chart.bought', { count: num(bought.count), price: short(bought.price) })}{above(bought.price) ? ' ▲' : ''}</text>
+      <line class="bought" x1={L} x2={W - R} y1={y} y2={y} style:stroke="var(--quest)" stroke-dasharray="6 4" stroke-width="1.2" data-price={bought.price} />
+      <text x={L + 6} y={y < T + 16 ? y + 15 : y - 5} style:fill="var(--quest)" font-size="11.5" paint-order="stroke" style:stroke="var(--stone-950)" stroke-width="4">{t('auction.chart.bought', { count: num(bought.count), price: short(bought.price) })}{above(bought.price) ? ' ▲' : ''}</text>
     {/if}
-    {#if at}<line x1={X(at.i)} x2={X(at.i)} y1={T} y2={H - AX} stroke="#fff2dd" stroke-opacity=".55" />{/if}
-    {#if sel}<rect x={Math.min(...sel)} y={T} width={Math.abs(sel[1] - sel[0])} height={H - AX - T} fill="#7fc8ff22" stroke="#7fc8ff88" />{/if}
+    {#if at}<line x1={X(at.i)} x2={X(at.i)} y1={T} y2={H - AX} style:stroke="var(--gold-pale)" stroke-opacity=".55" />{/if}
+    {#if sel}<rect x={Math.min(...sel)} y={T} width={Math.abs(sel[1] - sel[0])} height={H - AX - T} style:fill="var(--service-22)" style:stroke="var(--service-88)" />{/if}
   </svg>
   {#if at}
     {@const x = X(at.i)}
@@ -337,7 +337,7 @@
   }
   .bars i {
     height: 8px;
-    background: #4e4033;
+    background: var(--stone-500);
   }
   .zoom {
     display: inline-flex;
@@ -382,6 +382,6 @@
     font: var(--t-small);
   }
   .peaks {
-    color: #eacba4;
+    color: var(--gold);
   }
 </style>

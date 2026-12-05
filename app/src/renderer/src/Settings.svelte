@@ -308,7 +308,7 @@
     height: min(640px, calc(100vh - 32px));
     padding: 0;
     border: 1px solid var(--bronze-600);
-    box-shadow: 0 0 0 1px #000, 0 12px 40px #000c;
+    box-shadow: 0 0 0 1px var(--ink), 0 12px 40px var(--shade-cc);
     overflow: hidden;
     color: var(--text);
   }
@@ -317,7 +317,7 @@
     grid-template-columns: auto minmax(0, 1fr);
   }
   dialog::backdrop {
-    background: #000a;
+    background: var(--shade-aa);
   }
   nav {
     display: flex;
@@ -325,15 +325,15 @@
     gap: 2px;
     min-width: 0;
     padding: 16px 8px;
-    border-right: 1px solid #0008;
-    background: #0003;
+    border-right: 1px solid var(--shade-88);
+    background: var(--shade-33);
     overflow-y: auto;
   }
   h1 {
     margin: 0 12px 14px;
     font: var(--t-title);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   nav button {
     display: flex;
@@ -351,11 +351,11 @@
   }
   nav button:hover {
     color: var(--text);
-    background: #ffffff08;
+    background: var(--glint-08);
   }
   nav button.on {
     border-left-color: var(--gold);
-    background: #ffffff0d;
+    background: var(--glint-0d);
     color: var(--gold);
   }
   .x {
@@ -466,8 +466,8 @@
     flex: none;
     width: 104px;
     height: 104px;
-    background: #fff;
-    fill: #000;
+    background: var(--white);
+    fill: var(--ink);
     shape-rendering: crispEdges;
   }
   .address {
@@ -495,7 +495,7 @@
     min-height: 36px;
   }
   .found div + div {
-    box-shadow: inset 0 1px 0 #ffffff12;
+    box-shadow: inset 0 1px 0 var(--glint-12);
   }
   .found dt {
     display: flex;
@@ -519,7 +519,7 @@
     margin-right: 2px;
     border-radius: 50%;
     background: var(--done);
-    box-shadow: 0 0 0 1px #000;
+    box-shadow: 0 0 0 1px var(--ink);
   }
   .found i.off {
     background: var(--text-off);
@@ -560,7 +560,7 @@
     padding: 0;
   }
   .field.colour::-webkit-color-swatch {
-    border: 1px solid #000;
+    border: 1px solid var(--ink);
     border-radius: 2px;
   }
   kbd {
@@ -570,8 +570,8 @@
     background: linear-gradient(var(--stone-500), var(--stone-700));
     box-shadow:
       0 0 0 1px var(--bronze-600),
-      0 0 0 2px #000,
-      inset 0 1px 0 #ffffff2e;
+      0 0 0 2px var(--ink),
+      inset 0 1px 0 var(--glint-2e);
     font: 500 13px/20px var(--font);
     color: var(--gold);
     text-align: center;
@@ -599,7 +599,7 @@
     text-wrap: pretty;
   }
   details details {
-    box-shadow: inset 0 -1px 0 #ffffff14;
+    box-shadow: inset 0 -1px 0 var(--glint-14);
     color: var(--text);
   }
   summary {
@@ -615,7 +615,7 @@
     color: var(--gold);
   }
   summary:hover {
-    background-color: #ffffff0f;
+    background-color: var(--glint-0f);
   }
   summary span,
   .dim {

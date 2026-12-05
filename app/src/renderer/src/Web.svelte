@@ -439,7 +439,7 @@
   .tab.on {
     color: var(--gold);
     border-color: var(--bronze-500);
-    background: linear-gradient(#3a2f26, #211b16);
+    background: linear-gradient(var(--tab-top), var(--stone-800));
   }
   .tab:focus-visible {
     outline: 2px solid var(--gold);
@@ -472,7 +472,7 @@
   }
   .tab .x:hover {
     color: var(--text);
-    background: #ffffff14;
+    background: var(--glint-14);
   }
   .plus {
     width: 28px;
@@ -507,7 +507,7 @@
   .bar button:hover:not(:disabled),
   .bar button.on {
     color: var(--gold);
-    background: #ffffff10;
+    background: var(--glint-10);
   }
   .bar button:disabled {
     opacity: 0.4;
@@ -537,7 +537,7 @@
     padding: 0 9px;
     border: 1px solid var(--bronze-700) !important;
     border-radius: 4px;
-    background: #0009 !important;
+    background: var(--shade-99) !important;
     color: var(--text) !important;
     font: 400 14px/18px var(--font);
   }
@@ -578,7 +578,7 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    background: #fff;
+    background: var(--white);
   }
   .spot img {
     display: block;
@@ -603,7 +603,7 @@
     margin: 0;
     font: 400 22px/26px var(--display);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   .empty h4 {
     margin: 6px 0 0;
@@ -667,8 +667,8 @@
     border-radius: 7px;
     background: var(--grain), var(--float);
     box-shadow:
-      0 0 0 1px #000,
-      0 6px 16px #000000b3;
+      0 0 0 1px var(--ink),
+      0 6px 16px var(--shade-b3);
   }
   .menu button {
     padding: 6px 8px;
@@ -676,7 +676,7 @@
   }
   .menu button:hover,
   .menu button.on {
-    background: #ffffff14;
+    background: var(--glint-14);
     color: var(--gold);
   }
   .menu hr {
@@ -690,7 +690,7 @@
     position: fixed;
     z-index: 5;
     display: none;
-    background: #fff;
+    background: var(--white);
   }
   :global(.web-layer > webview) {
     position: absolute;
