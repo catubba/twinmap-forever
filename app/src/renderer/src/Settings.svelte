@@ -19,6 +19,8 @@
   import { cardMemory, COSTS, DENSITY_NAMES, graphics, setGraphics } from './graphics.svelte'
   import { QUALITIES, QUALITY_NAMES, qualityOf, type Quality } from '../../shared/quality'
   import { around, langNow, metresOn, metricOffered, num, t, type Key } from '../../shared/i18n'
+  import { DEFAULT_THEME } from '../../shared/themes'
+  import { showTheme, themeName, THEMES, THEME_PICTURES } from './themes'
 
   let { setup, tiles, onback, onfirstrun, onfeedback, onnews }: { setup: SetupStatus; tiles: TilesStatus | null; onback: () => void; onfirstrun: () => void; onfeedback: () => void; onnews: () => void } = $props()
 
@@ -48,6 +50,22 @@
   const pick = (key: Cat): void => {
     cat = key
     sessionStorage.setItem('settings', key)
+  }
+  // Appearance in two tabs (M29-F4): the map's choices, and the themes of the whole app; the tab chosen is kept for the
+  // session. A phone has the map's alone: the theme is chosen on the computer.
+  type Look = 'map' | 'themes'
+  let look = $state<Look>(inApp && sessionStorage.getItem('appearance') === 'themes' ? 'themes' : 'map')
+  const lookAt = (to: Look): void => {
+    look = to
+    sessionStorage.setItem('appearance', to)
+  }
+  // The theme on show: one picked here at once, before the app tells it back; the app's otherwise.
+  let pickedTheme = $state<string | null>(null)
+  const themeOn = $derived(pickedTheme ?? setup.theme ?? DEFAULT_THEME)
+  const useTheme = (name: string): void => {
+    pickedTheme = name
+    showTheme(name)
+    void window.twinmap.setTheme(name)
   }
 
   const parties = thirdParties(licences)
@@ -125,6 +143,26 @@
         <label class="choice"><input type="checkbox" class="check" checked={setup.onTop} onchange={(e) => window.twinmap.setOnTop(e.currentTarget.checked)} />{t('settings.window.onTop')}</label>
       {/if}
     {:else if cat === 'appearance'}
+      {#if inApp}
+        <div class="tabs" role="tablist" aria-label={t('settings.categories.appearance')}>
+          <button role="tab" aria-selected={look === 'map'} class:on={look === 'map'} onclick={() => lookAt('map')}>{t('settings.appearanceTabs.map')}</button>
+          <button role="tab" aria-selected={look === 'themes'} class:on={look === 'themes'} onclick={() => lookAt('themes')}>{t('settings.appearanceTabs.themes')}</button>
+        </div>
+      {/if}
+      {#if look === 'themes'}
+        <!-- The themes of the whole app (M29): a card each, with a picture of the app in it; the one on show has the edge and the tick. -->
+        <div class="themes" role="radiogroup" aria-label={t('settings.appearanceTabs.themes')}>
+          {#each THEMES as name (name)}
+            <button class="theme" class:on={themeOn === name} role="radio" aria-checked={themeOn === name} onclick={() => useTheme(name)}>
+              <img src={THEME_PICTURES[name]} alt="" width="560" height="350" loading="lazy" />
+              {#if themeOn === name}<span class="tick"><Glyph name="check" size={14} /></span>{/if}
+              <b>{themeName(name)}</b>
+              <small>{t(`settings.themes.lines.${name}` as Key)}</small>
+            </button>
+          {/each}
+          <p class="theme soon">{t('settings.themes.soon')}</p>
+        </div>
+      {:else}
       <!-- The side of the map holds only where a workspace lays the map and Now side by side as at first (frame.svelte.ts). -->
       <div class="setting">
         <label class="choice">{t('settings.layout.label')} <select class="field size" disabled={!layout.sided} value={layout.mapRight ? 'right' : 'left'} onchange={(e) => setMapRight(e.currentTarget.value === 'right')}><option value="left">{t('settings.layout.left')}</option><option value="right">{t('settings.layout.right')}</option></select></label>
@@ -155,6 +193,7 @@
         <label class="choice">{t('settings.objectives.label')} <select class="field size" value={objectives.look} onchange={(e) => setObjectiveLook(e.currentTarget.value as typeof objectives.look)}>{#each objectiveLooks as look (look)}<option value={look}>{t(`settings.objectives.${look}`)}</option>{/each}</select></label>
         <p class="hint">{t('settings.objectives.hint')}</p>
       </div>
+      {/if}
     {:else if cat === 'graphics'}
       <!-- Quality (M23-F34): sets the switches under it at once; one of them changed makes it Custom, which is not chosen. -->
       <div class="setting">
@@ -383,6 +422,90 @@
     margin: 0 32px 0 0;
     font: var(--t-title);
     color: var(--gold);
+  }
+  /* The tabs of Appearance (M29-F4): words on a line, the one on show over a bar of gold. */
+  .tabs {
+    display: flex;
+    gap: 20px;
+    margin: -4px 32px 0 0;
+    box-shadow: inset 0 -1px 0 var(--glint-14);
+  }
+  .tabs button {
+    padding: 0 2px 8px;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .tabs button:hover {
+    color: var(--text);
+  }
+  .tabs button.on {
+    color: var(--text);
+    box-shadow: inset 0 -2px 0 var(--gold);
+  }
+  /* The themes: cards as wide as fits, a picture of the app, the name and a line. */
+  .themes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 14px;
+  }
+  .theme {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    margin: 0;
+    padding: 8px;
+    border: 1px solid var(--glint-1a);
+    border-radius: 4px;
+    background: var(--shade-33);
+    font: inherit;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+  }
+  .theme:hover {
+    border-color: var(--glint-44);
+  }
+  .theme.on {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1px var(--gold);
+  }
+  .theme img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px var(--shade-88);
+  }
+  .theme b {
+    font-weight: 600;
+  }
+  .theme small {
+    font: var(--t-small);
+    color: var(--text-dim);
+  }
+  .theme .tick {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: var(--ink);
+  }
+  .theme.soon {
+    place-content: center;
+    min-height: 170px;
+    border-style: dashed;
+    color: var(--text-off);
+    text-align: center;
+    cursor: default;
   }
   /* A row: its label and control, or its subtitle, then the notes small under it. */
   .setting {

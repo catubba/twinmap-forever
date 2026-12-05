@@ -33,6 +33,18 @@ export default {
     custom: '지도 위치는 직접 만든 배치를 따릅니다. {edit}에서 옮기십시오.',
   },
 
+  appearanceTabs: {
+    map: '지도',
+    themes: '테마',
+  },
+
+  themes: {
+    lines: {
+      twinmap: '청동과 돌, 로고의 세리프 글꼴. 늘 그랬던 모습 그대로.',
+    },
+    soon: '다음 버전에서 테마가 더 추가됩니다',
+  },
+
   mapLook: {
     label: '2D 지도',
     tiles: '미니맵',

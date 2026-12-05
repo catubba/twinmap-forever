@@ -33,6 +33,18 @@ export default {
     custom: 'Tu disposición coloca el mapa: muévelo con {edit}.',
   },
 
+  appearanceTabs: {
+    map: 'Mapa',
+    themes: 'Temas',
+  },
+
+  themes: {
+    lines: {
+      twinmap: 'Bronce, piedra y la tipografía serif del logo. Como siempre.',
+    },
+    soon: 'Más temas en las siguientes versiones',
+  },
+
   mapLook: {
     label: 'Mapa 2D',
     tiles: 'Minimapa',
