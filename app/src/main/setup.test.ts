@@ -18,13 +18,13 @@ const READY: TilesStatus = { state: 'ready', folder: 'x', version: '1.60.1', til
 
 test('the addon is found by its .toc, with its version; Questie by the file of its data', () => {
   const game = folder()
-  expect(setupStatus(game, {}, '0.1.0')).toEqual({ gameFolder: game, addon: null, questie: false, shortestPath: false, done: false, version: '0.1.0', onTop: false, participate: null })
+  expect(setupStatus(game, {}, '0.1.0')).toEqual({ gameFolder: game, addon: null, questie: false, shortestPath: false, done: false, version: '0.1.0', theme: 'twinmap', onTop: false, participate: null })
   addons(game, 'TwinmapForever', 'Questie', 'QuestieDB')
   expect(setupStatus(game, {}, '0.1.0').questie, 'Questie with no data to read').toBe(false)
   writeFileSync(join(game, '_forever_', 'Interface', 'AddOns', 'QuestieDB', 'QuestieDB_Forever.toc'), '## Version: 1.0.13\r\n')
   expect(addonVersion(game), 'a folder with no .toc is not the addon').toBeNull()
   writeFileSync(join(game, '_forever_', 'Interface', 'AddOns', 'TwinmapForever', 'TwinmapForever.toc'), '## Interface: 11508\r\n## Title: Twinmap Forever\r\n## Version: 0.1.0\r\nTwinmapForever.lua\r\n')
-  expect(setupStatus(game, { setupDone: true, onTop: true, participate: false }, '0.1.0')).toEqual({ gameFolder: game, addon: '0.1.0', questie: true, shortestPath: false, done: true, version: '0.1.0', onTop: true, participate: false })
+  expect(setupStatus(game, { setupDone: true, onTop: true, participate: false }, '0.1.0')).toEqual({ gameFolder: game, addon: '0.1.0', questie: true, shortestPath: false, done: true, version: '0.1.0', theme: 'twinmap', onTop: true, participate: false })
   addons(game, 'ShortestPathForever')
   expect(setupStatus(game, {}, '0.1.0').shortestPath, 'Shortest Path by its folder').toBe(true)
   addons(game, 'TomTom')
@@ -51,6 +51,18 @@ test('settings come back as they were written, and a file that is not ours gives
   writeFileSync(file, '{"gameFolder": 7, "setupDone": "yes", "zoom": 9, "other": 1}')
   expect(readSettings(file)).toEqual({})
   writeFileSync(file, 'not json')
+  expect(readSettings(file)).toEqual({})
+})
+
+test('the theme comes back as chosen, the default is not written, and a name that is not one is the default (M29)', () => {
+  const file = join(folder(), 'settings.json')
+  writeSettings(file, { theme: 'slate' })
+  expect(readSettings(file)).toEqual({ theme: 'slate' })
+  expect(setupStatus(null, readSettings(file), '0.1.0').theme).toBe('slate')
+  writeFileSync(file, '{"theme": "twinmap"}')
+  expect(readSettings(file)).toEqual({})
+  expect(setupStatus(null, {}, '0.1.0').theme).toBe('twinmap')
+  writeFileSync(file, '{"theme": "../ui"}')
   expect(readSettings(file)).toEqual({})
 })
 
