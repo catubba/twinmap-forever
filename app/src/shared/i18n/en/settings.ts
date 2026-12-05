@@ -63,6 +63,7 @@ export default {
   themes: {
     lines: {
       twinmap: 'Bronze, stone and the serif of the mark. As it has always been.',
+      slate: 'Flat and dark, thin edges, one accent colour.',
     },
     // The last card of the list, dashed: more themes are to come with the app's next versions. Two short lines.
     soon: 'More themes with the next versions',

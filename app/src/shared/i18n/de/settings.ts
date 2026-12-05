@@ -41,6 +41,7 @@ export default {
   themes: {
     lines: {
       twinmap: 'Bronze, Stein und die Serifenschrift des Logos. Wie schon immer.',
+      slate: 'Flach und dunkel, feine Ränder, eine Akzentfarbe.',
     },
     soon: 'Weitere Designs mit den nächsten Versionen',
   },
