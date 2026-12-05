@@ -5,6 +5,7 @@ import { writeAtomic } from './atomic'
 import { join } from 'node:path'
 import { after, type SetupStatus } from '../shared/setup'
 import { ZOOMS } from '../shared/window'
+import { webKeptOf, type WebKept } from '../shared/web-pages'
 import { workspacesOf, type Workspaces } from '../shared/workspaces'
 import { questieFile } from './questie'
 import { shortestPathFolder } from './walk'
@@ -41,6 +42,8 @@ export interface Settings {
   seenVersion?: string
   /** The workspaces of the window and the one open (M20), as the renderer laid them out; missing until it first did. */
   workspaces?: Workspaces
+  /** The Web panel (M28): the pages the player saved, and the address open last. */
+  web?: WebKept
 }
 
 /** The settings as they were saved; nothing where the file is missing or is not ours. */
@@ -48,8 +51,8 @@ export function readSettings(file: string): Settings {
   try {
     const read: unknown = JSON.parse(readFileSync(file, 'utf8'))
     if (typeof read !== 'object' || !read) return {}
-    const { gameFolder, setupDone, onTop, lan, lanCode, participate, zoom, noGpu, lang, langAsked, seenVersion, workspaces } = read as Record<string, unknown>
-    const spaces = workspacesOf(workspaces)
+    const { gameFolder, setupDone, onTop, lan, lanCode, participate, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web } = read as Record<string, unknown>
+    const spaces = workspacesOf(workspaces), pages = webKeptOf(web)
     return {
       ...(typeof gameFolder === 'string' ? { gameFolder } : {}),
       ...(setupDone === true ? { setupDone } : {}),
@@ -63,6 +66,7 @@ export function readSettings(file: string): Settings {
       ...(typeof lang === 'string' && /^([a-z]{2}[A-Z]{2}|pseudo(-[a-z]{2})?)$/.test(lang) ? { lang } : {}),
       ...(typeof seenVersion === 'string' && /^\d+\.\d+\.\d+$/.test(seenVersion) ? { seenVersion } : {}),
       ...(spaces ? { workspaces: spaces } : {}),
+      ...(pages ? { web: pages } : {}),
     }
   } catch {
     return {}

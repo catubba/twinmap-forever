@@ -54,6 +54,15 @@ test('settings come back as they were written, and a file that is not ours gives
   expect(readSettings(file)).toEqual({})
 })
 
+test('the pages of the Web panel come back as saved, without an address it may not open (M28)', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'twinmap-web-')), 'settings.json')
+  const web = { pages: [{ name: 'Warrior', url: 'file:///D:/Guild/warrior.html' }], last: 'https://www.wowhead.com/forever' }
+  writeSettings(file, { web })
+  expect(readSettings(file)).toEqual({ web })
+  writeFileSync(file, JSON.stringify({ web: { pages: [{ name: 'Bad', url: 'javascript:alert(1)' }], last: 'twinmap://tiles/x' } }))
+  expect(readSettings(file)).toEqual({})
+})
+
 const states = (setup: SetupStatus, tiles: TilesStatus | null, link: LinkStatus | null) => Object.fromEntries(setupPages(setup, tiles, link).map((p) => [p.id, p.state]))
 
 test('the pages of the first run, from nothing to the arrow', () => {

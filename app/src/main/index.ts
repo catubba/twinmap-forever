@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, shell } from 'electron'
+import { pathToFileURL } from 'node:url'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { writeAtomic } from './atomic'
@@ -35,6 +36,7 @@ import type { Answer, Asked, Placed, Sources } from './questie-worker'
 import startQuestieWorker from './questie-worker?nodeWorker'
 import { sendSamples, startSamples } from './samples'
 import { langFor, langNow, offerAll, offered, planned, setLang, t } from '../shared/i18n'
+import { WEB_PARTITION, webKeptOf, webUrl } from '../shared/web-pages'
 import { workspacesOf } from '../shared/workspaces'
 import { addonHearsFonts, addonsFolder, askLangOf, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
 import { planLegsFrom, tripChanged, tripOf } from './trip'
@@ -315,6 +317,32 @@ function macButtons(win: BrowserWindow): void {
   watch()
 }
 
+// The Web panel (M28) shows a page of the player's in a webview: one kind only, in its own session, with nothing of the
+// app in it (no preload, no Node), and never anything but the web or a file of the PC. A link that opens a window opens in
+// the panel instead; the page is granted no permission (notifications, place, camera, microphone).
+function guardWeb(win: BrowserWindow): void {
+  const allowed = (url: string): boolean => url === 'about:blank' || webUrl(url) !== null
+  win.webContents.on('will-attach-webview', (event, prefs, params) => {
+    delete prefs.preload
+    Object.assign(prefs, { nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true, sandbox: true, webSecurity: true, allowRunningInsecureContent: false })
+    if (params.partition !== WEB_PARTITION || !allowed(params.src ?? 'about:blank')) event.preventDefault()
+  })
+  win.webContents.on('did-attach-webview', (_event, guest) => {
+    guest.setWindowOpenHandler(({ url }) => {
+      if (webUrl(url)) void guest.loadURL(url)
+      return { action: 'deny' }
+    })
+    const stay = (event: Electron.Event, url: string): void => {
+      if (!allowed(url)) event.preventDefault()
+    }
+    guest.on('will-navigate', stay)
+    guest.on('will-redirect', stay)
+  })
+  const web = session.fromPartition(WEB_PARTITION)
+  web.setPermissionRequestHandler((_contents, _permission, done) => done(false))
+  web.setPermissionCheckHandler(() => false)
+}
+
 function createWindow(): void {
   // The window opens where it was closed: monitor, place, size, and maximized if it was.
   const placeFile = join(app.getPath('userData'), 'window.json')
@@ -338,8 +366,10 @@ function createWindow(): void {
     titleBarOverlay: { color: '#00000000', symbolColor: WINDOW.symbols, height: WINDOW.top },
     // macOS: the three buttons sit centred in our top row (see macButtons below).
     ...(process.platform === 'darwin' ? { trafficLightPosition: macButtonsAt(1) } : {}),
-    webPreferences: { preload: join(__dirname, '../preload/index.js') },
+    // webviewTag: the Web panel (M28), whose webview guardWeb keeps to itself.
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), webviewTag: true },
   })
+  guardWeb(win)
   if (process.platform === 'darwin') macButtons(win)
   if ((saved as { maximized?: unknown } | null)?.maximized === true) win.maximize()
   // The page says when its opening screen is drawn; a page that never says so is shown all the same.
@@ -666,7 +696,7 @@ function createWindow(): void {
   // turns it on in the settings. The same page, the same map files, and what a page may ask for above.
   let lan: Lan | null = null
   let lanWord: SetupStatus['lan'] = null
-  const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}) })
+  const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}), ...(settings.web ? { web: settings.web } : {}) })
   const lanUrl = async (): Promise<void> => {
     if (!lan) return
     const address = await homeAddress()
@@ -1031,6 +1061,25 @@ function createWindow(): void {
   // What's new closed (WhatsNew.svelte): this version's news are seen, and show again only from Settings.
   // The workspaces as the window laid them out (M20): kept as they are, for the next start. Not told back to the page,
   // which has them already.
+  // The Web panel (M28): the pages saved and the one open last, kept for the next start and told to the phones.
+  ipcMain.handle('set-web', (_event, kept: unknown) => {
+    const web = webKeptOf(kept)
+    if (web) settings.web = web
+    else delete settings.web
+    writeSettings(settingsFile, settings)
+    setup = lookSetup()
+  })
+  // A page or a PDF of the PC for the Web panel, as a file address; null when none was chosen.
+  ipcMain.handle('pick-web-file', async (): Promise<string | null> => {
+    const picked = await dialog.showOpenDialog(win, { title: t('app.webPanel.openFile'), properties: ['openFile'], filters: [{ name: t('app.webPanel.files'), extensions: ['html', 'htm', 'pdf'] }] })
+    const chosen = picked.filePaths[0]
+    return picked.canceled || !chosen ? null : webUrl(pathToFileURL(chosen).href)
+  })
+  // The page of the Web panel in the browser of the computer (a file in the program that opens it).
+  ipcMain.handle('open-web-outside', (_event, url: unknown) => {
+    const at = webUrl(url)
+    if (at) void shell.openExternal(at)
+  })
   ipcMain.handle('set-workspaces', (_event, kept: unknown) => {
     const spaces = workspacesOf(kept)
     if (!spaces) return
