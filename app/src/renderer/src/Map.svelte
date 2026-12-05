@@ -39,7 +39,7 @@
   import { gatherColour, GATHER_SKILL, HERBS, iconOf, ORES, panelFor, serves, type FixedLayer, type FixedPin, type Travel } from '../../shared/services'
   import { pictureOfBlock, tileOfPicture } from '../../shared/pixels'
   import { WORLDS } from '../../shared/world'
-  import { groupName, LAYER_GROUPS, layerName, layersFrom, type LayerId } from '../../shared/layers'
+  import { gatherChosen, gatherFrom, gatherSettled, gatherShown, groupName, LAYER_GROUPS, layerName, layersFrom, type LayerId } from '../../shared/layers'
   import { hearthInn, notLearned } from '../../shared/hearth'
   import { fitNames, tierRank, tierShows, type Avoid, type NameBox, type NameTier, type Place } from '../../shared/places'
   import { knowLand, placeText, RUN, wayTo, zoneAt, type Size } from '../../shared/point-label'
@@ -67,7 +67,7 @@
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
-  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
+  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; who?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -126,6 +126,8 @@
   }
   let kindsOff = $state(savedList('kindsOff'))
   let hideGrey = $state(savedList('hideGrey'))
+  // Ore and herbs, character by character (layers.ts): who is the character shown, whose profession and choice count.
+  let gather = $state(gatherFrom(localStorage.getItem('gather'), layers))
   let kindsOpen = $state<'ore' | 'herbs' | null>(null)
   const toggled = (list: string[], one: string, on: boolean): string[] => (on ? [...new Set([...list, one])] : list.filter((x) => x !== one))
   // The point the player clicked, with its label: in map units, and where that is in the map's box now.
@@ -1770,10 +1772,21 @@
       return !skill[layer] || p.need === undefined || gatherColour(p.need, skill[layer]) !== 'grey'
     }
   }
+  /** Whether a layer is on: ore and herbs for the character shown, the others as the player left them. */
+  const layerOn = (id: LayerId): boolean => (id === 'ore' || id === 'herbs' ? gatherShown(gather, who, id, skillOf(id)) : layers[id])
+  function setLayer(id: LayerId, on: boolean): void {
+    if (id === 'ore' || id === 'herbs') gather = gatherChosen(gather, who, id, skillOf(id), on)
+    else layers[id] = on
+  }
   /** Turns a whole group of layers on or off. */
   function showAll(ids: readonly LayerId[], on: boolean): void {
-    for (const id of ids) layers[id] = on
+    for (const id of ids) setLayer(id, on)
   }
+  // A choice the character's skills have come to agree with (a profession learned since) is forgotten.
+  $effect(() => {
+    const settled = gatherSettled(gather, who, { ore: skillOf('ore'), herbs: skillOf('herbs') })
+    if (settled !== gather) gather = settled
+  })
   // They are painted on one canvas, not made one element each: three thousand elements over the map
   // brought dragging down to eight frames a second. Each is the picture the game itself has for it
   // (main/icons.ts takes them from the player's game); where the game gave none, the shapes and
@@ -1854,7 +1867,7 @@
     // What the label is open on is drawn even with its layers off: the search or a panel led there, and the line points at it.
     const here = labelled && labelled.continent === continent ? at(labelled.units) : null
     const labelledAt = (where: L.LatLng): boolean => !!here && here.equals(where, 1e-6)
-    const showing = new Set((Object.keys(FIXED_ZOOM) as FixedLayer[]).filter((layer) => layers[layer] && far >= FIXED_ZOOM[layer]))
+    const showing = new Set((Object.keys(FIXED_ZOOM) as FixedLayer[]).filter((layer) => layerOn(layer) && far >= FIXED_ZOOM[layer]))
     const shown = (layer: FixedLayer): boolean => showing.has(layer)
     const kindShown = kindShownNow(), lists = new Set(marked)
     // Ore and herbs first, so that who offers a service is painted over them.
@@ -1891,7 +1904,7 @@
     }
   }
   $effect(() => {
-    void [laid, inside, threeD, ...Object.values(layers), kindsOff, hideGrey, skills, marked, flights, travel]
+    void [laid, inside, threeD, ...Object.values(layers), gather, who, kindsOff, hideGrey, skills, marked, flights, travel]
     drawFixed()
   })
 
@@ -2387,6 +2400,7 @@
     localStorage.setItem('layers', JSON.stringify(layers))
     localStorage.setItem('kindsOff', JSON.stringify(kindsOff))
     localStorage.setItem('hideGrey', JSON.stringify(hideGrey))
+    localStorage.setItem('gather', JSON.stringify(gather))
     if (!map) return
     layout()
     if (layers.bosses) pins.addTo(map)
@@ -2541,13 +2555,13 @@
         {#if group.layers.some((layer) => layer.built)}
           <!-- The name of a group turns all of it off, or on when any of it is off. -->
           {@const all = group.layers.filter((layer) => layer.built).map((layer) => layer.id)}
-          {@const on = all.every((id) => layers[id])}
+          {@const on = all.every(layerOn)}
           <button class="group" aria-pressed={on} title={on ? t('map.layers.hideAll', { group: groupName(group.id) }) : t('map.layers.showAll', { group: groupName(group.id) })} onclick={() => showAll(all, !on)}>{groupName(group.id)}</button>
           {#each group.layers as layer (layer.id)}
             {#if layer.built}
               {@const sub = kindsOf(layer.id)}
               <label class="item" class:open={kindsOpen === layer.id}>
-                <input type="checkbox" class="check" bind:checked={layers[layer.id]} />{layerName(layer.id)}
+                <input type="checkbox" class="check" checked={layerOn(layer.id)} onchange={(e) => setLayer(layer.id, e.currentTarget.checked)} />{layerName(layer.id)}
                 {#if sub.length}
                   {@const on = sub.filter((k) => !kindsOff.includes(k.key)).length}
                   <span class="num">{on < sub.length ? `${on}/${sub.length}` : ''}</span>
