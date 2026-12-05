@@ -314,6 +314,10 @@ export default {
 
   webPanel: {
     pages: 'Страницы',
+    tabs: 'Открытые страницы',
+    newTab: 'Новая вкладка',
+    closeTab: 'Закрыть вкладку',
+    tabsMost: 'Не более {count} вкладок',
     back: 'Назад',
     forward: 'Вперед',
     reload: 'Обновить',

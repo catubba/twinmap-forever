@@ -291,6 +291,10 @@ export default {
 
   webPanel: {
     pages: 'Páginas',
+    tabs: 'Páginas abiertas',
+    newTab: 'Pestaña nueva',
+    closeTab: 'Cerrar pestaña',
+    tabsMost: 'Máximo {count} pestañas',
     back: 'Atrás',
     forward: 'Adelante',
     reload: 'Volver a cargar',

@@ -415,6 +415,19 @@ export function reach(panel: string): boolean {
   return i >= 0
 }
 
+/** A panel taken out of the open workspace, as its crosses do it in Edit layout (M28-F6: the Web panel, its last tab
+ * closed); never the last panel of a workspace. False when it is not taken out. */
+export function closePanel(id: string): boolean {
+  const dock = made[frame.open]?.dock, panel = dock?.getGroupPanel(id)
+  if (!dock || !panel || dock.panels.length < 2) return false
+  dock.removePanel(panel)
+  dress(dock)
+  lay()
+  tell()
+  save()
+  return true
+}
+
 /** A panel of the open workspace in front of its group: a tab behind comes forward (M28-F3, the Web panel asked to open a page). */
 export function front(id: string): void {
   made[frame.open]?.dock.getGroupPanel(id)?.api.setActive()
