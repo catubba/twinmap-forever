@@ -39,7 +39,7 @@
     text-align: left;
     white-space: normal;
     pointer-events: none;
-    box-shadow: 0 4px 14px #000a;
+    box-shadow: 0 4px 14px var(--shade-aa);
   }
   .box :global(b) {
     display: block;

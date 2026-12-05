@@ -2637,7 +2637,7 @@
   .map {
     position: absolute;
     inset: 0;
-    background: #000; /* the sea of the game's own pictures ends in black */
+    background: var(--map-sea); /* the sea of the game's own pictures ends in black */
   }
 
   /* The 3D view lies over the 2D map, under the controls; hidden, it keeps its size. */
@@ -2674,8 +2674,8 @@
     z-index: 1200;
     margin: 0;
     padding: 2px 8px;
-    background: rgb(0 0 0 / 0.6);
-    color: #fff;
+    background: var(--shade-99);
+    color: var(--white);
     font: 14px monospace;
     pointer-events: none;
   }
@@ -2707,7 +2707,7 @@
     border-radius: 50%;
     box-shadow:
       0 0 0 2px var(--gold),
-      0 0 14px 3px rgb(234 203 164 / 0.55);
+      0 0 14px 3px var(--gold-glow);
     pointer-events: none;
   }
   .compass :global(canvas) {
@@ -2719,29 +2719,29 @@
     display: flex;
     height: 32px;
     padding: 0;
-    border: 1px solid #120b05;
+    border: 1px solid var(--btn-edge);
     border-radius: 4px;
     cursor: pointer;
     font: var(--t-label);
     color: var(--bronze-500);
-    text-shadow: 0 1px 0 #000;
-    background: linear-gradient(#000, var(--stone-800));
+    text-shadow: var(--engrave);
+    background: linear-gradient(var(--ink), var(--stone-800));
     box-shadow:
       inset 0 0 0 1px var(--bronze-700),
-      inset 0 2px 4px #000,
-      0 2px 4px #000d;
+      inset 0 2px 4px var(--ink),
+      0 2px 4px var(--shade-dd);
   }
   .view:hover {
     box-shadow:
       inset 0 0 0 1px var(--bronze-500),
-      inset 0 2px 4px #000,
-      0 2px 4px #000d;
+      inset 0 2px 4px var(--ink),
+      0 2px 4px var(--shade-dd);
   }
   .view:focus-visible {
     outline: none;
     box-shadow:
       inset 0 0 0 1px var(--bronze-500),
-      0 0 0 5px #000;
+      0 0 0 5px var(--ink);
   }
   .view span {
     position: relative;
@@ -2761,10 +2761,10 @@
     transition: transform 180ms ease;
     background: linear-gradient(var(--red-top), var(--red-mid) 55%, var(--red-low));
     box-shadow:
-      inset 0 1px 0 #ffb09a66,
+      inset 0 1px 0 var(--btn-shine),
       inset 0 0 0 1px var(--bronze-400),
-      inset 0 -6px 8px #0005,
-      0 1px 3px #000;
+      inset 0 -6px 8px var(--shade-55),
+      0 1px 3px var(--ink);
   }
   .view[aria-checked='true'] .knob {
     transform: translateX(38px);
@@ -2818,10 +2818,10 @@
   }
   .tag {
     margin-right: 4px;
-    color: #fff;
+    color: var(--white);
     text-shadow:
-      0 1px 3px #000,
-      0 0 2px #000;
+      0 1px 3px var(--ink),
+      0 0 2px var(--ink);
   }
 
   /* Layers stays open until it is closed. It ends above the zoom buttons; on a low map it scrolls. */
@@ -2852,7 +2852,7 @@
     flex: none;
     width: 18px;
     height: 18px;
-    box-shadow: 0 0 0 1px #000;
+    box-shadow: 0 0 0 1px var(--map-edge);
   }
   .kind.faded {
     opacity: 0.42;
@@ -2863,22 +2863,22 @@
   }
   /* The game's colours of a node for the character's skill. */
   .kind .red {
-    color: #ff3b30;
+    color: var(--map-red);
   }
   .kind .orange {
-    color: #ffa040;
+    color: var(--map-orange);
   }
   .kind .yellow {
-    color: #ffe23a;
+    color: var(--map-yellow);
   }
   .kind .green {
-    color: #52d052;
+    color: var(--map-green);
   }
   .kind .grey {
-    color: #9a9a9a;
+    color: var(--map-grey);
   }
   .layers .item.open {
-    background-color: #ffffff1f;
+    background-color: var(--glint-1f);
   }
   .layers .num {
     font: var(--t-small);
@@ -2941,7 +2941,7 @@
     box-sizing: border-box;
     border: 2px solid var(--gold);
     border-radius: 50%;
-    box-shadow: 0 0 0 1.5px #000, inset 0 0 0 1.5px #000, 0 0 10px 2px var(--on-glow);
+    box-shadow: 0 0 0 1.5px var(--map-edge), inset 0 0 0 1.5px var(--map-edge), 0 0 10px 2px var(--on-glow);
     animation: ring 1.1s ease-in-out infinite alternate;
   }
   @keyframes -global-ring {
@@ -2960,18 +2960,18 @@
     background: radial-gradient(circle at 40% 35%, var(--disc-top), var(--disc-low));
     box-shadow:
       0 0 0 1.6px var(--guide-ring),
-      0 0 0 3px #000;
-    --guide-ring: #cfb08a;
+      0 0 0 3px var(--map-edge);
+    --guide-ring: var(--bronze-400);
   }
   .map :global(.guide-step.now) {
-    --guide-ring: #fff2dd;
+    --guide-ring: var(--gold-pale);
   }
   .map :global(.guide-step b) {
     font: 600 12px/1 var(--font);
     font-variant-numeric: tabular-nums;
-    color: #f3ead9;
+    color: var(--text);
     paint-order: stroke;
-    -webkit-text-stroke: 2.4px #000;
+    -webkit-text-stroke: 2.4px var(--map-edge);
   }
   .map :global(.guide-step.now b) {
     font-size: 14px;
@@ -2980,8 +2980,8 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #fff2dd;
-    box-shadow: 0 0 0 1px #000;
+    background: var(--gold-pale);
+    box-shadow: 0 0 0 1px var(--map-edge);
   }
 
   /* A stop of the route: a dark disc with a gold ring, its number in white beside it. */
@@ -2996,11 +2996,11 @@
     border: 2.5px solid var(--gold);
     border-radius: 50%;
     background: var(--plate-ink);
-    box-shadow: 0 0 0 1.5px #000;
+    box-shadow: 0 0 0 1.5px var(--map-edge);
   }
   .map :global(.stop.last i) {
     box-shadow:
-      0 0 0 1.5px #000,
+      0 0 0 1.5px var(--map-edge),
       inset 0 0 0 1.5px var(--plate-ink),
       inset 0 0 0 3px var(--gold);
   }
@@ -3013,9 +3013,9 @@
     box-sizing: border-box;
     border-radius: 50%;
     background: var(--gold);
-    box-shadow: 0 0 0 1.5px #000;
+    box-shadow: 0 0 0 1.5px var(--map-edge);
     font: 700 12px/17px var(--font);
-    color: #000;
+    color: var(--map-edge);
     text-align: center;
   }
   .map :global(.route-number.done) {
@@ -3026,11 +3026,11 @@
     left: 20px;
     top: -2px;
     font: 600 14px/20px var(--font);
-    color: #fff;
+    color: var(--map-label);
     text-shadow:
-      0 0 2px #000,
-      0 0 2px #000,
-      0 1px 2px #000;
+      0 0 2px var(--map-edge),
+      0 0 2px var(--map-edge),
+      0 1px 2px var(--map-edge);
   }
   .map :global(.me),
   .map :global(.door),
@@ -3045,13 +3045,13 @@
     width: 100%;
     height: 100%;
     box-sizing: border-box;
-    border: 2px solid #00bfff;
+    border: 2px solid var(--map-ship);
     border-radius: 50%;
-    background: #10161c;
-    box-shadow: 0 0 0 1px #000;
+    background: var(--map-dock);
+    box-shadow: 0 0 0 1px var(--map-edge);
   }
   .map :global(.dock.zeppelin) {
-    border-color: #ff591a;
+    border-color: var(--map-zeppelin);
   }
   .map :global(.dock b),
   .map :global(.sign b) {
@@ -3060,14 +3060,14 @@
     left: 27px;
     white-space: nowrap;
     font: 600 12.5px/15px var(--font);
-    color: #fff;
-    -webkit-text-stroke: 3px #000;
+    color: var(--map-label);
+    -webkit-text-stroke: 3px var(--map-edge);
     paint-order: stroke fill;
   }
   .map :global(.dock small) {
     display: block;
     font: 500 11.5px/14px var(--font);
-    color: #efe6d2;
+    color: var(--map-label-small);
   }
   .map:global(.docks-named) :global(.dock b) {
     display: block;
@@ -3119,13 +3119,13 @@
     white-space: nowrap;
     opacity: 0;
     transition: opacity 0.3s;
-    color: #fff;
+    color: var(--map-label);
     /* The close edge is a real one, drawn under the letters: a blur alone gives way on snow. */
-    -webkit-text-stroke: 3px #000;
+    -webkit-text-stroke: 3px var(--map-edge);
     paint-order: stroke fill;
     text-shadow:
-      0 1px 2px #000,
-      0 4px 12px #000c;
+      0 1px 2px var(--map-edge),
+      0 4px 12px var(--shade-cc);
   }
   .map :global(.place.on span) {
     opacity: 1;
@@ -3148,7 +3148,7 @@
   .map :global(.area span) {
     font: 500 13.5px/17px var(--font);
     letter-spacing: 0.02em;
-    color: #efe6d2;
+    color: var(--map-label-small);
   }
 
   .map :global(.relief) {
@@ -3167,7 +3167,7 @@
      the names of the places. */
   .map :global(.boss) {
     border-radius: 50%;
-    box-shadow: 0 0 10px 4px #a3201a99;
+    box-shadow: 0 0 10px 4px var(--map-boss-glow);
   }
   /* A trainer's name, and what it is under it: both under the middle of its picture. */
   .map :global(.trainer-name) {
@@ -3180,13 +3180,13 @@
     box-shadow: none;
     font: var(--t-small);
     font-weight: 600;
-    color: #fff;
+    color: var(--map-label);
     white-space: nowrap;
-    -webkit-text-stroke: 3px #000;
+    -webkit-text-stroke: 3px var(--map-edge);
     paint-order: stroke fill;
   }
   .map :global(.boss-name.dead) {
-    color: #a39a8c;
+    color: var(--map-dead);
     text-decoration: line-through;
   }
   .bosses .dead {
@@ -3203,8 +3203,8 @@
     border-radius: 0;
     background: var(--float);
     box-shadow:
-      0 0 0 1px #000,
-      0 6px 16px #000000b3;
+      0 0 0 1px var(--map-edge),
+      0 6px 16px var(--shade-b3);
     font: var(--t-small);
     color: var(--text);
   }

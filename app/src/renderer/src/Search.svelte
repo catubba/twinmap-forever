@@ -228,7 +228,7 @@
     height: 20px;
     border-radius: 2px;
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--bronze-700);
   }
   .name {

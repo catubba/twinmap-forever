@@ -160,12 +160,12 @@
     stroke-linecap: round;
   }
   .rim {
-    stroke: #000;
+    stroke: var(--ink);
     stroke-width: 6;
   }
   circle {
     fill: var(--gold);
-    stroke: #000;
+    stroke: var(--ink);
     stroke-width: 2;
   }
   .ring {
@@ -174,7 +174,7 @@
     stroke-width: 3;
   }
   .ring.rim {
-    stroke: #000;
+    stroke: var(--ink);
     stroke-width: 6;
   }
 
@@ -188,14 +188,14 @@
     border-radius: 7px;
     background: var(--grain), var(--float);
     box-shadow:
-      0 0 0 1px #000,
-      0 6px 16px #000000b3;
+      0 0 0 1px var(--ink),
+      0 6px 16px var(--shade-b3);
   }
   h3 {
     margin: 0 20px 0 0;
     font: 400 18px/22px var(--display);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   .pic {
     width: 22px;
@@ -203,7 +203,7 @@
     margin: 0 8px -5px 0;
     border-radius: 2px;
     box-shadow:
-      0 0 0 1px #000,
+      0 0 0 1px var(--ink),
       0 0 0 2px var(--bronze-700);
   }
   /* The name of a saved pin is written over: it looks like the title until it is pointed at or held. */
@@ -217,14 +217,14 @@
     background: none;
     font: 400 18px/22px var(--display);
     color: var(--gold);
-    text-shadow: 0 1px 0 #000;
+    text-shadow: var(--engrave);
   }
   .name:hover {
     border-color: var(--bronze-600);
   }
   .name:focus {
     border-color: var(--gold-pale);
-    background: #0008;
+    background: var(--shade-88);
     outline: none;
   }
   p {
@@ -262,14 +262,14 @@
     padding: 0;
     border: 0;
     background: none;
-    color: #7fb8f0;
+    color: var(--link);
     font: 400 15px/19px var(--font);
     text-decoration: underline;
     text-underline-offset: 2px;
     cursor: pointer;
   }
   .wowhead:hover {
-    color: #a9d1f7;
+    color: var(--link-over);
   }
   .close {
     position: absolute;

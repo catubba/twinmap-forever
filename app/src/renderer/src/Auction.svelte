@@ -504,9 +504,9 @@
   {@const hi = Math.max(...pts.map((x) => x.low))}
   {@const Y = (y: number): number => (hi > lo ? 17 - ((y - lo) / (hi - lo)) * 14 : 10)}
   {@const X = (i: number): number => 2 + (i / 23) * 86}
-  {@const color = pts.length < 2 ? '#b9a88c' : pts.at(-1)!.low >= pts[0]!.low ? '#8fe39a' : '#ff8a7a'}
+  {@const color = pts.length < 2 ? 'var(--text-dim)' : pts.at(-1)!.low >= pts[0]!.low ? 'var(--rise)' : 'var(--fall)'}
   <svg class="spark" viewBox="0 0 90 20" aria-hidden="true">
-    {#if pts.length > 1}<polyline fill="none" stroke={color} stroke-width="1.5" points={pts.map((x) => `${X(x.i)},${Y(x.low)}`).join(' ')} />{/if}
+    {#if pts.length > 1}<polyline fill="none" style:stroke={color} stroke-width="1.5" points={pts.map((x) => `${X(x.i)},${Y(x.low)}`).join(' ')} />{/if}
     {#if pts.length}<circle cx={X(pts.at(-1)!.i)} cy={Y(pts.at(-1)!.low)} r="2.5" fill={color} />{/if}
   </svg>
 {/snippet}
@@ -1356,14 +1356,14 @@
     padding: 0;
     border: 0;
     background: none;
-    color: #7fb8f0;
+    color: var(--link);
     font: var(--t-body);
     text-decoration: underline;
     text-underline-offset: 2px;
     cursor: pointer;
   }
   .wowhead:hover {
-    color: #a9d1f7;
+    color: var(--link-over);
   }
   .link {
     padding: 0;
@@ -1414,7 +1414,7 @@
   .cats {
     overflow: auto;
     padding: 0 0 8px;
-    background: #0c0a0866;
+    background: var(--stone-950-66);
     border-right: 1px solid var(--bronze-900);
   }
   /* The heads of the columns on one line with the head of the list beside them: same height, same ground. */
@@ -1447,7 +1447,7 @@
     cursor: pointer;
   }
   .cat:hover {
-    background: #ffffff08;
+    background: var(--glint-08);
   }
   .cat small {
     color: var(--text-off);
@@ -1510,7 +1510,7 @@
   td {
     text-align: right;
     padding: 3px 10px;
-    border-bottom: 1px solid #ffffff0a;
+    border-bottom: 1px solid var(--glint-0a);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1519,10 +1519,10 @@
     cursor: pointer;
   }
   tr.item:hover td {
-    background: #ffffff08;
+    background: var(--glint-08);
   }
   tr.kind td {
-    background: #0004;
+    background: var(--shade-44);
     font-size: 14.5px;
   }
   tr.kind td:first-child {
@@ -1541,9 +1541,9 @@
     flex: none;
     width: 26px;
     height: 26px;
-    border: 1px solid #000;
+    border: 1px solid var(--ink);
     box-shadow: 0 0 0 1px var(--bronze-700);
-    background: #000;
+    background: var(--ink);
   }
   .ico img {
     width: 100%;
@@ -1593,7 +1593,7 @@
     color: var(--text);
   }
   .star.on {
-    color: #ffd100;
+    color: var(--quest);
   }
   td.st {
     width: 30px;
@@ -1809,10 +1809,10 @@
   }
   /* The houses beside (M26-F3): green where it costs less than here, red where more. */
   .up {
-    color: #8fe39a;
+    color: var(--rise);
   }
   .down {
-    color: #ff8a7a;
+    color: var(--fall);
   }
   .hs {
     display: grid;
@@ -1827,7 +1827,7 @@
     padding: 8px 12px;
     border: 1px solid var(--bronze-900);
     border-radius: 4px;
-    background: #0c0a0866;
+    background: var(--stone-950-66);
     font: var(--t-small);
   }
   .hcard small {
@@ -1852,12 +1852,12 @@
     border-radius: 3px;
   }
   .tag.ah {
-    background: #1f4d2a;
-    color: #8fe39a;
+    background: var(--tag-ah-bg);
+    color: var(--rise);
   }
   .tag.bad {
-    background: #4d1f1f;
-    color: #ff8a7a;
+    background: var(--tag-bad-bg);
+    color: var(--fall);
   }
   .buy {
     display: flex;
@@ -1873,43 +1873,43 @@
     font: 500 16px/21px var(--font);
   }
   tr.taken td {
-    background: #7fc8ff1f;
+    background: var(--service-1f);
   }
   tr.taken td:first-child {
-    box-shadow: inset 3px 0 #7fc8ff;
+    box-shadow: inset 3px 0 var(--service);
   }
   /* My auctions (M26-F9): an undercut row tinted gold, the red mark on the list. */
   tr.under td {
-    background: #ffd1000d;
+    background: var(--quest-0d);
   }
   .badge {
     margin-left: auto;
     padding: 0 6px;
     border-radius: 8px;
-    background: #7a1d14;
-    color: #ffd9d2;
+    background: var(--badge-bg);
+    color: var(--badge-text);
     font: 600 11.5px/16px var(--font);
   }
   .tag.vendor {
-    background: #4d3a1f;
-    color: #e3c48f;
+    background: var(--tag-vendor-bg);
+    color: var(--tag-vendor);
   }
   .tag.disenchant {
-    background: #33204d;
-    color: #c9a3f5;
+    background: var(--tag-disenchant-bg);
+    color: var(--tag-disenchant);
   }
   /* Selling (M26-F6): far above what it usually costs. */
   .high {
     display: block;
-    color: #ffb86b;
+    color: var(--warn);
   }
   /* Crafting (M26-F5): a recipe with a cooldown, few on sale, the button that opens the materials. */
   .tag.cd {
-    background: #2c3340;
-    color: #a9bcd6;
+    background: var(--tag-cd-bg);
+    color: var(--tag-cd);
   }
   .few {
-    color: #ffb86b;
+    color: var(--warn);
   }
   .mats {
     border: 0;
