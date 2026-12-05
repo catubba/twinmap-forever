@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { DEFAULT_THEME, themeOf } from './themes'
+import { accentOf, contrast, DEFAULT_THEME, densityOf, readable, themeOf } from './themes'
 import en from './i18n/en'
 
 const FOLDER = join(__dirname, '..', 'renderer', 'src', 'themes')
@@ -24,4 +24,18 @@ test('a name that is not one is the default', () => {
   expect(themeOf('../ui')).toBe(DEFAULT_THEME)
   expect(themeOf(7)).toBe(DEFAULT_THEME)
   expect(themeOf('Slate')).toBe(DEFAULT_THEME)
+})
+
+test('an accent too dark to read on the ground is lightened just enough, one that reads is kept (M29-F6)', () => {
+  expect(readable('#dca77f', '#110f0c')).toBe('#dca77f')
+  const purple = readable('#7841c8', '#110f0c')
+  expect(purple).not.toBe('#7841c8')
+  expect(contrast(purple, '#110f0c')).toBeGreaterThanOrEqual(4.5)
+  expect(readable('#000000', '#110f0c')).not.toBe('#ffffff')
+  expect(readable('var(--text)', '#110f0c')).toBe('var(--text)')
+  expect(accentOf('#ABCDEF')).toBe('#abcdef')
+  expect(accentOf('faction')).toBe('faction')
+  expect(accentOf('red')).toBe('theme')
+  expect(densityOf('compact')).toBe('compact')
+  expect(densityOf('tiny')).toBe('normal')
 })

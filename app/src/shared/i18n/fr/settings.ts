@@ -46,6 +46,22 @@ export default {
     soon: 'D’autres thèmes avec les prochaines versions',
   },
 
+  accent: {
+    label: 'Couleur d’accent',
+    theme: 'Celle du thème',
+    faction: 'Ma faction',
+    class: 'Ma classe',
+    own: 'Une autre couleur',
+    hint: 'Titres, section affichée et éléments actifs. Les couleurs des quêtes, des objectifs et des services ne changent pas.',
+  },
+
+  density: {
+    label: 'Densité',
+    normal: 'Normale',
+    compact: 'Compacte',
+    hint: 'Compacte affiche plus de lignes dans un panneau : lignes et titres moins hauts.',
+  },
+
   mapLook: {
     label: 'Carte 2D',
     tiles: 'Minicarte',

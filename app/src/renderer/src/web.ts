@@ -2,6 +2,7 @@
 // there. In the browser of a phone on the home network nothing has: this file puts one there
 // that hears the app on /events and asks it things on /call/<name> (main/lan.ts answers both).
 import type { LinkSnapshot } from '../../shared/link'
+import type { Look } from '../../shared/themes'
 import { feedbackLink } from '../../shared/feedback'
 import { pageOf } from '../../shared/setup'
 import { t } from '../../shared/i18n'
@@ -95,8 +96,10 @@ if (!inApp) {
     lang: call('lang', 'enUS'),
     setLang: () => Promise.resolve(), // the language is chosen on the computer
     langAsked: () => Promise.resolve(),
-    theme: call('theme', 'twinmap'),
-    setTheme: () => Promise.resolve(), // the theme is chosen on the computer
+    look: call<Look | null>('look', null),
+    setTheme: () => Promise.resolve(), // the look is chosen on the computer
+    setAccent: () => Promise.resolve(),
+    setDensity: () => Promise.resolve(),
     newsSeen: () => Promise.resolve(),
     zoomBy: () => Promise.resolve(),
     setLan: () => Promise.resolve(),

@@ -46,6 +46,22 @@ export default {
     soon: 'Más temas en las siguientes versiones',
   },
 
+  accent: {
+    label: 'Color de acento',
+    theme: 'El del tema',
+    faction: 'Mi facción',
+    class: 'Mi clase',
+    own: 'Otro color',
+    hint: 'Títulos, la sección que se muestra y lo que está activo. Los colores de misiones, objetivos y servicios no cambian.',
+  },
+
+  density: {
+    label: 'Densidad',
+    normal: 'Normal',
+    compact: 'Compacta',
+    hint: 'La compacta muestra más filas en un panel: filas y títulos más bajos.',
+  },
+
   mapLook: {
     label: 'Mapa 2D',
     tiles: 'Minimapa',

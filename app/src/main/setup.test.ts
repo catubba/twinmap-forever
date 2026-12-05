@@ -18,13 +18,13 @@ const READY: TilesStatus = { state: 'ready', folder: 'x', version: '1.60.1', til
 
 test('the addon is found by its .toc, with its version; Questie by the file of its data', () => {
   const game = folder()
-  expect(setupStatus(game, {}, '0.1.0')).toEqual({ gameFolder: game, addon: null, questie: false, shortestPath: false, done: false, version: '0.1.0', theme: 'twinmap', onTop: false, participate: null })
+  expect(setupStatus(game, {}, '0.1.0')).toEqual({ gameFolder: game, addon: null, questie: false, shortestPath: false, done: false, version: '0.1.0', theme: 'twinmap', accent: 'theme', density: 'normal', onTop: false, participate: null })
   addons(game, 'TwinmapForever', 'Questie', 'QuestieDB')
   expect(setupStatus(game, {}, '0.1.0').questie, 'Questie with no data to read').toBe(false)
   writeFileSync(join(game, '_forever_', 'Interface', 'AddOns', 'QuestieDB', 'QuestieDB_Forever.toc'), '## Version: 1.0.13\r\n')
   expect(addonVersion(game), 'a folder with no .toc is not the addon').toBeNull()
   writeFileSync(join(game, '_forever_', 'Interface', 'AddOns', 'TwinmapForever', 'TwinmapForever.toc'), '## Interface: 11508\r\n## Title: Twinmap Forever\r\n## Version: 0.1.0\r\nTwinmapForever.lua\r\n')
-  expect(setupStatus(game, { setupDone: true, onTop: true, participate: false }, '0.1.0')).toEqual({ gameFolder: game, addon: '0.1.0', questie: true, shortestPath: false, done: true, version: '0.1.0', theme: 'twinmap', onTop: true, participate: false })
+  expect(setupStatus(game, { setupDone: true, onTop: true, participate: false }, '0.1.0')).toEqual({ gameFolder: game, addon: '0.1.0', questie: true, shortestPath: false, done: true, version: '0.1.0', theme: 'twinmap', accent: 'theme', density: 'normal', onTop: true, participate: false })
   addons(game, 'ShortestPathForever')
   expect(setupStatus(game, {}, '0.1.0').shortestPath, 'Shortest Path by its folder').toBe(true)
   addons(game, 'TomTom')
@@ -63,6 +63,18 @@ test('the theme comes back as chosen, the default is not written, and a name tha
   expect(readSettings(file)).toEqual({})
   expect(setupStatus(null, {}, '0.1.0').theme).toBe('twinmap')
   writeFileSync(file, '{"theme": "../ui"}')
+  expect(readSettings(file)).toEqual({})
+})
+
+test('the accent and the density come back as chosen; the theme own accent and normal are not written (M29-F6)', () => {
+  const file = join(folder(), 'settings.json')
+  writeSettings(file, { accent: '#0CD29D', density: 'compact' })
+  expect(readSettings(file)).toEqual({ accent: '#0cd29d', density: 'compact' })
+  writeSettings(file, { accent: 'faction' })
+  expect(setupStatus(null, readSettings(file), '0.1.0')).toMatchObject({ accent: 'faction', density: 'normal' })
+  writeFileSync(file, '{"accent": "theme", "density": "normal"}')
+  expect(readSettings(file)).toEqual({})
+  writeFileSync(file, '{"accent": "red", "density": 3}')
   expect(readSettings(file)).toEqual({})
 })
 

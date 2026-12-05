@@ -575,7 +575,7 @@ export function homeOf(hints: HouseHints | null | undefined): Home | null {
 export const sellsAt = (home: Home, house: House): boolean => home.region === house.region && home.ruleset === house.ruleset && (house.side === 'N' || house.side === home.side)
 
 /** The side of a race, by the game's token of it (Sheet.lua, who.race); undefined for a race not known here. */
-function sideOfRace(race: unknown): 'A' | 'H' | undefined {
+export function sideOfRace(race: unknown): 'A' | 'H' | undefined {
   if (typeof race !== 'string') return undefined
   if (['Human', 'Dwarf', 'NightElf', 'Gnome', 'Draenei', 'Worgen', 'HighElf'].includes(race)) return 'A'
   if (['Orc', 'Scourge', 'Tauren', 'Troll', 'BloodElf', 'Goblin'].includes(race)) return 'H'

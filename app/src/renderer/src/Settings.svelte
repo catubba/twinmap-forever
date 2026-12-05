@@ -19,8 +19,8 @@
   import { cardMemory, COSTS, DENSITY_NAMES, graphics, setGraphics } from './graphics.svelte'
   import { QUALITIES, QUALITY_NAMES, qualityOf, type Quality } from '../../shared/quality'
   import { around, langNow, metresOn, metricOffered, num, t, type Key } from '../../shared/i18n'
-  import { DEFAULT_THEME } from '../../shared/themes'
-  import { showTheme, themeName, THEMES, THEME_PICTURES } from './themes'
+  import { ACCENT_SWATCHES, DEFAULT_THEME, densityOf, type Density, type Look as Whole } from '../../shared/themes'
+  import { showLook, showTheme, themeName, THEMES, THEME_PICTURES } from './themes'
 
   let { setup, tiles, onback, onfirstrun, onfeedback, onnews }: { setup: SetupStatus; tiles: TilesStatus | null; onback: () => void; onfirstrun: () => void; onfeedback: () => void; onnews: () => void } = $props()
 
@@ -66,6 +66,22 @@
     pickedTheme = name
     showTheme(name)
     void window.twinmap.setTheme(name)
+  }
+  // The accent and the density over any theme (M29-F6), the same way: shown at once, kept by the app. A colour being
+  // picked is shown as the pointer moves, and kept when the picker closes.
+  let pickedAccent = $state<string | null>(null), pickedDensity = $state<Density | null>(null)
+  const accentOn = $derived(pickedAccent ?? setup.accent ?? 'theme')
+  const densityOn = $derived(pickedDensity ?? setup.density ?? 'normal')
+  const whole = (): Whole => ({ theme: themeOn, accent: accentOn, density: densityOn })
+  const useAccent = (accent: string, keep = true): void => {
+    pickedAccent = accent
+    showLook(whole())
+    if (keep) void window.twinmap.setAccent(accent)
+  }
+  const useDensity = (density: Density): void => {
+    pickedDensity = density
+    showLook(whole())
+    void window.twinmap.setDensity(density)
   }
 
   const parties = thirdParties(licences)
@@ -161,6 +177,24 @@
             </button>
           {/each}
           <p class="theme soon">{t('settings.themes.soon')}</p>
+        </div>
+        <!-- Over any theme: the accent, of the theme, of the character's side or class, or a colour; and the density. -->
+        <div class="setting">
+          <h3 class="sub">{t('settings.accent.label')}</h3>
+          <div class="line accents">
+            {#each ['theme', 'faction', 'class'] as const as kind (kind)}
+              <button class="chip" class:on={accentOn === kind} aria-pressed={accentOn === kind} onclick={() => useAccent(kind)}>{t(`settings.accent.${kind}`)}</button>
+            {/each}
+            {#each ACCENT_SWATCHES as colour (colour)}
+              <button class="swatch" class:on={accentOn === colour} aria-pressed={accentOn === colour} aria-label={colour} style:background={colour} onclick={() => useAccent(colour)}></button>
+            {/each}
+            <input type="color" class="field colour" aria-label={t('settings.accent.own')} value={accentOn.startsWith('#') ? accentOn : ACCENT_SWATCHES[0]} oninput={(e) => useAccent(e.currentTarget.value, false)} onchange={(e) => useAccent(e.currentTarget.value)} />
+          </div>
+          <p class="hint">{t('settings.accent.hint')}</p>
+        </div>
+        <div class="setting">
+          <label class="choice">{t('settings.density.label')} <select class="field size" value={densityOn} onchange={(e) => useDensity(densityOf(e.currentTarget.value))}><option value="normal">{t('settings.density.normal')}</option><option value="compact">{t('settings.density.compact')}</option></select></label>
+          <p class="hint">{t('settings.density.hint')}</p>
         </div>
       {:else}
       <!-- The side of the map holds only where a workspace lays the map and Now side by side as at first (frame.svelte.ts). -->
@@ -423,7 +457,7 @@
     font: var(--t-title);
     color: var(--gold);
   }
-  /* The tabs of Appearance (M29-F4): words on a line, the one on show over a bar of gold. */
+  /* The tabs of Appearance (M29-F4): words on a line, the one on show over a bar of the accent. */
   .tabs {
     display: flex;
     gap: 20px;
@@ -443,7 +477,7 @@
   }
   .tabs button.on {
     color: var(--text);
-    box-shadow: inset 0 -2px 0 var(--gold);
+    box-shadow: inset 0 -2px 0 var(--accent);
   }
   /* The themes: cards as wide as fits, a picture of the app, the name and a line. */
   .themes {
@@ -470,8 +504,8 @@
     border-color: var(--glint-44);
   }
   .theme.on {
-    border-color: var(--gold);
-    box-shadow: 0 0 0 1px var(--gold);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
   }
   .theme img {
     width: 100%;
@@ -496,8 +530,42 @@
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    background: var(--gold);
+    background: var(--accent);
     color: var(--ink);
+  }
+  /* The accents: words in a pill, then round swatches, then the picker of any colour. */
+  .accents {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--glint-1f);
+    border-radius: 13px;
+    background: none;
+    font: var(--t-small);
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .chip:hover {
+    color: var(--text);
+  }
+  .chip.on {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .swatch {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--shade-66);
+    cursor: pointer;
+  }
+  .swatch.on {
+    border-color: var(--white);
   }
   .theme.soon {
     place-content: center;
