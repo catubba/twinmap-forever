@@ -1,4 +1,5 @@
 // The first run: its pages, one thing each, and what each says.
+import type { WebKept } from './web-pages'
 import type { Workspaces } from './workspaces'
 import type { LinkStatus } from './link'
 import { tilesHelp, type TilesStatus } from './tiles-status'
@@ -46,6 +47,9 @@ export interface SetupStatus {
   newsSince?: string | null
   /** The workspaces kept (M20), in the app's own window only: missing until laid out once, and on a phone. */
   workspaces?: Workspaces
+  /** The Web panel (M28): the pages saved and the one open last; missing until the player opens one. A phone shows the
+   * saved ones on the web only. */
+  web?: WebKept
 }
 
 /** Where the addon is published. The app never installs it itself: every install is one CurseForge counts. */

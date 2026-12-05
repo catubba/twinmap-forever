@@ -12,6 +12,7 @@ import type { DockviewComponent as Dock, DockviewGroupPanel, IContentRenderer, S
 // The build with its styles in: the package's own entry has none, and there is no CSS file beside it.
 // @ts-expect-error no declaration for the UMD build
 import * as built from 'dockview-core/dist/dockview-core.js'
+import { untrack } from 'svelte'
 import { t } from '../../shared/i18n'
 import { AUCTION, CHARACTER, MOST, NAME_MOST, PANELS, WORKSPACES_VERSION, type Workspaces } from '../../shared/workspaces'
 
@@ -28,8 +29,9 @@ export type Space = { id: string; name?: string }
 
 /** The workspaces in the order of the tabs; the one open, by its place among them; Edit layout on; the panels the open
  * workspace has not (Add panel); whether it lays the map and Now side by side and nothing else, the shape the map's side
- * and Now over the map need. */
-export const frame = $state({ spaces: [] as Space[], open: 0, editing: false, missing: [] as string[], paired: true })
+ * and Now over the map need; a count that goes up each time the open workspace is laid out or shows another tab, for what
+ * must follow where a panel is (the page of the Web panel, M28). */
+export const frame = $state({ spaces: [] as Space[], open: 0, editing: false, missing: [] as string[], paired: true, laid: 0 })
 
 /** Where the map stands beside the panel of Now (the M key, Settings > Appearance, the button on the panel), and whether
  * a workspace has them side by side as at first, where that choice holds. */
@@ -57,6 +59,7 @@ const TITLES: Record<string, () => string> = {
   experience: () => t('app.panel.experience'),
   shopping: () => t('items.shopping.title'),
   guide: () => t('app.guide.title'),
+  web: () => t('app.top.web'),
 }
 /** The name of a panel, in the language spoken now (Add panel, its tab). */
 export const titleOf = (id: string): string => TITLES[id]?.() ?? id
@@ -158,6 +161,8 @@ function tell(): void {
   layout.sided = made.some((m) => paired(m.dock))
   // The last panel of a workspace is not closed: a workspace is never empty. A class, no change to the layout.
   dock.element.classList.toggle('last', dock.panels.length === 1)
+  // Written without being read: tell() runs inside effects (offer), which must not come to depend on it.
+  untrack(() => frame.laid++)
 }
 
 /** Gives each section of the open workspace its panel; the others wait in the stash. */
@@ -331,6 +336,10 @@ function make(space: Space, kept?: unknown, right?: boolean, wide?: number): voi
     dress(dock)
     lay()
     tell()
+  })
+  // Another tab shown in a group: what follows a panel looks again.
+  dock.onDidActivePanelChange(() => {
+    if (made[frame.open] === me) untrack(() => frame.laid++)
   })
   dock.onDidLayoutChange(() => {
     side()

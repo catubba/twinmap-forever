@@ -44,6 +44,9 @@ declare global {
       setOnTop: (on: boolean) => Promise<void>
       setZoom: (zoom: number) => Promise<void>
       setWorkspaces: (kept: import('../../shared/workspaces').Workspaces) => Promise<void>
+      setWeb: (kept: import('../../shared/web-pages').WebKept) => Promise<void>
+      pickWebFile: () => Promise<string | null>
+      openWebOutside: (url: string) => Promise<void>
       setGpu: (on: boolean) => Promise<void>
       restart: () => Promise<void>
       lang: () => Promise<string>

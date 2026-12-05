@@ -39,6 +39,7 @@
   import Professions from './Professions.svelte'
   import Spellbook from './Spellbook.svelte'
   import Talents from './Talents.svelte'
+  import Web from './Web.svelte'
   import Auction from './Auction.svelte'
   import { besideOf, homeOf, houseFrom, houseNumber, houseOf, type Alert, type Home, type House, type Listing, type PricesTold } from '../../shared/ah'
   import ItemPopup from './ItemPopup.svelte'
@@ -683,6 +684,7 @@
   {/each}
   <div class="sec" use:section={'professions'}><Professions {sheets} {shown} ready={mapReady} onadd={shown ? addToList : undefined} /></div>
   <div class="sec" use:section={'spellbook'}><Spellbook {sheets} {shown} ready={mapReady} /></div>
+  <div class="sec" use:section={'web'}><Web kept={setup?.web} /></div>
   <div class="sec" use:section={'talents'}><Talents {sheets} {shown} ready={mapReady} /></div>
   <div class="sec" use:section={'search'}><Auction {house} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></div>
 </div>
