@@ -40,7 +40,7 @@
   import Spellbook from './Spellbook.svelte'
   import Talents from './Talents.svelte'
   import Auction from './Auction.svelte'
-  import { homeOf, houseFrom, houseNumber, houseOf, type Alert, type Home, type House, type PricesTold } from '../../shared/ah'
+  import { besideOf, homeOf, houseFrom, houseNumber, houseOf, type Alert, type Home, type House, type Listing, type PricesTold } from '../../shared/ah'
   import ItemPopup from './ItemPopup.svelte'
   import SpellPopup from './SpellPopup.svelte'
   import NpcPanel from './NpcPanel.svelte'
@@ -258,9 +258,16 @@
     localStorage.setItem('ahSeen', JSON.stringify(liveHouse))
   })
   const house = $derived(chosenHouse ?? seenHouse)
+  // The houses beside it (M26-F3): Blackwater, and the other side's when the player asks for it, kept for this window.
+  let otherSide = $state(localStorage.getItem('ahOtherSide') === 'yes')
+  const beside = $derived(house ? besideOf(house, otherSide) : [])
   $effect(() => {
-    if (house) void window.twinmap.ahHouse(house.region, houseNumber(house))
+    if (house) void window.twinmap.ahHouse(house.region, houseNumber(house), beside.map(houseNumber))
   })
+  function showOtherSide(on: boolean): void {
+    otherSide = on
+    localStorage.setItem('ahOtherSide', on ? 'yes' : 'no')
+  }
   function chooseHouse(h: House | null): void {
     chosenHouse = h
     if (h) localStorage.setItem('ahChosen', JSON.stringify(h))
@@ -270,6 +277,12 @@
   window.twinmap.onPrices((told) => {
     prices = told
   })
+  let besideTold = $state.raw<(PricesTold | null)[]>([null, null])
+  window.twinmap.onPricesBeside((i, told) => {
+    besideTold = besideTold.map((x, j) => (j === i ? told : x))
+  })
+  // Each house beside with its prices, none until they come.
+  const besides = $derived(beside.map((h, i): { house: House; listing: Listing | null } => ({ house: h, listing: besideTold[i]?.house === houseNumber(h) && besideTold[i]?.region === h.region ? besideTold[i]!.listing : null })))
   // Alerts on prices (M18-F10), every character's: the met ones show in Now under Attention too, and a click there opens them.
   let alerts = $state.raw<Alert[]>([])
   window.twinmap.onAlerts((all) => {
@@ -671,7 +684,7 @@
   <div class="sec" use:section={'professions'}><Professions {sheets} {shown} ready={mapReady} onadd={shown ? addToList : undefined} /></div>
   <div class="sec" use:section={'spellbook'}><Spellbook {sheets} {shown} ready={mapReady} /></div>
   <div class="sec" use:section={'talents'}><Talents {sheets} {shown} ready={mapReady} /></div>
-  <div class="sec" use:section={'search'}><Auction {house} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} /></div>
+  <div class="sec" use:section={'search'}><Auction {house} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></div>
 </div>
 {/if}
 

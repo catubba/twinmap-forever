@@ -4,7 +4,7 @@
 // game, to send it a route, to step ahead on that route, to move the guide open in the game, to fetch the prices of an auction house, and to set alerts on them. It says one: that its opening screen is drawn.
 import type { Workspaces } from '../shared/workspaces'
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Alert, History, PricesTold } from '../shared/ah'
+import type { Alert, DayLows, History, PricesTold } from '../shared/ah'
 import type { FeedbackSent, FeedbackWay } from '../shared/feedback'
 import type { Kept, KeptKey } from '../shared/kept'
 import type { PortraitsTold } from '../shared/portrait'
@@ -63,17 +63,25 @@ contextBridge.exposeInMainWorld('twinmap', {
   onPrices: (listener: (told: PricesTold) => void) => {
     ipcRenderer.on('prices', (_event, told: PricesTold) => listener(told))
   },
-  // The house whose prices to fetch, now and every hour; and again at once, after a failure.
-  ahHouse: (region: string, house: number): Promise<void> => ipcRenderer.invoke('ah-house', region, house),
+  // The prices of the houses shown beside it (M26-F3), by their place in the houses asked for: told at load and at every change.
+  onPricesBeside: (listener: (i: number, told: PricesTold) => void) => {
+    ipcRenderer.on('prices-beside', (_event, i: number, told: PricesTold) => listener(i, told))
+  },
+  // The house whose prices to fetch, now and every hour, and the houses beside it; and again at once, after a failure.
+  ahHouse: (region: string, house: number, beside: number[]): Promise<void> => ipcRenderer.invoke('ah-house', region, house, beside),
   ahAgain: (): Promise<void> => ipcRenderer.invoke('ah-again'),
-  // The chart's history of these keys of the house on show: the last 24 hours, and with days the last 7 days.
-  ahHistory: (keys: string[], days: boolean): Promise<Record<string, History>> => ipcRenderer.invoke('ah-history', keys, days),
+  // The lowest of each of the last 7 days of every key of the house on show, for Deals (M26-F4).
+  ahDayLows: (): Promise<DayLows | null> => ipcRenderer.invoke('ah-day-lows'),
+  // The chart's history of these keys of the house on show, or of a house beside it by its place: the last 24 hours, and with days the last 7 days.
+  ahHistory: (keys: string[], days: number, beside?: number): Promise<Record<string, History>> => ipcRenderer.invoke('ah-history', keys, days, beside),
   // The alerts on prices of every character: told at load and at every change; one set, one removed by its name.
   onAlerts: (listener: (alerts: Alert[]) => void) => {
     ipcRenderer.on('alerts', (_event, alerts: Alert[]) => listener(alerts))
   },
   ahAlert: (alert: Omit<Alert, 't' | 'met' | 'at' | 'away'>): Promise<void> => ipcRenderer.invoke('ah-alert', alert),
   ahUnalert: (t: number): Promise<void> => ipcRenderer.invoke('ah-unalert', t),
+  // My auctions (M26-F9): whether an auction undercut is told as an alert; set when given, the choice now in answer.
+  ahUndercut: (on?: boolean): Promise<boolean> => ipcRenderer.invoke('ah-undercut', on),
   // Who sells an item, who drops it, where it is found.
   itemSources: (item: number): Promise<ItemSources> => ipcRenderer.invoke('item-sources', item),
   onQuests: (listener: (status: QuestsStatus) => void) => {

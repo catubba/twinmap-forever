@@ -9,7 +9,7 @@ import { keep, keptFrom } from '../shared/kept'
 import { burnt } from '../shared/hdr'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
-import { ITEMS_FILE } from '../shared/items'
+import { ITEMS_FILE, type ItemFacts } from '../shared/items'
 import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
 import { headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
@@ -52,6 +52,7 @@ import { planAskFrom, type PlanLeg, type PlanWork } from '../shared/plan'
 import { farAskFrom, trackAskFrom, walkAskFrom, type Far, type FarAsk, type Floors, type TrackAsk, type WalkAsk, type WalkPath } from '../shared/walk'
 import { startPrices } from './prices'
 import { startAlerts } from './alerts'
+import { startUndercut } from './undercut'
 import type { Listing } from '../shared/ah'
 
 const captureReady = loadCapture().catch((error) => `capture: ${describe(error)}`)
@@ -574,20 +575,34 @@ function createWindow(): void {
     lan?.tell('alerts', all)
   }, (parts) => void sendParts(parts))
   let checked: Listing | null = null
+  let undercut: ReturnType<typeof startUndercut> | null = null // My auctions (M26-F9): made once the sheets are read, below
   const prices = startPrices(join(app.getPath('userData'), 'prices'), (told) => {
     if (!win.isDestroyed()) win.webContents.send('prices', told)
     lan?.tell('prices', told)
-    if (told.listing !== checked) alerts.check((checked = told.listing))
+    if (told.listing !== checked) {
+      alerts.check((checked = told.listing))
+      undercut?.check(checked)
+    }
   }, process.env.TWINMAP_PRICES)
+  // The houses shown beside it (M26-F3): Blackwater, and the other side's when the player asks for it. Not to the phone.
+  const beside = [0, 1].map((i) => startPrices(join(app.getPath('userData'), 'prices'), (told) => {
+    if (!win.isDestroyed()) win.webContents.send('prices-beside', i, told)
+  }, process.env.TWINMAP_PRICES))
   win.webContents.on('did-finish-load', () => {
     win.webContents.send('prices', prices.told())
+    beside.forEach((b, i) => win.webContents.send('prices-beside', i, b.told()))
     win.webContents.send('alerts', alerts.all())
   })
   asks('ah-alert', (asked: unknown): void => alerts.set(asked, prices.told().listing))
   asks('ah-unalert', (t: unknown): void => alerts.remove(t))
-  asks('ah-house', (region: unknown, house: unknown): void => prices.want(region, house))
+  asks('ah-undercut', (on: unknown): boolean => undercut?.on(on) ?? true)
+  asks('ah-house', (region: unknown, house: unknown, others: unknown): void => {
+    prices.want(region, house)
+    beside.forEach((b, i) => (Array.isArray(others) && others[i] !== undefined ? b.want(region, others[i]) : b.want(null, null)))
+  })
   asks('ah-again', (): void => prices.again())
-  asks('ah-history', (keys: unknown, days: unknown) => prices.history(keys, days))
+  asks('ah-day-lows', () => prices.dayLows())
+  asks('ah-history', (keys: unknown, days: unknown, i: unknown) => (typeof i === 'number' && beside[i] ? beside[i].history(keys, days) : prices.history(keys, days)))
   // What the window may ask for, and only this: to let the player pick the game folder, to open the
   // addon's page on CurseForge in the browser, and (further down) to keep the window over the others.
   ipcMain.handle('choose-game-folder', async (): Promise<string | null> => {
@@ -719,6 +734,17 @@ function createWindow(): void {
     lan?.tell('sheets', sheets)
   }
   win.webContents.on('did-finish-load', tellSheets)
+  // The names of items for an auction undercut, in the game's language, from the facts made beside the map.
+  const itemName = (item: number): string => {
+    const made = tiles.status()
+    try {
+      if (made.state === 'ready') return (JSON.parse(readFileSync(join(made.folder, ITEMS_FILE), 'utf8')) as ItemFacts)[item]?.[0] ?? t('auction.unknownItem', { id: item })
+    } catch {
+      // not made yet
+    }
+    return t('auction.unknownItem', { id: item })
+  }
+  undercut = startUndercut(join(app.getPath('userData'), 'undercut.json'), () => sheets, itemName, (asked, listing) => alerts.set(asked, listing))
   const writeSheets = (): void => {
     try {
       writeAtomic(sheetsFile, JSON.stringify(sheets))
@@ -1298,6 +1324,7 @@ function createWindow(): void {
     quests.stop()
     walks.stop()
     prices.stop()
+    for (const b of beside) b.stop()
     protocol.unhandle('twinmap')
   })
 }
