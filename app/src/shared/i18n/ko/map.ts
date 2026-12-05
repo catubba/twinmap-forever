@@ -62,6 +62,7 @@ export default {
   continents: {
     easternKingdoms: '동부 왕국',
     kalimdor: '칼림도어',
+    zephras: 'Zephras',
   },
 
   corner: {

@@ -79,11 +79,14 @@ export default {
     },
   },
 
-  // The two continents: buttons at the top of the map, and what the map is called where no zone is.
+  // The two continents and Zephras Isle: buttons at the top of the map, and what the map is called where no zone is.
   // The game's own names: write them as the game writes them in this language.
   continents: {
     easternKingdoms: 'Eastern Kingdoms',
     kalimdor: 'Kalimdor',
+    // Zephras Isle, the island of Forever with a map of its own, shortened on its button. A name of Forever the game
+    // does not translate: the same in every language.
+    zephras: 'Zephras',
   },
 
   // The buttons in the corners of the map (Map.svelte).
