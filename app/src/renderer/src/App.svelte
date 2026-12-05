@@ -1,6 +1,7 @@
 <script lang="ts">
   // The main screen: the top row with the state of the link, the map in its frame, and the Now panel.
   import { travellingOf } from '../../shared/hearth'
+  import { showTheme } from './themes'
   import { experience, keptSections, linkStatus, type LinkSnapshot } from '../../shared/link'
   import { minutesFrom } from '../../shared/light'
   import { groupFrom } from '../../shared/group'
@@ -143,6 +144,8 @@
       return
     }
     if (JSON.stringify(told) !== JSON.stringify(setup)) setup = told
+    // Another theme chosen on the computer: the whole page shows it at once, here and on a phone.
+    showTheme(told.theme)
     // On a phone there are no steps to go through, only the wait for them to be done on the computer: it ends by itself.
     if (inApp) onSetup ??= !told.done
     else onSetup = !told.done

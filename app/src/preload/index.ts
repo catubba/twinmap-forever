@@ -121,6 +121,9 @@ contextBridge.exposeInMainWorld('twinmap', {
   lang: (): Promise<string> => ipcRenderer.invoke('lang'),
   setLang: (code: string): Promise<void> => ipcRenderer.invoke('set-lang', code),
   langAsked: (keep: string | null): Promise<void> => ipcRenderer.invoke('lang-asked', keep),
+  // The theme of the whole app (M29), asked as the page loads; and the player's choice of another.
+  theme: (): Promise<string> => ipcRenderer.invoke('theme'),
+  setTheme: (theme: string): Promise<void> => ipcRenderer.invoke('set-theme', theme),
   newsSeen: (): Promise<void> => ipcRenderer.invoke('news-seen'),
   // A step bigger (1) or smaller (-1): Ctrl and the wheel.
   zoomBy: (by: 1 | -1): Promise<void> => ipcRenderer.invoke('zoom-by', by),

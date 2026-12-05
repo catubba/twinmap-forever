@@ -95,6 +95,8 @@ if (!inApp) {
     lang: call('lang', 'enUS'),
     setLang: () => Promise.resolve(), // the language is chosen on the computer
     langAsked: () => Promise.resolve(),
+    theme: call('theme', 'twinmap'),
+    setTheme: () => Promise.resolve(), // the theme is chosen on the computer
     newsSeen: () => Promise.resolve(),
     zoomBy: () => Promise.resolve(),
     setLan: () => Promise.resolve(),

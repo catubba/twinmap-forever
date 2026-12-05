@@ -10,6 +10,7 @@ import { workspacesOf, type Workspaces } from '../shared/workspaces'
 import { questieFile } from './questie'
 import { shortestPathFolder } from './walk'
 import { GUIDE_FOLDERS } from '../shared/guide'
+import { DEFAULT_THEME, themeOf } from '../shared/themes'
 
 const ADDONS = ['_forever_', 'Interface', 'AddOns']
 
@@ -44,6 +45,8 @@ export interface Settings {
   workspaces?: Workspaces
   /** The Web panel (M28): the pages the player saved, and the address open last. */
   web?: WebKept
+  /** The theme of the whole app (M29, shared/themes.ts); missing is the default. */
+  theme?: string
 }
 
 /** The settings as they were saved; nothing where the file is missing or is not ours. */
@@ -51,7 +54,7 @@ export function readSettings(file: string): Settings {
   try {
     const read: unknown = JSON.parse(readFileSync(file, 'utf8'))
     if (typeof read !== 'object' || !read) return {}
-    const { gameFolder, setupDone, onTop, lan, lanCode, participate, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web } = read as Record<string, unknown>
+    const { gameFolder, setupDone, onTop, lan, lanCode, participate, zoom, noGpu, lang, langAsked, seenVersion, workspaces, web, theme } = read as Record<string, unknown>
     const spaces = workspacesOf(workspaces), pages = webKeptOf(web)
     return {
       ...(typeof gameFolder === 'string' ? { gameFolder } : {}),
@@ -67,6 +70,7 @@ export function readSettings(file: string): Settings {
       ...(typeof seenVersion === 'string' && /^\d+\.\d+\.\d+$/.test(seenVersion) ? { seenVersion } : {}),
       ...(spaces ? { workspaces: spaces } : {}),
       ...(pages ? { web: pages } : {}),
+      ...(themeOf(theme) !== DEFAULT_THEME ? { theme: themeOf(theme) } : {}),
     }
   } catch {
     return {}
@@ -136,5 +140,6 @@ export function setupStatus(gameFolder: string | null, settings: Settings, versi
     version,
     onTop: settings.onTop === true,
     participate: settings.participate ?? null,
+    theme: settings.theme ?? DEFAULT_THEME,
   }
 }
