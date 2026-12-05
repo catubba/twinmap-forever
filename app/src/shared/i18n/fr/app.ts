@@ -288,6 +288,10 @@ export default {
 
   webPanel: {
     pages: 'Pages',
+    tabs: 'Pages ouvertes',
+    newTab: 'Nouvel onglet',
+    closeTab: 'Fermer l’onglet',
+    tabsMost: '{count} onglets au maximum',
     back: 'Précédent',
     forward: 'Suivant',
     reload: 'Actualiser',

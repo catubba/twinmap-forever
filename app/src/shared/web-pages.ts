@@ -5,14 +5,17 @@
 /** A page saved by the player: its name as shown in the menu, and where it is. */
 export type WebPage = { name: string; url: string }
 
-/** What is kept of the Web panel: the pages saved, in the order they were saved, and the address open last. */
-export type WebKept = { pages: WebPage[]; last?: string }
+/** What is kept of the Web panel: the pages saved, in the order they were saved; the pages of its tabs and the one in
+ * front (M28-F6); the address open last (the only one kept before the tabs, read when there are none). */
+export type WebKept = { pages: WebPage[]; tabs?: string[]; active?: number; last?: string }
 
 /** The session of the Web panel's webview: its cookies and storage, apart from the app's. */
 export const WEB_PARTITION = 'persist:web'
 
 /** At most this many pages saved; a name at most this long. */
 export const PAGES_MOST = 50
+/** At most this many tabs in the Web panel: a webview each, all alive. */
+export const TABS_MOST = 8
 export const PAGE_NAME_MOST = 80
 
 /** The only ways in: the web, and files on the PC. */
@@ -58,7 +61,7 @@ export function nameFor(url: string, title?: string): string {
 /** What was kept, read back: pages with a name and an address the panel may open, the last address if it is one; undefined for nothing. */
 export function webKeptOf(read: unknown): WebKept | undefined {
   if (typeof read !== 'object' || !read) return undefined
-  const { pages, last } = read as Record<string, unknown>
+  const { pages, last, tabs, active } = read as Record<string, unknown>
   const kept: WebPage[] = []
   for (const page of Array.isArray(pages) ? pages : []) {
     const { name, url } = (page ?? {}) as Record<string, unknown>
@@ -66,8 +69,10 @@ export function webKeptOf(read: unknown): WebKept | undefined {
     if (at && typeof name === 'string' && name.trim() && !kept.some((p) => p.url === at)) kept.push({ name: name.trim().slice(0, PAGE_NAME_MOST), url: at })
   }
   const lastAt = webUrl(last)
-  if (!kept.length && !lastAt) return undefined
-  return { pages: kept.slice(0, PAGES_MOST), ...(lastAt ? { last: lastAt } : {}) }
+  const open = (Array.isArray(tabs) ? tabs : []).map(webUrl).filter((url): url is string => !!url).slice(0, TABS_MOST)
+  if (!kept.length && !lastAt && !open.length) return undefined
+  const front = Number.isInteger(active) && (active as number) >= 0 && (active as number) < open.length ? (active as number) : 0
+  return { pages: kept.slice(0, PAGES_MOST), ...(open.length ? { tabs: open, active: front } : {}), ...(lastAt ? { last: lastAt } : {}) }
 }
 
 /** The pages a phone may open: those on the web, not those on the PC. */

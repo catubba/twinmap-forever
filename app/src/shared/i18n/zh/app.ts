@@ -292,6 +292,10 @@ export default {
 
   webPanel: {
     pages: '页面',
+    tabs: '已打开的页面',
+    newTab: '新标签页',
+    closeTab: '关闭标签页',
+    tabsMost: '最多{count}个标签页',
     back: '后退',
     forward: '前进',
     reload: '刷新',

@@ -296,6 +296,10 @@ export default {
 
   webPanel: {
     pages: '페이지',
+    tabs: '열린 페이지',
+    newTab: '새 탭',
+    closeTab: '탭 닫기',
+    tabsMost: '최대 {count}개 탭',
     back: '뒤로',
     forward: '앞으로',
     reload: '새로 고침',

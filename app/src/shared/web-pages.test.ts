@@ -45,3 +45,11 @@ test('what was kept is read back without what the panel may not open, and the ph
   expect(webKeptOf(null)).toBeUndefined()
   expect(onTheWeb(kept!.pages)).toEqual([{ name: 'Wowhead', url: 'https://www.wowhead.com/forever' }])
 })
+
+test('the tabs of the Web panel come back with the one in front, without an address it may not open, eight at most (M28-F6)', () => {
+  const tabs = ['file:///D:/Guild/warrior.html', 'javascript:alert(1)', 'https://www.wowhead.com/forever/quest=783']
+  expect(webKeptOf({ pages: [], tabs, active: 1 })).toEqual({ pages: [], tabs: ['file:///D:/Guild/warrior.html', 'https://www.wowhead.com/forever/quest=783'], active: 1 })
+  expect(webKeptOf({ tabs, active: 9 })!.active).toBe(0)
+  expect(webKeptOf({ tabs: Array(12).fill('https://example.org/') })!.tabs).toHaveLength(8)
+  expect(webKeptOf({ tabs: ['chrome://gpu'] })).toBeUndefined()
+})

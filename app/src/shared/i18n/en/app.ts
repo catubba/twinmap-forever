@@ -410,6 +410,12 @@ export default {
   webPanel: {
     // The button at the left of its bar that opens the menu of the pages saved: one short word.
     pages: 'Pages',
+    // The tabs over the bar (M28-F6): the row, read aloud; a tab with no page yet; the cross of a tab, read aloud and on
+    // hover; on the + when no more tabs open. {count}: a number.
+    tabs: 'Open pages',
+    newTab: 'New tab',
+    closeTab: 'Close tab',
+    tabsMost: '{count} tabs at most',
     // The buttons of the bar, read aloud and on hover.
     back: 'Back',
     forward: 'Forward',
