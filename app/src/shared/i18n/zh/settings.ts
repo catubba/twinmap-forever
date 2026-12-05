@@ -34,6 +34,18 @@ export default {
     custom: '地图的位置由你的布局决定：用{edit}来移动它。',
   },
 
+  appearanceTabs: {
+    map: '地图',
+    themes: '主题',
+  },
+
+  themes: {
+    lines: {
+      twinmap: '青铜、石材与标志的衬线字体。一如既往。',
+    },
+    soon: '更多主题将在后续版本中推出',
+  },
+
   mapLook: {
     label: '2D地图',
     tiles: '微缩地图',

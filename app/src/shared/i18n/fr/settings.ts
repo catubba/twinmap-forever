@@ -33,6 +33,18 @@ export default {
     custom: 'Votre disposition place la carte : déplacez-la avec {edit}.',
   },
 
+  appearanceTabs: {
+    map: 'Carte',
+    themes: 'Thèmes',
+  },
+
+  themes: {
+    lines: {
+      twinmap: 'Bronze, pierre et l’empattement du logo. Comme depuis toujours.',
+    },
+    soon: 'D’autres thèmes avec les prochaines versions',
+  },
+
   mapLook: {
     label: 'Carte 2D',
     tiles: 'Minicarte',

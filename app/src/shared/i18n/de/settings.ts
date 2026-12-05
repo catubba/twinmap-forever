@@ -33,6 +33,18 @@ export default {
     custom: 'Eure Anordnung legt die Karte fest: Verschiebt sie mit {edit}.',
   },
 
+  appearanceTabs: {
+    map: 'Karte',
+    themes: 'Designs',
+  },
+
+  themes: {
+    lines: {
+      twinmap: 'Bronze, Stein und die Serifenschrift des Logos. Wie schon immer.',
+    },
+    soon: 'Weitere Designs mit den nächsten Versionen',
+  },
+
   mapLook: {
     label: '2D-Karte',
     tiles: 'Minikarte',

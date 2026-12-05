@@ -50,6 +50,24 @@ export default {
     custom: 'Your layout places the map: move it with {edit}.',
   },
 
+  // In Appearance (M29): two tabs at its top, words on a line. Map: the choices of the map below (the same word as the
+  // tab Map of the top row). Themes: the looks of the whole app, read aloud for the list of them too.
+  appearanceTabs: {
+    map: 'Map',
+    themes: 'Themes',
+  },
+
+  // In the tab Themes: a card for each theme, a picture of the app, its name (a name, the same in every language), and
+  // under it one line of what it looks like (two lines at most, about 65 letters). The serif of the mark: the letters
+  // with small feet of the TWINMAP of the logo.
+  themes: {
+    lines: {
+      twinmap: 'Bronze, stone and the serif of the mark. As it has always been.',
+    },
+    // The last card of the list, dashed: more themes are to come with the app's next versions. Two short lines.
+    soon: 'More themes with the next versions',
+  },
+
   // In Appearance, under the map's side: a dropdown, the 2D map drawn from the game's minimap pictures or as the game's
   // own world map, with the line under it. Minimap and World map as the game names them.
   mapLook: {
