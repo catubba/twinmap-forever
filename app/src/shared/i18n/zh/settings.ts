@@ -42,6 +42,7 @@ export default {
   themes: {
     lines: {
       twinmap: '青铜、石材与标志的衬线字体。一如既往。',
+      slate: '扁平深色，细边框，一种强调色。',
     },
     soon: '更多主题将在后续版本中推出',
   },

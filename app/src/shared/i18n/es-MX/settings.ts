@@ -41,6 +41,7 @@ export default {
   themes: {
     lines: {
       twinmap: 'Bronce, piedra y la tipografía serif del logo. Como siempre.',
+      slate: 'Plano y oscuro, bordes delgados, un solo color de acento.',
     },
     soon: 'Más temas en las siguientes versiones',
   },

@@ -41,6 +41,7 @@ export default {
   themes: {
     lines: {
       twinmap: 'Bronze, pierre et l’empattement du logo. Comme depuis toujours.',
+      slate: 'Plat et sombre, bordures fines, une seule couleur d’accent.',
     },
     soon: 'D’autres thèmes avec les prochaines versions',
   },
