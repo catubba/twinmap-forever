@@ -13,11 +13,19 @@ import { accentOf, densityOf, themeOf, type Look } from '../../shared/themes'
 import { langFor, planned, t, type Key } from '../../shared/i18n'
 import './demo.css'
 
-/** One moment of the recording: the sections the addon sent then, at so many milliseconds from the start. */
+/** One moment of the recording: the sections the addon sent then, at so many milliseconds from the start, and what the
+ *  app told the page then on its other channels (the quests, once a quest is taken). */
 interface Step {
   t: number
   sections: Record<string, unknown>
   inside?: LinkSnapshot['inside']
+  told?: Record<string, unknown>
+}
+/** What the app answered the page while the recording was made: the same question gets the same answer here. */
+interface Answer {
+  call: string
+  args: unknown[]
+  answer: unknown
 }
 /** What lies beside the page (M31-F4 writes it): the map as the app made it, the character's sheets, and the recording. */
 interface Recorded {
@@ -28,6 +36,7 @@ interface Recorded {
   /** How long one round of the recording lasts, in ms: it starts again after. */
   length?: number
   steps?: Step[]
+  answers?: Answer[]
 }
 
 const TICK = 250 // ms between snapshots, as the app sends them while the game draws
@@ -130,6 +139,7 @@ function play(): void {
     const step = steps[next++]!
     for (const [name, value] of Object.entries(step.sections)) ((sections[name] = value), (updatedAt[name] = now))
     if (step.inside !== undefined) inside = step.inside
+    for (const [channel, told] of Object.entries(step.told ?? {})) tell(channel, told)
   }
   if (!('pos' in sections)) return
   updatedAt.pos = now
@@ -160,6 +170,12 @@ const noPrices = <T>(answer: T) => (): Promise<T> => {
   return Promise.resolve(answer)
 }
 const nothing = (): Promise<void> => Promise.resolve()
+// A question the page asked while the recording was made gets the app's answer of then; any other the empty one.
+const answered = new Map((recorded.answers ?? []).map((a) => [`${a.call}${JSON.stringify(a.args)}`, a.answer]))
+const recalled =
+  <T>(call: string, none: T) =>
+  (...args: unknown[]): Promise<T> =>
+    Promise.resolve((answered.get(`${call}${JSON.stringify(args)}`) as T | undefined) ?? none)
 
 window.twinmap = {
   onLink: on('link'),
@@ -179,7 +195,7 @@ window.twinmap = {
   retakePortrait: nothing,
   savePortrait: nothing, // a browser downloads the picture by itself (Items.svelte)
   onTips: on('tips'),
-  itemSources: () => Promise.resolve({ sold: [], drops: [], found: [] }),
+  itemSources: recalled('item-sources', { sold: [], drops: [], found: [] }),
   onPrices: on('prices'),
   onPricesBeside: () => {},
   ahHouse: noPrices(undefined),
@@ -222,11 +238,11 @@ window.twinmap = {
   setLan: needsApp(undefined),
   setParticipate: nothing,
   setPause: nothing,
-  search: () => Promise.resolve([]), // M31-F5 answers these in the browser
-  walk: () => Promise.resolve(null),
-  plan: () => Promise.resolve(null),
-  walkFar: () => Promise.resolve([]),
-  walkTrack: () => Promise.resolve(null),
+  search: recalled('search', []), // M31-F5 answers what the recording did not ask, in the browser
+  walk: recalled('walk', null),
+  plan: recalled('plan', null),
+  walkFar: recalled('walk-far', []),
+  walkTrack: recalled('walk-track', null),
   sendPin: toGame,
   sendMarks: nothing,
   sendUnfollow: toGame,

@@ -17,7 +17,8 @@ const FIND_EVERY = 3000 // ms between looks for the game's window while it is no
 const EDGE_KEPT = 5000 // ms without a strip before the edges of the window are read in turn again, one a read
 // The edges the addon may draw on, in the order they are tried: top and bottom first, where most players keep it.
 const EDGES: Edge[] = ['top', 'bottom', 'left', 'right']
-const REPLAY_EVERY = 5000 // ms between the strips of a recorded session
+// ms between the strips of a recorded session; TWINMAP_REPLAY_EVERY gives another, for a session recorded in time (the demo, M31-F4)
+const REPLAY_EVERY = Number(process.env.TWINMAP_REPLAY_EVERY) || 5000
 // Paused, the strip is looked for a second every five: a /reload of the game draws it again, and the
 // app has to ask for the pause once more. A block is up 50 ms and a character standing still sends one
 // every 10 s, so one row now and then would miss it; a whole second catches what a login sends.
