@@ -255,26 +255,52 @@
   // The pictures of the blocks, decoded, for the tiles of the two top levels (0.8 MB each): the four
   // tiles of a block ask for the same one, and so does coming back to it.
   const block = kept(40, (url: string) => inflated(url).then((dxt) => dxt && pictureOfBlock(dxt)))
+  // Its pixels, as they are, on a canvas of their size.
+  const paint = (canvas: HTMLCanvasElement, rgb: Uint8Array, size: number): void => {
+    const image = new ImageData(size, size)
+    for (let i = 0, o = 0; i < rgb.length; i += 3, o += 4) {
+      image.data[o] = rgb[i]!
+      image.data[o + 1] = rgb[i + 1]!
+      image.data[o + 2] = rgb[i + 2]!
+      image.data[o + 3] = 255
+    }
+    canvas.getContext('2d')!.putImageData(image, 0, 0)
+  }
+  // The whole picture of a block on a canvas, for the tiles past zoom 7: each is a part of it.
+  const blockCanvas = kept(12, (url: string) =>
+    block(url).then((picture) => {
+      if (!picture) return null
+      const size = Math.sqrt(picture.length / 3), canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      paint(canvas, picture, size)
+      return canvas
+    }),
+  )
 
-  // Zoom 6 and 7 are drawn from the game's own blocks; past 7 Leaflet stretches them.
+  // Zoom 6 and 7 are drawn from the game's own blocks, and so is each zoom past 7, from the part of its block it shows
+  // with a pixel of the next part round it. Stretched by Leaflet instead, each tile was smoothed alone, and where two of
+  // them met a faint line showed on a Mac (issue 479).
   const BlockLayer = L.GridLayer.extend({
     createTile(this: L.GridLayer & { options: { world: string } }, coords: L.Coords, done: L.DoneCallback) {
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = 256
+      if (coords.z > TOP_ZOOM) {
+        const across = 2 << (coords.z - TOP_ZOOM) // tiles of this zoom across a block
+        const column = Math.floor(coords.x / across), row = Math.floor(coords.y / across)
+        void blockCanvas(`${TILES}/${this.options.world}/blocks/${column}/${row}.dxt`).then((picture) => {
+          if (picture) {
+            const side = picture.width / across, scale = 256 / side
+            const x = (coords.x - column * across) * side, y = (coords.y - row * across) * side
+            canvas.getContext('2d')!.drawImage(picture, x - 1, y - 1, side + 2, side + 2, -scale, -scale, 256 + 2 * scale, 256 + 2 * scale)
+          }
+          done(undefined, canvas)
+        })
+        return canvas
+      }
       const top = coords.z === TOP_ZOOM
       const column = top ? coords.x >> 1 : coords.x, row = top ? coords.y >> 1 : coords.y
       void block(`${TILES}/${this.options.world}/blocks/${column}/${row}.dxt`).then((picture) => {
-        if (picture) {
-          const rgb = tileOfPicture(picture, top ? (coords.x & 1) + (coords.y & 1) * 2 : undefined)
-          const image = new ImageData(256, 256)
-          for (let i = 0, o = 0; i < rgb.length; i += 3, o += 4) {
-            image.data[o] = rgb[i]!
-            image.data[o + 1] = rgb[i + 1]!
-            image.data[o + 2] = rgb[i + 2]!
-            image.data[o + 3] = 255
-          }
-          canvas.getContext('2d')!.putImageData(image, 0, 0)
-        }
+        if (picture) paint(canvas, tileOfPicture(picture, top ? (coords.x & 1) + (coords.y & 1) * 2 : undefined), 256)
         done(undefined, canvas)
       })
       return canvas
@@ -432,7 +458,7 @@
           ]
         : [
             L.tileLayer(`${TILES}/${folder}/{z}/{x}/{y}.png`, { minZoom: 0, maxZoom: 9, maxNativeZoom: TOP_ZOOM - 2, bounds: WORLD_BOUNDS, errorTileUrl: BLANK, keepBuffer: 4, zIndex: 1, opacity }),
-            new BlockLayer({ world: folder, minZoom: TOP_ZOOM - 1.5, minNativeZoom: TOP_ZOOM - 1, maxNativeZoom: TOP_ZOOM, bounds: WORLD_BOUNDS, keepBuffer: 3, zIndex: 2, opacity }),
+            new BlockLayer({ world: folder, minZoom: TOP_ZOOM - 1.5, minNativeZoom: TOP_ZOOM - 1, maxNativeZoom: 9, bounds: WORLD_BOUNDS, keepBuffer: 3, zIndex: 2, opacity }),
           ]
     // Under the 3D view no ground is drawn: its tiles would be read and decoded for nothing.
     if (!threeD) for (const layer of shown) layer.addTo(map)
@@ -3187,11 +3213,14 @@
   .map :global(.leaflet-container) {
     font: inherit;
   }
-  /* On a Mac, where tiles meet at a half zoom a hairline of what lies under them shows (issue 479). Leaflet's own rule
-     against it covers its img tiles; here the tiles drawn on a canvas too: the rooms and the game's blocks. Not on
-     Windows, which shows no line and on which the rule moves a few pixels at half zooms. */
-  .map.mac :global(canvas.leaflet-tile) {
-    mix-blend-mode: plus-lighter;
+  /* On a Mac, where tiles meet between two pixels of the screen a hairline of what lies under them shows (issue 479):
+     at a half zoom, and at every zoom when the window is zoomed (110% on a Retina screen is 2.2 pixels a point).
+     Leaflet's own rule against it (plus-lighter) leaves the line there; each tile half a pixel larger, laid over the
+     next one as it is, closes it. Not on Windows, which shows no line. */
+  .map.mac :global(.leaflet-tile) {
+    mix-blend-mode: normal;
+    width: 256.5px !important;
+    height: 256.5px !important;
   }
   /* A dark light under a boss, and its name under the skull: light letters with a dark edge, like
      the names of the places. */
