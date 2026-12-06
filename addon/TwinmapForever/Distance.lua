@@ -16,12 +16,15 @@
 -- the distance, a call fails, too few flight masters answer, or the distances never meet: the app then
 -- has the minimap alone, as before, and the player is told nothing. Since Forever's build 71309 (5
 -- December 2026) the game hides the distance inside instances: it is asked once before anything is
--- pinned, and ours then stays still for the session.
+-- pinned, and when it is hidden the place is found instead from where the game draws its mark for the
+-- pin on the screen (Locator.lua, adapted from MapUtils), under the same conditions, with the same arrow
+-- hidden and the same things given back. That one stops for the session too when the game hides or
+-- refuses what it reads, and then nothing of ours is told.
 --
 -- Other addons find the place too, and tell it: MapUtils and the other addons of D4KiR in the global
 -- D4_InstancePos (read in MapUtils 1.10.8), Dungeon Maps Navigation through DungeonNavLocator (2.0.0).
 -- Both now find it from where the game draws its arrow for the pin on the screen, not from the
--- distance. Nothing of theirs is copied here. Two addons super-tracking in turn spoil each other's
+-- distance. Only read here. Two addons super-tracking in turn spoil each other's
 -- readings, so while theirs runs ours does not, and ours starts again when theirs ends. Meanwhile the
 -- place theirs found is told in place of ours.
 local _, ns = ...
@@ -41,9 +44,11 @@ local TRIES = 5 -- places lost in a row (a census with none, or one lost soon af
 local HOLD = 30 -- seconds a place must hold for its loss to be a jump or a fall, not distances that never meet
 
 local Try = ns.Try
+local Locator = ns.Locator
 local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) and v == v then return v end end
 
 local running, broken, yielded
+local camera -- ours runs from the mark on the screen (Locator.lua), not from the distance
 local census, active, pool, at
 local node, switchedAt, stale
 local last = {}
@@ -239,8 +244,7 @@ end
 -- tracked again. Anything else is the player's choice meanwhile, and stays.
 local function Settle()
   local kind, id = Try(C_SuperTrack.GetSuperTrackedMapPin)
-  local stray = false
-  for _, n in ipairs(kind == PIN and ns.FLIGHT_MASTERS or {}) do stray = stray or n[1] == id end
+  local stray = Locator.Ours(kind, id)
   local quest = Num(Try(C_SuperTrack.GetSuperTrackedQuestID))
   local nothing = kind == nil and not (quest and quest ~= 0) and Try(C_SuperTrack.IsSuperTrackingUserWaypoint) ~= true
   if stray then Try(C_SuperTrack.ClearSuperTrackedMapPin) end
@@ -305,7 +309,11 @@ end
 -- Whether what the game tracks is still ours: the player may have chosen a quest or a pin meanwhile.
 local function StillOurs()
   local kind, id = Try(C_SuperTrack.GetSuperTrackedMapPin)
-  if kind ~= nil and not (kind == PIN and id == ns.FLIGHT_MASTERS[node][1]) then return false end
+  if camera then
+    if kind ~= nil and not Locator.Ours(kind, id) then return false end
+  elseif kind ~= nil and not (kind == PIN and id == ns.FLIGHT_MASTERS[node][1]) then
+    return false
+  end
   local quest = Num(Try(C_SuperTrack.GetSuperTrackedQuestID))
   return not (quest and quest ~= 0 and quest ~= (saved and saved.quest))
 end
@@ -397,7 +405,7 @@ end
 
 local function Wanted()
   if broken or not Allowed() or not HearsApp() or not ns.FLIGHT_MASTERS or WaypointUI() then return false end
-  if not (C_SuperTrack and C_SuperTrack.SetSuperTrackedMapPin and C_Navigation and C_Navigation.GetDistance) then return false end
+  if not (C_SuperTrack and C_SuperTrack.SetSuperTrackedMapPin and C_Navigation and (C_Navigation.GetDistance or C_Navigation.GetFrame)) then return false end
   local _, kind, map = ns.Instance()
   if kind ~= "party" and kind ~= "raid" then
     yielded = nil
@@ -408,9 +416,12 @@ end
 
 local function Start(now)
   -- The game hides the distance inside instances since Forever's build 71309: asked once before anything
-  -- is pinned, so that what the player tracks is not touched for nothing.
-  local ok, d = pcall(C_Navigation.GetDistance)
-  if not ok or (issecretvalue and issecretvalue(d)) then
+  -- is pinned, and then the mark on the screen is asked the same way, so that what the player tracks is
+  -- not touched for nothing.
+  local ok, d = false, nil
+  if C_Navigation.GetDistance then ok, d = pcall(C_Navigation.GetDistance) end
+  camera = not ok or (issecretvalue and issecretvalue(d)) or false
+  if camera and not Locator.Ready() then
     broken = true
     return
   end
@@ -419,7 +430,32 @@ local function Start(now)
   saved.quest = Num(Try(C_SuperTrack.GetSuperTrackedQuestID))
   saved.waypoint = Try(C_SuperTrack.IsSuperTrackingUserWaypoint) == true
   saved.kind, saved.id = Try(C_SuperTrack.GetSuperTrackedMapPin)
-  Begin(now)
+  if not camera then return Begin(now) end
+  -- The mark goes to the quest or the waypoint tracked before a map pin: those are let go meanwhile, as
+  -- MapUtils does, and given back after.
+  if C_SuperTrack.ClearAllSuperTracked then
+    Try(C_SuperTrack.ClearAllSuperTracked)
+  else
+    Try(C_SuperTrack.SetSuperTrackedUserWaypoint, false)
+    Try(C_SuperTrack.SetSuperTrackedQuestID, 0)
+  end
+  if Locator.Begin(now) == "broken" then
+    broken = true
+    Stop()
+  end
+end
+
+-- A frame of ours from the mark on the screen: over for the dungeon when the player tracked something
+-- else or no place came for a minute, for the session when the game hid or refused what it reads.
+local function Look(now)
+  if not StillOurs() then
+    yielded = select(3, ns.Instance())
+    return Stop(true)
+  end
+  local what = Locator.Step(now)
+  if what == "idle" then yielded = select(3, ns.Instance()) end
+  if what == "broken" then broken = true end
+  if what then Stop() end
 end
 
 local sinceLook = 1
@@ -438,6 +474,7 @@ frame:SetScript("OnUpdate", function(_, elapsed)
   end
   if not running then return end
   Hide(true)
+  if camera then return Look(now) end
   Read(now)
   if running then Solve(now) end
 end)
@@ -446,7 +483,9 @@ frame:SetScript("OnEvent", function() Stop() end)
 
 -- The place found from the distances, while fresh and sure: north, west and height in yards of the
 -- instance, how far the distances miss it on the average, and its age in seconds (since the newest
--- distance in it was read: where the game tells the same distances a while, the place ages); then "m" when
+-- distance in it was read: where the game tells the same distances a while, the place ages). Found from
+-- the mark on the screen (Locator.lua): the same, with how far off it may be in yards (Locator.Place),
+-- and its age since the last pose. Then "m" when
 -- MapUtils found it, "n" when Dungeon Maps Navigation did, each with how sure it is as that addon says it.
 -- nil otherwise. Theirs only for an app that has the setting, which knows it for theirs: an older one would
 -- take it for ours.
@@ -463,7 +502,12 @@ function ns.Far()
     end
     return
   end
-  if not (running and fix and not census) then return end
   local now = GetTime()
+  if running and camera then
+    local x, y, z, r, age = Locator.Place(now)
+    if x and age <= FRESH then return x, y, z, r, age end
+    return
+  end
+  if not (running and fix and not census) then return end
   if now - foundAt <= FRESH then return fix.x, fix.y, fix.z, fix.r, now - fix.t end
 end

@@ -986,6 +986,12 @@ added (app/src/shared/dungeon-doors.ts), from pins.lua of MapUtils 1.7.5, and
 where the game's map of Gilneas lies on the continent and which of the game's
 pictures make it (app/src/main/parchment.ts), from data/forever/extraart.lua of
 MapUtils 1.8.2
+And in the addon: the place inside dungeons and raids from where the game draws
+its navigation mark on the screen (addon/TwinmapForever/Locator.lua: the camera
+model, the fit of the camera's pose, the choice and the reading of the pins),
+adapted from shared/InstanceMap/instance_pos.lua of MapUtils 1.10.8, and the
+places of the map those pins are (addon/TwinmapForever/AreaPOIs.lua), from
+shared/InstanceMap/instance_pos_data.lua of MapUtils 1.10.8
 ================================================================================
 
 Copyright (c) 2026 D4KiR

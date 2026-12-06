@@ -281,9 +281,9 @@ test('the place of Dungeon Maps Navigation does not go to an app from before the
   assert.equal(lastFar(addon), undefined);
 });
 
-test('with the distance hidden on the way in, as since build 71309, nothing is ever pinned', () => {
+test("with the distance hidden on the way in, as since build 71309, and the camera's zoom too, nothing is ever pinned", () => {
   const addon = world(false, true);
-  addon.lua('GAME.secret = true; PINS = 0; local was = C_SuperTrack.SetSuperTrackedMapPin; C_SuperTrack.SetSuperTrackedMapPin = function(...) PINS = PINS + 1; return was(...) end');
+  addon.lua('GAME.secret = true; GAME.camSecret = "zoom"; PINS = 0; local was = C_SuperTrack.SetSuperTrackedMapPin; C_SuperTrack.SetSuperTrackedMapPin = function(...) PINS = PINS + 1; return was(...) end');
   enter(addon);
   addon.run(12);
   assert.equal(addon.lua('return PINS'), '0');
