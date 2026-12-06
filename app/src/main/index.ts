@@ -435,6 +435,9 @@ function createWindow(): void {
   // The participation programme: with the choice on, the samples of a run in a dungeon are sent when the
   // character leaves it. With it off nothing is kept and nothing is sent. TWINMAP_SAMPLES, for trials, names another address.
   const participates = (): boolean => settings.participate === true
+  // The place in dungeons from the flight masters: on unless the player turned it off. Told to the addon as the part "far", 0 for off:
+  // a part sent false is taken away, and an addon with no "far" does as with an app from before the setting.
+  const flightMasters = (): true | 0 => (settings.noFar === true ? 0 : true)
   const samples = startSamples(participates)
   const bosses = startBosses(participates, app.getVersion()) // where the bosses die, sent at the same moment (bosses.ts)
   const link = startLink(
@@ -456,6 +459,7 @@ function createWindow(): void {
       if (paused && Date.now() - pauseToldAt > PAUSE_AGAIN) tellPause()
     },
     updatesItself(),
+    () => flightMasters() === true,
   )
   // The Pause button: the app stops reading the strip and asks the addon to stop drawing it, for this run
   // of the app and that session of the game's interface alone. The part "pause" is a number new at every
@@ -736,6 +740,18 @@ function createWindow(): void {
     turnLan(settings.lan)
     setup = lookSetup()
   })
+  ipcMain.handle('set-far', (_event, on: unknown) => {
+    settings.noFar = on !== true
+    writeSettings(settingsFile, settings)
+    setup = lookSetup()
+    // The addon finds the place from the flight masters only while the player lets it: told at once, and at every start (readyChannel).
+    if (!gameFolder || !channel) return
+    try {
+      send(addonsFolder(gameFolder), { far: flightMasters() }, addonHearsFonts(gameFolder))
+    } catch {
+      // the way to the game is not there: it is told at the next start
+    }
+  })
   ipcMain.handle('set-participate', (_event, on: unknown) => {
     settings.participate = on === true
     writeSettings(settingsFile, settings)
@@ -973,7 +989,7 @@ function createWindow(): void {
     }
     channel = installChannel(addons, !fonts)
       // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay.
-      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), ...(fonts ? { pause: paused ? Date.now() : false } : {}) }, addonHearsFonts(gameFolder!)))
+      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), far: flightMasters(), ...(fonts ? { pause: paused ? Date.now() : false } : {}) }, addonHearsFonts(gameFolder!)))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
       .catch(() => {})
   }
@@ -1388,6 +1404,7 @@ function createWindow(): void {
     ipcMain.removeHandler('zoom-by')
     ipcMain.removeHandler('set-lan')
     ipcMain.removeHandler('set-participate')
+    ipcMain.removeHandler('set-far')
     ipcMain.removeHandler('save-portrait')
     for (const name of Object.keys(calls)) ipcMain.removeHandler(name)
     lan?.stop()
