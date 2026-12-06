@@ -76,6 +76,8 @@ export interface Far {
   a?: number
   /** True when the place is the one MapUtils' locator found. */
   m?: boolean
+  /** True when the place is the one Dungeon Maps Navigation's locator found. */
+  n?: boolean
 }
 
 interface ProtocolMismatch {
