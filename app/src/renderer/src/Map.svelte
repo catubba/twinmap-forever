@@ -3222,8 +3222,9 @@
      every zoom when the window is zoomed (110% on a Retina screen is 2.2 pixels a point). Leaflet's own rule against
      it (plus-lighter) leaves the line there; each tile half a pixel of its own larger, laid over the next one as it
      is, closes it. A tile stretched past its zoom then also covers the edge of the next one, whose last pixel is
-     smoothed alone. The tiles are whole for this: the unexplored areas put white under their shade. Not on Windows,
-     which shows no line. */
+     smoothed alone. The tiles are whole for this: the unexplored areas put white under their shade. Where a zone's tint
+     or a room fades out on the edge of a tile, the half pixel is laid twice and shows a little stronger: far less than
+     the line. Not on Windows, which shows no line. */
   .map.mac :global(.leaflet-tile) {
     mix-blend-mode: normal;
     width: 256.5px !important;
