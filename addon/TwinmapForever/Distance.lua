@@ -358,10 +358,17 @@ local function Allowed()
   return far == true
 end
 
--- The app reads the strip: the inbox is read (what /twinmap tells), and neither the player nor the app
--- paused the strip.
+-- The app reads the strip: the inbox is read (what /twinmap tells), the app said lately it is open, and
+-- neither the player nor the app paused the strip. The fonts stay in the game's folder when the app
+-- closes, so the inbox alone is read just the same: the app tells its clock (the part "alive", seconds
+-- since 1970, the same PC's) at its start and every minute. An app from before it says nothing of it.
+local ALIVE_AHEAD, ALIVE_FOR = 60, 180 -- seconds the app's word may be ahead of our clock, and behind it
 local function HearsApp()
-  return ns.signal == "reading" and not (ns.db.paused or ns.linkPaused)
+  if ns.signal ~= "reading" or ns.db.paused or ns.linkPaused then return false end
+  local alive = Parts().alive
+  if alive == nil then return true end
+  local now = Num(Try(time))
+  return Num(alive) ~= nil and now ~= nil and now - alive >= -ALIVE_AHEAD and now - alive <= ALIVE_FOR
 end
 
 local function Wanted()

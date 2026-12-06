@@ -294,3 +294,39 @@ test('the age told is that of the newest distance in the place: where the game t
   addon.run(1.2);
   assert.ok(age() === -1 || age() >= 1.1, `aged: ${age()}`);
 });
+
+// The app's clock as it last told it (the part alive), so many seconds ago by the PC's clock.
+const alive = (addon, ago) => addon.lua(`(...).db.inbox.parts.alive = time() - ${ago}`);
+
+test('an app that told its clock lately is heard; one silent for four minutes is not, and it stops', () => {
+  const addon = world(false, true);
+  alive(addon, 30);
+  enter(addon);
+  addon.run(12);
+  assert.ok(lastFar(addon), 'heard: it runs');
+
+  addon.run(200); // no word since: the app was closed, its fonts still read
+  assert.equal(untouched(addon), 'true');
+  assert.equal(addon.lua('return (select(1, (...).Far()))'), undefined);
+
+  alive(addon, 0); // the app open again
+  addon.run(12);
+  assert.ok(lastFar(addon));
+});
+
+test('an app that told its clock four minutes ago is not heard on the way in', () => {
+  const addon = world(false, true);
+  alive(addon, 240);
+  enter(addon);
+  addon.run(12);
+  assert.equal(lastFar(addon), undefined);
+  assert.equal(untouched(addon), 'true');
+});
+
+test('an app from before the clock is heard from the inbox alone, and with the programme on it runs as before', () => {
+  const addon = world(true);
+  addon.run(300);
+  enter(addon);
+  addon.run(12);
+  assert.ok(lastFar(addon));
+});
