@@ -33,8 +33,9 @@ const SHEET_NAMES: Record<string, string> = {
   dungeon: 'dungeon', raid: 'raid', 'Navigation-Tombstone-Icon': 'corpse', 'poi-soulspiritghost': 'ghost',
   questnormal: 'game-quest', questturnin: 'game-turnin', questobjective: 'game-objective', vignettekill: 'game-slay', vignetteloot: 'game-loot', vignetteevent: 'game-event',
 }
-/** Written last in the folder of the icons: the icons there are the ones this app makes. An older folder is made again. */
-export const ICONS_MADE = 'made-8'
+/** Written last in the folder of the icons: the icons there are the ones this app makes. An older folder is made again,
+ * and so is one made before a fish came into the table of fishing (its picture is new). */
+export const ICONS_MADE = `made-8-${Object.keys(FISH).length}`
 
 const SIZE = 32 // of an icon cut from an item's picture: the size of the others
 const FRAME = 5 // pixels of border an item's picture has on each side, of 64
