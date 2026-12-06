@@ -574,6 +574,11 @@
         g.globalCompositeOperation = 'source-in'
         g.fillStyle = COLOURS.unexplored
         g.fillRect(0, 0, 256, 256)
+        // White under it, which multiply leaves as it is: the tile is whole, so laid over the next one (on a Mac, below)
+        // its shade does not darken where the two meet.
+        g.globalCompositeOperation = 'destination-over'
+        g.fillStyle = '#fff'
+        g.fillRect(0, 0, 256, 256)
         done(undefined, canvas)
       })()
       return canvas
@@ -3213,10 +3218,12 @@
   .map :global(.leaflet-container) {
     font: inherit;
   }
-  /* On a Mac, where tiles meet between two pixels of the screen a hairline of what lies under them shows (issue 479):
-     at a half zoom, and at every zoom when the window is zoomed (110% on a Retina screen is 2.2 pixels a point).
-     Leaflet's own rule against it (plus-lighter) leaves the line there; each tile half a pixel larger, laid over the
-     next one as it is, closes it. Not on Windows, which shows no line. */
+  /* On a Mac, where tiles meet between two pixels of the screen a light line shows (issue 479): at a half zoom, and at
+     every zoom when the window is zoomed (110% on a Retina screen is 2.2 pixels a point). Leaflet's own rule against
+     it (plus-lighter) leaves the line there; each tile half a pixel of its own larger, laid over the next one as it
+     is, closes it. A tile stretched past its zoom then also covers the edge of the next one, whose last pixel is
+     smoothed alone. The tiles are whole for this: the unexplored areas put white under their shade. Not on Windows,
+     which shows no line. */
   .map.mac :global(.leaflet-tile) {
     mix-blend-mode: normal;
     width: 256.5px !important;
