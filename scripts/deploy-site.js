@@ -2,6 +2,9 @@
 //   node scripts/deploy-site.js          uploads
 //   node scripts/deploy-site.js --dry    only lists what would go where
 //   node scripts/deploy-site.js --check  signs in and lists what the server's folder holds, sends nothing
+//   node scripts/deploy-site.js --demo-tiles <folder>   sends only the map of the live demo (M31), the app's folder of
+//                                         tiles of one build, to demo/tiles/: once, and again when the game's build or
+//                                         the map's format changes. Many files to a connection: tens of thousands of them.
 //
 // Where and as whom is read from a file that is never in the repository. By default it is sftp.env
 // in the folder above the repository; TWINMAP_SFTP names another. One KEY=value per line:
@@ -59,9 +62,12 @@ function hostKey({ host, port }) {
 function main() {
   const dry = process.argv.includes('--dry')
   const to = settings()
-  const files = filesOf(SITE)
+  const tilesAt = process.argv.indexOf('--demo-tiles'), tiles = tilesAt > 0 ? process.argv[tilesAt + 1] : null
+  if (tilesAt > 0 && (!tiles || !fs.existsSync(tiles))) throw new Error('--demo-tiles wants the folder of the map of one build')
+  const from = tiles ?? SITE, under = tiles ? 'demo/tiles/' : ''
+  const files = tiles ? filesOf(tiles) : filesOf(SITE)
   if (dry) {
-    for (const file of files) console.log(`${file} -> ${to.folder}/${file}`)
+    for (const file of files) console.log(`${file} -> ${to.folder}/${under}${file}`)
     return console.log(`${files.length} files would go to ${to.host}`)
   }
   const print = hostKey(to)
@@ -72,6 +78,17 @@ function main() {
     // Only looks: signs in and lists what is in the folder now. Nothing is sent or changed.
     execFileSync('curl', ['--config', '-', '--silent', '--show-error', '--fail', `sftp://${to.host}:${to.port}${to.folder}/`], { input: config, stdio: ['pipe', 'inherit', 'inherit'] })
     return console.log(`signed in to ${to.host}; the lines above are what ${to.folder} holds now`)
+  }
+  if (tiles) {
+    // A few hundred files to each connection: one curl each would take hours.
+    const url = (file) => `sftp://${to.host}:${to.port}${to.folder}/${under}${file.split('/').map(encodeURIComponent).join('/')}`
+    for (let i = 0; i < files.length; i += 400) {
+      const batch = files.slice(i, i + 400)
+      const pairs = batch.map((file) => `upload-file = ${quoted(path.join(from, file))}\nurl = ${quoted(url(file))}\n`).join('')
+      execFileSync('curl', ['--config', '-', '--silent', '--show-error', '--fail', '--ftp-create-dirs'], { input: config + pairs, stdio: ['pipe', 'inherit', 'inherit'] })
+      console.log(`sent ${Math.min(i + 400, files.length)} of ${files.length}`)
+    }
+    return console.log(`the demo's map, ${files.length} files, published to ${to.host}`)
   }
   // A link the host left in the folder (its welcome page stands in for index.html) cannot be written
   // through: where one has the name of a file of ours, it is taken away first. The folder is ours; what the link points at is not touched.

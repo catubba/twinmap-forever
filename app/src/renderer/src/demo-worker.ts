@@ -20,7 +20,7 @@ const text = (file: string): Promise<string | null> => fetch(beside(file)).then(
 
 let questie: Promise<{ db: Questie; index: ReturnType<typeof searchIndex>; doers: ReturnType<typeof doerIndex> } | null> | null = null
 const questieDb = (): NonNullable<typeof questie> =>
-  (questie ??= text('questie.toc').then((t) => {
+  (questie ??= text('questie.txt').then((t) => {
     const db = t ? questieOf(t, 'enUS') : null
     return db && { db, index: searchIndex(db), doers: doerIndex(db) }
   }))
