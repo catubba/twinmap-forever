@@ -118,6 +118,14 @@ export function openQuestie(gameFolder: string, locale = gameLocale(gameFolder) 
   } catch {
     return null
   }
+  return questieOf(text, locale, standing, (file) => readFileSync(join(gameFolder, '_forever_', 'Interface', 'AddOns', 'QuestieDB', ...file), 'utf8'))
+}
+
+/**
+ * The same, from the text of QuestieDB's file as it is read: the live demo of the site (M31-F5) reads it in a browser.
+ * beside: a file QuestieDB keeps beside its data (the XP of the quests), by its path in its folder; none without.
+ */
+export function questieOf(text: string, locale = 'enUS', standing: typeof NPC_PLACES = NPC_PLACES, beside?: (file: string[]) => string): Questie | null {
   const store = new Map<string, string>()
   const ids: Questie['ids'] = { Quest: [], Npc: [], Object: [], Item: [] }
   for (const m of text.matchAll(/^## X-(Quest|Npc|Object|Item)-(.+?): ?(.*)$/gm)) {
@@ -219,7 +227,7 @@ export function openQuestie(gameFolder: string, locale = gameLocale(gameFolder) 
   const xp: Questie['xp'] = new Map()
   for (const m of text.matchAll(/^(support[\\/][^\r\n]*QuestXP[\\/][^\r\n]+\.lua)\s*$/gm)) {
     try {
-      const lua = readFileSync(join(gameFolder, '_forever_', 'Interface', 'AddOns', 'QuestieDB', ...m[1]!.split(/[\\/]/)), 'utf8')
+      const lua = beside?.(m[1]!.split(/[\\/]/)) ?? ''
       for (const row of lua.matchAll(/\[(\d+)\] = \{(-?\d+), (\d+)\}/g)) xp.set(+row[1]!, [+row[2]!, +row[3]!])
     } catch {
       // a file of XP this QuestieDB does not have: those quests show no XP
