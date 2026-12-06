@@ -40,7 +40,7 @@ interface Recorded {
 }
 
 const TICK = 250 // ms between snapshots, as the app sends them while the game draws
-const KEPT = 'demo-kept', LOOK = 'demo-look', LANG = 'demo-lang'
+const KEPT = 'demo-kept', LOOK = 'demo-look', LANG = 'demo-lang', FAR = 'demo-far'
 const site = new URL('../', document.baseURI).href // the site's first page, where Get Twinmap leads
 
 const read = <T>(key: string): T | null => {
@@ -86,6 +86,7 @@ const setup = (): SetupStatus => ({
   theme: look.theme,
   accent: look.accent,
   density: look.density,
+  far: localStorage.getItem(FAR) !== 'off',
 })
 
 // Who listens to what, and the latest of each told again to a listener that comes later, as main/lan.ts does for a phone.
@@ -264,6 +265,12 @@ window.twinmap = {
   setLan: needsApp(undefined),
   setParticipate: nothing,
   setPause: nothing,
+  // The place inside dungeons from the flight masters (Settings, Game and addons): a choice kept here, with no game to read.
+  setFar: (on: boolean) => {
+    localStorage.setItem(FAR, on ? 'on' : 'off')
+    tell('setup', setup())
+    return Promise.resolve()
+  },
   search: recalled('search', []), // M31-F5 answers what the recording did not ask, in the browser
   walk: recalled('walk', null),
   plan: recalled('plan', null),
