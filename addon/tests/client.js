@@ -200,6 +200,8 @@ const STUB = `
   function UnitClassification(unit) local c = CREATURE_OF(unit) if c then return c.classification end if unit == "target" and GAME.target then return GAME.classification or "normal" end end
   function GetNumLootItems() return GAME.loot and #GAME.loot or 0 end
   function GetLootSourceInfo(slot) if GAME.loot and GAME.loot[slot] then return GAME.loot[slot], 1 end end
+  function GetLootSlotLink(slot) return GAME.lootItems and GAME.lootItems[slot] end
+  function IsFishingLoot() return GAME.fishing == true end
   local function shown()
     local out = {}
     for _, l in ipairs(GAME.trainer and GAME.trainer.lines or {}) do if (GAME.filters or { available = true })[l[7]] then out[#out + 1] = l end end

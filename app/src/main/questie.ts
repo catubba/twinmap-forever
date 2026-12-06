@@ -12,6 +12,7 @@ import type { ItemSources } from '../shared/tips'
 import { resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
 import { t, type Key } from '../shared/i18n'
 import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
+import { CATCHES, FISH, POOL_GROUPS, POOLS, type PoolGroup } from '../shared/fishing'
 import { NPC_PLACES } from '../shared/npc-places'
 import { professionWords } from '../shared/trainers'
 import { gameLocale } from './client-files'
@@ -374,7 +375,8 @@ export function search(db: Questie, index: SearchIndex[], typed: string, most = 
 
 /**
  * The pins that are there whatever the character does: every NPC with a service to offer, on each
- * place it stands, and every vein of ore and every herb.
+ * place it stands, every vein of ore and every herb, and where fish are caught and pools may appear (fishing.ts),
+ * named in the game's language by QuestieDB.
  */
 export function fixedPins(db: Questie): FixedPin[] {
   const pins: FixedPin[] = []
@@ -400,8 +402,24 @@ export function fixedPins(db: Questie): FixedPin[] {
     const name = db.get('Object', id, OBJECT.name)
     add('Object', id, { name: typeof name === 'string' ? name : (english as string), layers: [found.layer], ...(found.kind && { kind: found.kind, need: found.need }) })
   }
+  const named = (kind: 'Object' | 'Item', id: number, english: string): string => {
+    const name = db.get(kind, id, kind === 'Object' ? OBJECT.name : ITEM.name)
+    return typeof name === 'string' && name ? name : english
+  }
+  const poolName = Object.fromEntries(Object.entries(POOL_GROUPS).map(([group, { objects }]) => [group, named('Object', objects[0], POOL_ENGLISH[group as PoolGroup])]))
+  // Wreckage, debris and chests come first in the table: a school at the same place is drawn over them.
+  for (const [group, area, x, y] of POOLS) pins.push({ area, x, y, name: poolName[group]!, layers: ['fishing'], kind: group })
+  const fishName = new Map(Object.entries(FISH).map(([item, english]) => [+item, named('Item', +item, english)]))
+  for (const [area, x, y, ...counts] of CATCHES) {
+    const caught: NonNullable<FixedPin['caught']> = []
+    for (let i = 0; i + 1 < counts.length; i += 2) caught.push([counts[i]!, fishName.get(counts[i]!) ?? '', counts[i + 1]!])
+    pins.push({ area: area!, x: x!, y: y!, name: caught.map(([, name]) => name).join(', '), layers: ['fishing'], caught })
+  }
   return pins
 }
+
+/** The English names of the pools, where the player's QuestieDB has none. */
+const POOL_ENGLISH: Record<PoolGroup, string> = { oily: 'Oily Blackmouth School', sagefish: 'Sagefish School', wreckage: 'Floating Wreckage', debris: 'Floating Debris', chest: 'Battered Chest' }
 
 const SPREAD = 4 // percent of a zone's map: two places of one target closer than this are one icon
 const ICONS_A_QUEST = 40
