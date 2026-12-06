@@ -2471,7 +2471,7 @@
 
 <svelte:window onkeydown={key} onhashchange={() => (counting = location.hash === '#fps')} />
 
-<div class="map" class:under={threeD} bind:this={holder}></div>
+<div class="map" class:under={threeD} class:mac={navigator.platform.startsWith('Mac')} bind:this={holder}></div>
 <div class="terrain" class:on={threeD} bind:this={terrainHost}><div class="map pins3d" bind:this={pinsHost}></div></div>
 {#if threeD && daylight && graphics.daynight && !inside}<DayRing {daylight} />{/if}
 {#if counting && threeD}<p class="fps">{t('map.fps', { fps })}</p>{/if}
@@ -3163,6 +3163,12 @@
   }
   .map :global(.leaflet-container) {
     font: inherit;
+  }
+  /* On a Mac, where tiles meet at a half zoom a hairline of what lies under them shows (issue 479). Leaflet's own rule
+     against it covers its img tiles; here the tiles drawn on a canvas too: the rooms and the game's blocks. Not on
+     Windows, which shows no line and on which the rule moves a few pixels at half zooms. */
+  .map.mac :global(canvas.leaflet-tile) {
+    mix-blend-mode: plus-lighter;
   }
   /* A dark light under a boss, and its name under the skull: light letters with a dark edge, like
      the names of the places. */
