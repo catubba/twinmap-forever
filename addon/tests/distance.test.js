@@ -282,3 +282,15 @@ test('flight masters that stop answering stop it for the session', () => {
   assert.equal(untouched(addon), 'true');
   assert.equal(lastFar(addon), undefined);
 });
+
+test('the age told is that of the newest distance in the place: where the game tells the same ones a while, it grows', () => {
+  const addon = world(false, true);
+  enter(addon);
+  addon.run(12);
+  const age = () => Number(addon.lua('local ns = ...; return select(5, ns.Far()) or -1'));
+  assert.ok(age() >= 0 && age() < 0.6, `fresh: ${age()}`);
+  // The distance no longer follows the pin: each flight master tells what the one before did.
+  addon.lua('local was = C_Navigation.GetDistance; local held = was(); C_Navigation.GetDistance = function() return held end');
+  addon.run(1.2);
+  assert.ok(age() === -1 || age() >= 1.1, `aged: ${age()}`);
+});

@@ -131,8 +131,9 @@ end
 
 -- The distances of the flight masters named, those not older than KEEP when now is given; on the way,
 -- each moved by what the character ran since it was read, along the line from its flight master.
+-- list.t: when the newest of them was read.
 local function Distances(ids, now)
-  local list = {}
+  local list = { t = 0 }
   for _, i in ipairs(ids) do
     local seen, n = last[i], ns.FLIGHT_MASTERS[i]
     if seen and (not now or now - seen.t <= KEEP) then
@@ -143,6 +144,7 @@ local function Distances(ids, now)
         if r > 0 then d = d + (dx * vx + dy * vy) / r * (now - seen.t) end
       end
       list[#list + 1] = { x = n[2], y = n[3], z = n[4], d = d }
+      list.t = math.max(list.t, seen.t)
     end
   end
   return list
@@ -260,10 +262,11 @@ local function Next(now)
     end
     local answered = {}
     for _, i in ipairs(census) do if last[i] then answered[#answered + 1] = i end end
-    local x, y, z, miss = Place(Distances(answered))
+    local list = Distances(answered)
+    local x, y, z, miss = Place(list)
     -- The distances of a census are a few seconds apart: a character running meanwhile misses more.
     if not x or miss > 3 * GOOD then return Lost(now) end
-    fix, foundAt, since, census, at = { x = x, y = y, z = z, r = miss }, now, now, nil, 0
+    fix, foundAt, since, census, at = { x = x, y = y, z = z, r = miss, t = list.t }, now, now, nil, 0
     active = Spread(answered, fix)
     for _, i in ipairs(answered) do
       local taken = false
@@ -320,7 +323,8 @@ end
 local function Solve(now)
   if census or now - solveAt < SOLVE_EVERY then return end
   solveAt = now
-  local x, y, z, miss = Place(Distances(active, now), fix)
+  local list = Distances(active, now)
+  local x, y, z, miss = Place(list, fix)
   if not x or miss > GOOD then
     misses = misses + 1
     if misses < LOST then return end
@@ -332,7 +336,7 @@ local function Solve(now)
     if math.sqrt(sx * sx + sy * sy) > FAST then sx, sy = 0, 0 end
     vx, vy = (vx + sx) / 2, (vy + sy) / 2
   end
-  fix, foundAt, misses = { x = x, y = y, z = z, r = miss }, now, 0
+  fix, foundAt, misses = { x = x, y = y, z = z, r = miss, t = list.t }, now, 0
 end
 
 -- Waypoint UI redraws its waypoint at every change of what is super-tracked: switched a few times a
@@ -403,7 +407,8 @@ frame:RegisterEvent("PLAYER_LOGOUT")
 frame:SetScript("OnEvent", function() Stop() end)
 
 -- The place found from the distances, while fresh and sure: north, west and height in yards of the
--- instance, how far the distances miss it on the average, and its age in seconds; then true when the
+-- instance, how far the distances miss it on the average, and its age in seconds (since the newest
+-- distance in it was read: where the game tells the same distances a while, the place ages); then true when the
 -- other locator found it. nil otherwise. Theirs only for an app that has the setting, which knows it
 -- for theirs: an older one would take it for ours.
 function ns.Far()
@@ -413,6 +418,6 @@ function ns.Far()
     return
   end
   if not (running and fix and not census) then return end
-  local age = GetTime() - foundAt
-  if age <= FRESH then return fix.x, fix.y, fix.z, fix.r, age end
+  local now = GetTime()
+  if now - foundAt <= FRESH then return fix.x, fix.y, fix.z, fix.r, now - fix.t end
 end
