@@ -5,7 +5,7 @@
 //   node scripts/deploy-site.js --demo-tiles <folder>   sends only the map of the live demo (M31), the app's folder of
 //                                         tiles of one build, to demo/tiles/: once, and again when the game's build or
 //                                         the map's format changes. Many files to a connection: tens of thousands of them.
-//                                         --from <n> starts again from the n-th file, where a run that stopped said it was.
+//   --from <n>                           with either: starts again from the n-th file, where a run that stopped said it was.
 //
 // Where and as whom is read from a file that is never in the repository. By default it is sftp.env
 // in the folder above the repository; TWINMAP_SFTP names another. One KEY=value per line:
@@ -80,11 +80,11 @@ function main() {
     execFileSync('curl', ['--config', '-', '--silent', '--show-error', '--fail', `sftp://${to.host}:${to.port}${to.folder}/`], { input: config, stdio: ['pipe', 'inherit', 'inherit'] })
     return console.log(`signed in to ${to.host}; the lines above are what ${to.folder} holds now`)
   }
-  if (tiles) {
-    // A few hundred files to each connection: one curl each would take hours.
+  // A few hundred files to each connection: one curl a file soon has the host refuse to connect, and the map of the demo
+  // would take hours. The host now and then refuses one all the same: a batch is tried again after a pause, and a run
+  // that stops for good starts again where it stopped with --from <the number it last said it sent>.
+  const sendAll = () => {
     const url = (file) => `sftp://${to.host}:${to.port}${to.folder}/${under}${file.split('/').map(encodeURIComponent).join('/')}`
-    // The host now and then refuses a connection: a batch is tried again after a pause, and a run that stops for good
-    // starts again where it stopped with --from <the number it last said it sent>.
     const fromAt = process.argv.indexOf('--from'), start = fromAt > 0 ? Number(process.argv[fromAt + 1]) || 0 : 0
     for (let i = start; i < files.length; i += 400) {
       const batch = files.slice(i, i + 400)
@@ -101,6 +101,9 @@ function main() {
       }
       console.log(`sent ${Math.min(i + 400, files.length)} of ${files.length}`)
     }
+  }
+  if (tiles) {
+    sendAll()
     return console.log(`the demo's map, ${files.length} files, published to ${to.host}`)
   }
   // A link the host left in the folder (its welcome page stands in for index.html) cannot be written
@@ -112,11 +115,7 @@ function main() {
     execFileSync('curl', ['--config', '-', '--silent', '--show-error', '--fail', '--quote', `rm ${to.folder}/${link}`, '--list-only', '--output', process.platform === 'win32' ? 'NUL' : '/dev/null', `sftp://${to.host}:${to.port}${to.folder}/`], { input: config, stdio: ['pipe', 'inherit', 'inherit'] })
     console.log(`removed the host's link ${link}`)
   }
-  for (const file of files) {
-    const url = `sftp://${to.host}:${to.port}${to.folder}/${file.split('/').map(encodeURIComponent).join('/')}`
-    execFileSync('curl', ['--config', '-', '--silent', '--show-error', '--fail', '--ftp-create-dirs', '--upload-file', path.join(SITE, file), url], { input: config, stdio: ['pipe', 'inherit', 'inherit'] })
-    console.log(`sent ${file}`)
-  }
+  sendAll()
   console.log(`${files.length} files published to ${to.host}`)
 }
 
