@@ -14,12 +14,16 @@
 -- hidden while it runs and what was tracked is given back after. It stops for the rest of the
 -- dungeon when the player tracks something else, and for the rest of the session when the game hides
 -- the distance, a call fails, too few flight masters answer, or the distances never meet: the app then
--- has the minimap alone, as before, and the player is told nothing.
+-- has the minimap alone, as before, and the player is told nothing. Since Forever's build 71309 (5
+-- December 2026) the game hides the distance inside instances: it is asked once before anything is
+-- pinned, and ours then stays still for the session.
 --
--- Another addon may find the place the same way: MapUtils and the other addons of D4KiR share one
--- locator (the global D4_InstancePos, read in MapUtils 1.9.14; nothing of it is copied here). Two
--- addons super-tracking in turn spoil each other's distances, so while theirs runs ours does not, and
--- ours starts again when theirs ends. Meanwhile the place theirs found is told in place of ours.
+-- Other addons find the place too, and tell it: MapUtils and the other addons of D4KiR in the global
+-- D4_InstancePos (read in MapUtils 1.10.8), Dungeon Maps Navigation through DungeonNavLocator (2.0.0).
+-- Both now find it from where the game draws its arrow for the pin on the screen, not from the
+-- distance. Nothing of theirs is copied here. Two addons super-tracking in turn spoil each other's
+-- readings, so while theirs runs ours does not, and ours starts again when theirs ends. Meanwhile the
+-- place theirs found is told in place of ours.
 local _, ns = ...
 
 local PIN = Enum and Enum.SuperTrackingMapPinType and Enum.SuperTrackingMapPinType.TaxiNode or 2
@@ -49,20 +53,40 @@ local saved
 local owed -- what the player tracked before, still to give back: the other locator took over while ours ran
 local solveAt = 0
 
--- The other locator is at work.
-local function Theirs()
+-- MapUtils' locator is at work.
+local function MapUtilsRuns()
   local reg = D4_InstancePos
   local pos = type(reg) == "table" and reg.pos
   return type(pos) == "table" and pos.active == true
 end
 
--- The place the other locator found, once it holds it for sure: north, west, height, how far off,
--- its age in seconds. Read from the fields it shares, as they are.
-local function TheirPlace()
+-- The locator of Dungeon Maps Navigation is at work: it tells so, and its place, through the functions
+-- it gives other addons (DungeonNavLocator). Only called, nothing of it is copied.
+local function DungeonNavRuns()
+  local loc = DungeonNavLocator
+  return type(loc) == "table" and type(loc.IsRunning) == "function" and type(loc.Get) == "function" and Try(loc.IsRunning) == true
+end
+
+-- Another addon's locator is at work: ours stays still, two super-tracking in turn spoil each other's distances.
+local function Theirs()
+  return MapUtilsRuns() or DungeonNavRuns()
+end
+
+-- The place MapUtils found, once it holds it for sure: north, west, height, how far off, its age in
+-- seconds. Read from the fields it shares, as they are.
+local function MapUtilsPlace()
   local f = D4_InstancePos.pos.fix
   if not (type(f) == "table" and f.valid == true and f.confirmed == true) then return end
   local x, y, z, r, t = Num(f.x), Num(f.y), Num(f.z), Num(f.residual), Num(f.time)
   if x and y and z and r and t then return x, y, z, r, math.max(0, GetTime() - t) end
+end
+
+-- The place Dungeon Maps Navigation found, once sure (it tells none before): north, west, height, how
+-- unsure it is in yards, its age in seconds. Its x, y, z are the world's, as the flight masters' places.
+local function DungeonNavPlace()
+  local x, y, z, _, age, _, unsure = Try(DungeonNavLocator.Get)
+  x, y, z, age, unsure = Num(x), Num(y), Num(z), Num(age), Num(unsure)
+  if x and y and z and age and unsure then return x, y, z, unsure, math.max(0, age) end
 end
 
 -- 3x3 by Cramer's rule: m row by row, b the right side.
@@ -383,6 +407,13 @@ local function Wanted()
 end
 
 local function Start(now)
+  -- The game hides the distance inside instances since Forever's build 71309: asked once before anything
+  -- is pinned, so that what the player tracks is not touched for nothing.
+  local ok, d = pcall(C_Navigation.GetDistance)
+  if not ok or (issecretvalue and issecretvalue(d)) then
+    broken = true
+    return
+  end
   running, vx, vy, tries = true, 0, 0, 0
   saved = {}
   saved.quest = Num(Try(C_SuperTrack.GetSuperTrackedQuestID))
@@ -415,13 +446,21 @@ frame:SetScript("OnEvent", function() Stop() end)
 
 -- The place found from the distances, while fresh and sure: north, west and height in yards of the
 -- instance, how far the distances miss it on the average, and its age in seconds (since the newest
--- distance in it was read: where the game tells the same distances a while, the place ages); then true when the
--- other locator found it. nil otherwise. Theirs only for an app that has the setting, which knows it
--- for theirs: an older one would take it for ours.
+-- distance in it was read: where the game tells the same distances a while, the place ages); then "m" when
+-- MapUtils found it, "n" when Dungeon Maps Navigation did, each with how sure it is as that addon says it.
+-- nil otherwise. Theirs only for an app that has the setting, which knows it for theirs: an older one would
+-- take it for ours.
 function ns.Far()
   if Theirs() then
-    local x, y, z, r, age = TheirPlace()
-    if x and Parts().far == true then return x, y, z, r, age, true end
+    if Parts().far ~= true then return end
+    if MapUtilsRuns() then
+      local x, y, z, r, age = MapUtilsPlace()
+      if x then return x, y, z, r, age, "m" end
+    end
+    if DungeonNavRuns() then
+      local x, y, z, r, age = DungeonNavPlace()
+      if x then return x, y, z, r, age, "n" end
+    end
     return
   end
   if not (running and fix and not census) then return end
