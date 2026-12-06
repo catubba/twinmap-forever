@@ -1,20 +1,25 @@
 -- Inside a dungeon or a raid the game tells addons no place: the app finds it from the picture of
--- the minimap. With the participation programme on, and only then, the place is also found here, from
--- the distance the game tells to a flight master that is super-tracked: one flight master at a time,
--- several in turn, each with its place in the world (FlightMasters.lua), and the point where all those
--- distances meet, height included. It goes with the position (inst.far, Strip.lua), and the app
--- writes it beside each picture of the minimap it keeps for the programme: the pictures get their
--- true place, even where the minimap is not read.
+-- the minimap. The place is also found here, from the distance the game tells to a flight master that
+-- is super-tracked: one flight master at a time, several in turn, each with its place in the world
+-- (FlightMasters.lua), and the point where all those distances meet, height included. It goes with
+-- the position (inst.far, Strip.lua): the app puts the arrow there, and writes it beside each picture
+-- of the minimap it keeps for the participation programme.
+--
+-- The app's setting says whether it runs (the part "far" of the inbox, on unless the player turned it
+-- off); an app from before the setting says nothing of it, and then it runs with the programme on, as
+-- it did. It runs only while the addon hears the app: with no app to read the place, the player's
+-- arrow is not hidden for nothing.
 --
 -- Super-tracking a flight master takes the game's arrow from what the player tracked: the arrow is
 -- hidden while it runs and what was tracked is given back after. It stops for the rest of the
 -- dungeon when the player tracks something else, and for the rest of the session when the game hides
--- the distance, a call fails, or too few flight masters answer.
+-- the distance, a call fails, too few flight masters answer, or the distances never meet: the app then
+-- has the minimap alone, as before, and the player is told nothing.
 --
 -- Another addon may find the place the same way: MapUtils and the other addons of D4KiR share one
 -- locator (the global D4_InstancePos, read in MapUtils 1.9.14; nothing of it is copied here). Two
 -- addons super-tracking in turn spoil each other's distances, so while theirs runs ours does not, and
--- ours starts again when theirs ends.
+-- ours starts again when theirs ends. Meanwhile the place theirs found is told in place of ours.
 local _, ns = ...
 
 local PIN = Enum and Enum.SuperTrackingMapPinType and Enum.SuperTrackingMapPinType.TaxiNode or 2
@@ -28,7 +33,8 @@ local FRESH = 1 -- seconds a place is told after it was found
 local GOOD = 5 -- yards: a place whose distances miss it by more is not told
 local LOST = 4 -- places in a row missing by more than GOOD: start again
 local FAST = 40 -- yards a second: a faster move between two places is a jump, not a run
-local TRIES = 5 -- censuses with no place before it gives up for the session
+local TRIES = 5 -- places lost in a row (a census with none, or one lost soon after) before it gives up for the session
+local HOLD = 30 -- seconds a place must hold for its loss to be a jump or a fall, not distances that never meet
 
 local Try = ns.Try
 local function Num(v) if type(v) == "number" and not (issecretvalue and issecretvalue(v)) and v == v then return v end end
@@ -38,7 +44,7 @@ local census, active, pool, at
 local node, switchedAt, stale
 local last = {}
 local fix, foundAt, misses, vx, vy = nil, 0, 0, 0, 0
-local tries = 0
+local tries, since = 0, 0
 local saved
 local owed -- what the player tracked before, still to give back: the other locator took over while ours ran
 local solveAt = 0
@@ -48,6 +54,15 @@ local function Theirs()
   local reg = D4_InstancePos
   local pos = type(reg) == "table" and reg.pos
   return type(pos) == "table" and pos.active == true
+end
+
+-- The place the other locator found, once it holds it for sure: north, west, height, how far off,
+-- its age in seconds. Read from the fields it shares, as they are.
+local function TheirPlace()
+  local f = D4_InstancePos.pos.fix
+  if not (type(f) == "table" and f.valid == true and f.confirmed == true) then return end
+  local x, y, z, r, t = Num(f.x), Num(f.y), Num(f.z), Num(f.residual), Num(f.time)
+  if x and y and z and r and t then return x, y, z, r, math.max(0, GetTime() - t) end
 end
 
 -- 3x3 by Cramer's rule: m row by row, b the right side.
@@ -227,6 +242,16 @@ local function Begin(now)
   Switch(now)
 end
 
+-- No place, or the place lost: from nothing again, unless that keeps happening.
+local function Lost(now)
+  tries = tries + 1
+  if tries >= TRIES then
+    broken = true -- the game gives too little here: nothing more this session
+    return Stop()
+  end
+  Begin(now)
+end
+
 local function Next(now)
   if census then
     if at < #census then
@@ -237,15 +262,8 @@ local function Next(now)
     for _, i in ipairs(census) do if last[i] then answered[#answered + 1] = i end end
     local x, y, z, miss = Place(Distances(answered))
     -- The distances of a census are a few seconds apart: a character running meanwhile misses more.
-    if not x or miss > 3 * GOOD then
-      tries = tries + 1
-      if tries >= TRIES then
-        broken = true -- the game gives too little here: nothing more this session
-        return Stop()
-      end
-      return Begin(now)
-    end
-    fix, foundAt, census, at = { x = x, y = y, z = z, r = miss }, now, nil, 0
+    if not x or miss > 3 * GOOD then return Lost(now) end
+    fix, foundAt, since, census, at = { x = x, y = y, z = z, r = miss }, now, now, nil, 0
     active = Spread(answered, fix)
     for _, i in ipairs(answered) do
       local taken = false
@@ -270,8 +288,8 @@ local function Read(now)
     yielded = select(3, ns.Instance())
     return Stop(true)
   end
-  local d = Try(C_Navigation.GetDistance)
-  if issecretvalue and issecretvalue(d) then
+  local ok, d = pcall(C_Navigation.GetDistance)
+  if not ok or (issecretvalue and issecretvalue(d)) then
     broken = true
     return Stop()
   end
@@ -305,8 +323,9 @@ local function Solve(now)
   local x, y, z, miss = Place(Distances(active, now), fix)
   if not x or miss > GOOD then
     misses = misses + 1
-    if misses >= LOST then Begin(now) end
-    return
+    if misses < LOST then return end
+    if now - since >= HOLD then tries = 0 end -- a place that held a while, lost to a jump or a fall
+    return Lost(now)
   end
   if fix and now > foundAt then
     local sx, sy = (x - fix.x) / (now - foundAt), (y - fix.y) / (now - foundAt)
@@ -323,8 +342,26 @@ local function WaypointUI()
   return C_AddOns and Try(C_AddOns.IsAddOnLoaded, "WaypointUI") == true
 end
 
+-- The app's setting: the part "far", true for on and anything else (false, 0) for off. Without it, an
+-- app from before the setting: with the programme on, as then.
+local function Parts()
+  local inbox = ns.db and ns.db.inbox
+  return type(inbox) == "table" and type(inbox.parts) == "table" and inbox.parts or {}
+end
+local function Allowed()
+  local far = Parts().far
+  if far == nil then return Parts().log == true end
+  return far == true
+end
+
+-- The app reads the strip: the inbox is read (what /twinmap tells), and neither the player nor the app
+-- paused the strip.
+local function HearsApp()
+  return ns.signal == "reading" and not (ns.db.paused or ns.linkPaused)
+end
+
 local function Wanted()
-  if broken or not (ns.Logging and ns.Logging()) or not ns.FLIGHT_MASTERS or WaypointUI() then return false end
+  if broken or not Allowed() or not HearsApp() or not ns.FLIGHT_MASTERS or WaypointUI() then return false end
   if not (C_SuperTrack and C_SuperTrack.SetSuperTrackedMapPin and C_Navigation and C_Navigation.GetDistance) then return false end
   local _, kind, map = ns.Instance()
   if kind ~= "party" and kind ~= "raid" then
@@ -366,8 +403,16 @@ frame:RegisterEvent("PLAYER_LOGOUT")
 frame:SetScript("OnEvent", function() Stop() end)
 
 -- The place found from the distances, while fresh and sure: north, west and height in yards of the
--- instance, and how far the distances miss it on the average. nil otherwise.
+-- instance, how far the distances miss it on the average, and its age in seconds; then true when the
+-- other locator found it. nil otherwise. Theirs only for an app that has the setting, which knows it
+-- for theirs: an older one would take it for ours.
 function ns.Far()
-  if not (running and fix and not census and GetTime() - foundAt <= FRESH) then return end
-  return fix.x, fix.y, fix.z, fix.r
+  if Theirs() then
+    local x, y, z, r, age = TheirPlace()
+    if x and Parts().far == true then return x, y, z, r, age, true end
+    return
+  end
+  if not (running and fix and not census) then return end
+  local age = GetTime() - foundAt
+  if age <= FRESH then return fix.x, fix.y, fix.z, fix.r, age end
 end
