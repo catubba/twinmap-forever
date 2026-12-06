@@ -130,7 +130,7 @@ function note(key: Key, getIt = true): void {
 const steps = recorded.steps ?? []
 const length = Math.max(recorded.length ?? 0, (steps.at(-1)?.t ?? 0) + TICK)
 const startedAt = Date.now()
-let round = -1, next = 0, reads = 0
+let round = -1, next = 0, reads = 0, seq = 0
 let sections: Record<string, unknown> = {}, updatedAt: Record<string, number> = {}, inside: LinkSnapshot['inside'] = null
 function play(): void {
   const now = Date.now(), elapsed = now - startedAt, thisRound = Math.floor(elapsed / length), into = elapsed % length
@@ -143,6 +143,9 @@ function play(): void {
   }
   if (!('pos' in sections)) return
   updatedAt.pos = now
+  // The game listens, and has every send of the visitor: what was recorded of the stand-in game's (it read no fonts) is not told.
+  if (sections.inbox === undefined || (sections.inbox as { seq?: number }).seq !== seq) updatedAt.inbox = now
+  sections.inbox = { id: 'demo', seq, left: 30 }
   reads++
   const snapshot: LinkSnapshot = { game: 'open', state: { sections: { ...sections }, updatedAt: { ...updatedAt }, protocol: null, blocks: reads, lost: 0, corrupt: 0 }, seconds: Math.round(elapsed / 1000), reads, cpu: 0, inside }
   tell('link', snapshot)
@@ -155,8 +158,7 @@ const tellLook = (changed: Partial<Look>): Promise<void> => {
   return Promise.resolve()
 }
 
-// What goes to the game seems to go: the page goes on as it would, and the note says where it would have gone.
-let seq = 0
+// What goes to the game seems to go, and to arrive: the page goes on as it would, and the note says where it would have gone.
 const toGame = (): Promise<{ seq: number }> => {
   note('app.demo.toGame')
   return Promise.resolve({ seq: ++seq })
@@ -170,12 +172,36 @@ const noPrices = <T>(answer: T) => (): Promise<T> => {
   return Promise.resolve(answer)
 }
 const nothing = (): Promise<void> => Promise.resolve()
-// A question the page asked while the recording was made gets the app's answer of then; any other the empty one.
+// A question the page asked while the recording was made gets the app's answer of then. Any other goes to the app's own
+// search and ways on foot, run in a worker of this browser (demo-worker.ts, M31-F5), which fetches what it needs the
+// first time; what it cannot answer gets the empty answer, and a search or a journey the note that the app is needed.
 const answered = new Map((recorded.answers ?? []).map((a) => [`${a.call}${JSON.stringify(a.args)}`, a.answer]))
+let worker: Worker | null = null, asked = 0
+const waiting = new Map<number, (out: { answer?: unknown; none?: true }) => void>()
+const work = (call: string, args: unknown[]): Promise<{ answer?: unknown; none?: true }> => {
+  if (!worker) {
+    worker = new Worker(new URL('./demo-worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = (e: MessageEvent<{ id: number; answer?: unknown; none?: true }>) => {
+      waiting.get(e.data.id)?.(e.data)
+      waiting.delete(e.data.id)
+    }
+  }
+  const id = ++asked
+  return new Promise((done) => {
+    waiting.set(id, done)
+    worker!.postMessage({ id, call, args })
+  })
+}
+const SAYS = new Set(['search', 'item-sources', 'plan']) // asked by the visitor, not by the map as it moves
 const recalled =
   <T>(call: string, none: T) =>
-  (...args: unknown[]): Promise<T> =>
-    Promise.resolve((answered.get(`${call}${JSON.stringify(args)}`) as T | undefined) ?? none)
+  async (...args: unknown[]): Promise<T> => {
+    const kept = answered.get(`${call}${JSON.stringify(args)}`)
+    if (kept !== undefined) return kept as T
+    const out = await work(call, args)
+    if (out.none && SAYS.has(call)) note('app.demo.needsApp')
+    return out.none ? none : (out.answer as T)
+  }
 
 window.twinmap = {
   onLink: on('link'),
