@@ -137,6 +137,13 @@ export function addonVersion(gameFolder: string): string | null {
   return text === null ? null : (/^##\s*Version:\s*(.+)$/m.exec(text)?.[1]?.trim() ?? 'unknown')
 }
 
+/**
+ * The part "far" of the addon's inbox: whether it looks for the place in dungeons from the flight masters, on unless the
+ * player turned it off. 0 for off, not false: a part sent false is taken away (signal.ts), and an addon with no "far"
+ * does as with an app from before the setting.
+ */
+export const farPart = (settings: Settings): true | 0 => (settings.noFar === true ? 0 : true)
+
 export function setupStatus(gameFolder: string | null, settings: Settings, version: string): SetupStatus {
   const guides = gameFolder ? GUIDE_FOLDERS.filter((name) => existsSync(join(gameFolder, ...ADDONS, name))) : []
   return {

@@ -39,7 +39,7 @@ import { langFor, langNow, offerAll, offered, planned, setLang, t } from '../sha
 import { accentOf, DEFAULT_THEME, densityOf, themeOf, type Look } from '../shared/themes'
 import { WEB_PARTITION, webKeptOf, webUrl } from '../shared/web-pages'
 import { workspacesOf } from '../shared/workspaces'
-import { addonHearsFonts, addonsFolder, askLangOf, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
+import { addonHearsFonts, addonsFolder, askLangOf, farPart, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
 import { planLegsFrom, tripChanged, tripOf } from './trip'
 import { hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
@@ -435,9 +435,7 @@ function createWindow(): void {
   // The participation programme: with the choice on, the samples of a run in a dungeon are sent when the
   // character leaves it. With it off nothing is kept and nothing is sent. TWINMAP_SAMPLES, for trials, names another address.
   const participates = (): boolean => settings.participate === true
-  // The place in dungeons from the flight masters: on unless the player turned it off. Told to the addon as the part "far", 0 for off:
-  // a part sent false is taken away, and an addon with no "far" does as with an app from before the setting.
-  const flightMasters = (): true | 0 => (settings.noFar === true ? 0 : true)
+  const flightMasters = (): true | 0 => farPart(settings) // the place in dungeons from the flight masters, as the addon is told it
   const samples = startSamples(participates)
   const bosses = startBosses(participates, app.getVersion()) // where the bosses die, sent at the same moment (bosses.ts)
   const link = startLink(
