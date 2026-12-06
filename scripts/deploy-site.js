@@ -5,6 +5,7 @@
 //   node scripts/deploy-site.js --demo-tiles <folder>   sends only the map of the live demo (M31), the app's folder of
 //                                         tiles of one build, to demo/tiles/: once, and again when the game's build or
 //                                         the map's format changes. Many files to a connection: tens of thousands of them.
+//                                         --from <n> starts again from the n-th file, where a run that stopped said it was.
 //
 // Where and as whom is read from a file that is never in the repository. By default it is sftp.env
 // in the folder above the repository; TWINMAP_SFTP names another. One KEY=value per line:
@@ -82,10 +83,22 @@ function main() {
   if (tiles) {
     // A few hundred files to each connection: one curl each would take hours.
     const url = (file) => `sftp://${to.host}:${to.port}${to.folder}/${under}${file.split('/').map(encodeURIComponent).join('/')}`
-    for (let i = 0; i < files.length; i += 400) {
+    // The host now and then refuses a connection: a batch is tried again after a pause, and a run that stops for good
+    // starts again where it stopped with --from <the number it last said it sent>.
+    const fromAt = process.argv.indexOf('--from'), start = fromAt > 0 ? Number(process.argv[fromAt + 1]) || 0 : 0
+    for (let i = start; i < files.length; i += 400) {
       const batch = files.slice(i, i + 400)
       const pairs = batch.map((file) => `upload-file = ${quoted(path.join(from, file))}\nurl = ${quoted(url(file))}\n`).join('')
-      execFileSync('curl', ['--config', '-', '--silent', '--show-error', '--fail', '--ftp-create-dirs'], { input: config + pairs, stdio: ['pipe', 'inherit', 'inherit'] })
+      for (let tries = 1; ; tries++) {
+        try {
+          execFileSync('curl', ['--config', '-', '--silent', '--show-error', '--fail', '--ftp-create-dirs'], { input: config + pairs, stdio: ['pipe', 'inherit', 'inherit'] })
+          break
+        } catch (e) {
+          if (tries === 5) throw new Error(`stopped at ${i} of ${files.length}: start again with --from ${i}`)
+          console.log(`the host refused the batch from ${i}, trying again in ${tries * 30} s`)
+          execFileSync(process.execPath, ['-e', `setTimeout(() => {}, ${tries * 30000})`])
+        }
+      }
       console.log(`sent ${Math.min(i + 400, files.length)} of ${files.length}`)
     }
     return console.log(`the demo's map, ${files.length} files, published to ${to.host}`)
