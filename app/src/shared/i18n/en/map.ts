@@ -95,6 +95,12 @@ export default {
 
   // The buttons in the corners of the map (Map.svelte).
   corner: {
+    // A button at the top of the map, after the continents (M34-F6): it opens the list of the battlegrounds, to look at one's map. The game's word for player against player. Short.
+    pvp: 'PvP',
+    // Its tooltip.
+    pvpTip: 'The maps of the battlegrounds',
+    // The title on top of that list, and its name read aloud: the game's word for battlegrounds.
+    battlegrounds: 'Battlegrounds',
     // A button, top of the map, after a dungeon was opened from outside it. {place}: the zone, continent or dungeon the map showed before.
     back: 'Back to {place}',
     // The switch between the flat map and the 3D view, read aloud only.
