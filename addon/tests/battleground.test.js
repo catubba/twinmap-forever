@@ -36,6 +36,12 @@ test('the flags go out where the game shows them, with their picture, and a flag
   assert.deepEqual(sent(addon).at(-1).f, [[45, 20, 137200], [50, 60, 137204]]);
 });
 
+test('a place with no flag, that the game answers 0 0, is left out', () => {
+  const addon = enterWorld('GAME.instance = { name = "Darkspear Islands", kind = "pvp", id = 2997 }; GAME.map = 2524; GAME.flags = { { 0.611, 0.621, 137218 }, { 0, 0, 0 } }');
+  addon.run(10);
+  assert.deepEqual(sent(addon)[0].f, [[61.1, 62.1, 137218]]);
+});
+
 test('Warsong Gulch (Winter) has no map of the game: its flags are asked on Warsong Gulch\'s', () => {
   const addon = enterWorld('GAME.instance = { name = "Warsong Gulch (Winter)", kind = "pvp", id = 2996 }; GAME.map = nil; GAME.flags = { { 0.45, 0.2, 137200 } }');
   addon.run(10);
