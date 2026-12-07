@@ -125,6 +125,10 @@ export default {
     entranceOf: 'Вход: {name}',
     // Rare as the game's map legend says it for creatures (glossary): neuter, so it does not agree with the boss's name.
     rareBoss: '{name} (редкое)',
+    // A flag of a battleground on its map (M34-F4), shown under the pointer.
+    flagAlliance: 'Флаг Альянса',
+    flagHorde: 'Флаг Орды',
+    flag: 'Флаг',
     graveyard: 'Кладбище',
     corpse: 'Ваше тело',
     notLearned: 'Маршрут полета еще не открыт',

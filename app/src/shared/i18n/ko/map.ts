@@ -129,6 +129,10 @@ export default {
     entranceOf: '입구: {name}',
     // Rare as the game's map legend says it for creatures (glossary).
     rareBoss: '{name} (희귀)',
+    // A flag of a battleground on its map (M34-F4), shown under the pointer.
+    flagAlliance: '얼라이언스 깃발',
+    flagHorde: '호드 깃발',
+    flag: '깃발',
     graveyard: '무덤',
     corpse: '내 시체',
     notLearned: '아직 발견하지 않은 비행 경로',

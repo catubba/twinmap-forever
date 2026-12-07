@@ -122,6 +122,10 @@ export default {
     zeppelinTo: 'Zepelín: {place}',
     entranceOf: 'Entrada: {name}',
     rareBoss: '{name} (raro)',
+    // A flag of a battleground on its map (M34-F4), shown under the pointer.
+    flagAlliance: 'Bandera de la Alianza',
+    flagHorde: 'Bandera de la Horda',
+    flag: 'Bandera',
     graveyard: 'Cementerio',
     corpse: 'Tu cadáver',
     notLearned: 'Ruta de vuelo aún no descubierta',
