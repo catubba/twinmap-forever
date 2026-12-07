@@ -26,11 +26,12 @@ local function Build()
       out.p[#out.p + 1] = { Round(x * 100, 0.1), Round(y * 100, 0.1), info.textureIndex, Str(info.name) or "" }
     end
   end
-  -- The flags: x, y as the points, and the game's picture of each (a file of the game's), which says whose it is.
+  -- The flags: x, y as the points, and the game's picture of each (a file of the game's), which says whose it is. A place
+  -- with no flag answers 0 0 (seen at Darkspear Islands): left out, or the app would draw it in the map's corner.
   local flags = C_PvP and Num(Try(GetNumBattlefieldFlagPositions)) or 0
   for i = 1, flags do
     local x, y, picture = Try(C_PvP.GetBattlefieldFlagPosition, i, map)
-    if Num(x) and Num(y) then out.f[#out.f + 1] = { Round(x * 100, 0.1), Round(y * 100, 0.1), Num(picture) or 0 } end
+    if Num(x) and Num(y) and (x ~= 0 or y ~= 0) then out.f[#out.f + 1] = { Round(x * 100, 0.1), Round(y * 100, 0.1), Num(picture) or 0 } end
   end
   return out
 end
