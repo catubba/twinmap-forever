@@ -128,6 +128,10 @@ export default {
     entranceOf: '入口：{name}',
     // Rare as the game's map legend says it for creatures (MAP_LEGEND_RARE).
     rareBoss: '{name}（稀有）',
+    // A flag of a battleground on its map (M34-F4), shown under the pointer.
+    flagAlliance: '联盟旗帜',
+    flagHorde: '部落旗帜',
+    flag: '旗帜',
     graveyard: '墓地',
     corpse: '你的尸体',
     notLearned: '尚未发现的飞行路线',

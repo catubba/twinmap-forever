@@ -3,6 +3,7 @@
   // character as an arrow. It follows the character until the player drags the map away.
   // Inside a dungeon or a raid it shows that instead: its rooms, its bosses, its entrance.
   import { TILES } from './web'
+  import { battlePoints } from '../../shared/battleground'
   import { layout as sides, setMapRight } from './frame.svelte'
   import { arrow as arrowLook } from './arrow.svelte'
   import { graphics, setGraphics } from './graphics.svelte'
@@ -70,7 +71,7 @@
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
-  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; skills?: unknown; who?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
+  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[] } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -2326,6 +2327,30 @@
       .addTo(hearthLayer)
     hearthLayer.addTo(map)
   })
+  // A battleground's bases, towers, graveyards, mines and flags as they stand (M34-F4, shared/battleground.ts): the game's
+  // own icons, the cell its map gives each, 26 pixels with the whole field in view and 34 from closer (chosen in M34-F2).
+  // Elements, so the 3D view shows them too (pins3d.ts). Only for the battleground the character is in.
+  const battleLayer = L.layerGroup()
+  const POI_SHEET = 'poiicons' // the game's sheet, 14 cells of 18 pixels a row (main/icons.ts)
+  const battleIn = $derived(pos?.inst?.id)
+  const battle = $derived(inside && battleIn === inside.id ? battlePoints(battleground, { id: battleIn }, maps) : [])
+  $effect(() => {
+    battleLayer.clearLayers()
+    const box = inside && battle.length ? boxOf(inside.pieces) : null
+    if (!map || !box) return void battleLayer.remove()
+    const size = zoom >= map.getBoundsZoom(boundsOfBox(box)) + 1 ? 34 : 26
+    for (const p of battle) {
+      const cell = document.createElement('div')
+      cell.className = 'sheet'
+      cell.style.backgroundImage = `url(${TILES}/icons/${POI_SHEET}.png)`
+      for (const [name, value] of [['--size', size], ['--column', p.cell % 14], ['--row', Math.floor(p.cell / 14)]] as const) cell.style.setProperty(name, String(value))
+      const marker = L.marker(atYards(p.at), { keyboard: false, zIndexOffset: 650, icon: L.divIcon({ className: 'door battle', iconSize: [size, size], html: cell }) })
+      const name = p.flag ? t(`map.pins.${p.flag === 'none' ? 'flag' : p.flag === 'alliance' ? 'flagAlliance' : 'flagHorde'}`) : p.name
+      if (name) marker.bindTooltip(name, { direction: 'top', offset: [0, -size / 2], className: 'tip' })
+      marker.addTo(battleLayer)
+    }
+    battleLayer.addTo(map)
+  })
   $effect(() => {
     deathLayer.clearLayers()
     const { back: to, yard } = deathAt
@@ -3086,6 +3111,16 @@
       0 0 2px var(--map-edge),
       0 0 2px var(--map-edge),
       0 1px 2px var(--map-edge);
+  }
+  /* A point of a battleground: a cell of the game's sheet of icons, with a shadow to stand off the ground. */
+  .map :global(.battle) {
+    filter: drop-shadow(0 1px 2px #000c);
+  }
+  .map :global(.battle .sheet) {
+    width: calc(var(--size) * 1px);
+    height: calc(var(--size) * 1px);
+    background-position: calc(var(--column) * var(--size) * -1px) calc(var(--row) * var(--size) * -1px);
+    background-size: calc(var(--size) * 256px / 18) calc(var(--size) * 512px / 18);
   }
   .map :global(.me),
   .map :global(.door),
