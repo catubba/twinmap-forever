@@ -67,6 +67,9 @@ export default {
   },
 
   corner: {
+    pvp: 'PvP',
+    pvpTip: '战场地图',
+    battlegrounds: '战场',
     back: '返回{place}',
     view3d: '3D视图',
     view3dTip: '2D或3D视图（3）',

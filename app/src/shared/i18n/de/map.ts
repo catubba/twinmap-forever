@@ -64,6 +64,9 @@ export default {
   },
 
   corner: {
+    pvp: 'PvP',
+    pvpTip: 'Die Karten der Schlachtfelder',
+    battlegrounds: 'Schlachtfelder',
     // Place after a colon: "Zurück zu {place}" would need the case and article of each name (zum Schlingendorntal).
     back: 'Zurück: {place}',
     view3d: '3D-Ansicht',

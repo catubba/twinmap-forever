@@ -63,6 +63,9 @@ export default {
   },
 
   corner: {
+    pvp: 'JcJ',
+    pvpTip: 'Los mapas de los campos de batalla',
+    battlegrounds: 'Campos de batalla',
     // Place after a colon: "Volver a {place}" breaks on names with an article (al Baluarte).
     back: 'Volver: {place}',
     view3d: 'Vista 3D',

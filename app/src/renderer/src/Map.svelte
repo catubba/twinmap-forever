@@ -118,6 +118,15 @@
   let layers = $state(layersFrom(localStorage.getItem('layers'), localStorage.getItem('routesOff') ? [] : ['routes']))
   localStorage.setItem('routesOff', '1')
   let layersOpen = $state(false)
+  // The battlegrounds the PvP button opens by hand, in its list's order (M34-F6): their maps as when one goes in, no arrow.
+  const BATTLEGROUNDS = [30, 489, 2996, 529, 2997]
+  let pvpOpen = $state(false)
+  // The battlegrounds the app has the map of, with the game's names, read when the list opens.
+  let pvpList = $state<{ id: number; name: string }[]>([])
+  function togglePvp(): void {
+    pvpList = BATTLEGROUNDS.flatMap((id) => interiors?.maps.filter((d) => d.id === id && d.kind !== 'world').slice(0, 1) ?? [])
+    pvpOpen = !pvpOpen
+  }
   // Of ore and herbs: the kinds turned off ("ore:copper", "herbs:Peacebloom") and the layers whose grey kinds are
   // hidden, those that give the character no more points. Remembered like the layers. kindsOpen: the list shown beside Layers.
   const savedList = (key: string): string[] => {
@@ -2494,6 +2503,7 @@
     if (e.key === 'Escape') {
       if (labelled) labelled = null
       else if (kindsOpen) kindsOpen = null
+      else if (pvpOpen) pvpOpen = false
       else layersOpen = false
     } else if (e.key === 'l' || e.key === 'L') layersOpen = !layersOpen
     else if (e.key === 'f' || e.key === 'F') follow()
@@ -2540,7 +2550,7 @@
   })
 </script>
 
-<svelte:window onkeydown={key} onhashchange={() => (counting = location.hash === '#fps')} />
+<svelte:window onkeydown={key} onpointerdown={(e) => { if (pvpOpen && !(e.target as Element).closest?.('.pvp')) pvpOpen = false }} onhashchange={() => (counting = location.hash === '#fps')} />
 
 <div class="map" class:under={threeD} class:mac={navigator.platform.startsWith('Mac')} bind:this={holder}></div>
 <div class="terrain" class:on={threeD} bind:this={terrainHost}><div class="map pins3d" bind:this={pinsHost}></div></div>
@@ -2602,6 +2612,18 @@
     {#each [1, 0, 2991] as const as which (which)}
       <button class="btn" aria-pressed={!inside && continent === which} onclick={() => choose(which)}>{NAMES[which]}</button>
     {/each}
+    <span class="pvp">
+      <button class="btn" aria-pressed={!!inside && BATTLEGROUNDS.includes(inside.id)} aria-expanded={pvpOpen} aria-controls="pvp" title={t('map.corner.pvpTip')} onclick={togglePvp}>{t('map.corner.pvp')}</button>
+      {#if pvpOpen}
+        <!-- Under the button, the game's names of the battlegrounds; the one on show lit. -->
+        <div class="menu" id="pvp" role="menu" aria-label={t('map.corner.battlegrounds')} in:fly={drop()} out:fade={gone}>
+          <div class="group">{t('map.corner.battlegrounds')}</div>
+          {#each pvpList as m (m.id)}
+            <button class="item" role="menuitemradio" aria-checked={inside?.id === m.id} onclick={() => ((pvpOpen = false), openDungeon(m.id))}>{m.name}</button>
+          {/each}
+        </div>
+      {/if}
+    </span>
     <button class="btn" aria-expanded={layersOpen} aria-controls="layers" title={t('map.layers.buttonTip')} onclick={() => (layersOpen = !layersOpen)}>{t('map.layers.button')}</button>
     <button class="view" role="switch" aria-checked={threeD} aria-label={t('map.corner.view3d')} title={t('map.corner.view3dTip')} onclick={switch3d}><i class="knob"></i><span class="two">2D</span><span class="three">3D</span></button>
   </div>
@@ -2895,6 +2917,21 @@
     /* The map's width less the two margins and the name of the zone in the other corner (App.svelte, --readout), with a
        hair of a gap: in a longer language the buttons go on two lines rather than over the name. */
     max-width: calc(100cqw - 48px - var(--readout, 0px));
+  }
+  /* The list of the PvP button opens under it, from its left edge, over the map and over Layers. */
+  .pvp {
+    position: relative;
+  }
+  .pvp .menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 1;
+    min-width: 0;
+    width: max-content;
+  }
+  .pvp .item[aria-checked='true'] {
+    background-color: var(--glint-1f);
   }
   .tag {
     margin-right: 4px;
