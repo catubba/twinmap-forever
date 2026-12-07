@@ -130,6 +130,11 @@
     pvpList = BATTLEGROUNDS.flatMap((id) => interiors?.maps.filter((d) => d.id === id && d.kind !== 'world').slice(0, 1) ?? [])
     pvpOpen = !pvpOpen
   }
+  // The list opens from the button's left edge; where that would take it past the map's right margin (a narrow window,
+  // a battleground open with its name and Back on the line), from the button's right edge instead.
+  function inMap(menu: HTMLElement): void {
+    if (menu.getBoundingClientRect().right > menu.closest('.corner')!.getBoundingClientRect().right) Object.assign(menu.style, { left: 'auto', right: '0' })
+  }
   // Of ore and herbs: the kinds turned off ("ore:copper", "herbs:Peacebloom") and the layers whose grey kinds are
   // hidden, those that give the character no more points. Remembered like the layers. kindsOpen: the list shown beside Layers.
   const savedList = (key: string): string[] => {
@@ -2619,7 +2624,7 @@
       <button class="btn" aria-pressed={!!inside && BATTLEGROUNDS.includes(inside.id)} aria-expanded={pvpOpen} aria-controls="pvp" title={t('map.corner.pvpTip')} onclick={togglePvp}>{t('map.corner.pvp')}</button>
       {#if pvpOpen}
         <!-- Under the button, the game's names of the battlegrounds; the one on show lit. -->
-        <div class="menu" id="pvp" role="menu" aria-label={t('map.corner.battlegrounds')} in:fly={drop()} out:fade={gone}>
+        <div class="menu" id="pvp" use:inMap role="menu" aria-label={t('map.corner.battlegrounds')} in:fly={drop()} out:fade={gone}>
           <div class="group">{t('map.corner.battlegrounds')}</div>
           {#each pvpList as m (m.id)}
             <button class="item" role="menuitemradio" aria-checked={inside?.id === m.id} onclick={() => ((pvpOpen = false), openDungeon(m.id))}>{m.name}</button>
@@ -2924,7 +2929,8 @@
        hair of a gap: in a longer language the buttons go on two lines rather than over the name. */
     max-width: calc(100cqw - 48px - var(--readout, 0px));
   }
-  /* The list of the PvP button opens under it, from its left edge, over the map and over Layers. */
+  /* The list of the PvP button opens under it, from its left edge (or its right one: inMap), over the map, over Layers
+     and over the 2D/3D switch, whose labels stand at z-index 1. */
   .pvp {
     position: relative;
   }
@@ -2932,7 +2938,7 @@
     position: absolute;
     top: calc(100% + 6px);
     left: 0;
-    z-index: 1;
+    z-index: 2;
     min-width: 0;
     width: max-content;
   }
