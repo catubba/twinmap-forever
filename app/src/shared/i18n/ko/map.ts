@@ -68,6 +68,9 @@ export default {
   },
 
   corner: {
+    pvp: 'PvP',
+    pvpTip: '전장 지도',
+    battlegrounds: '전장',
     // Place after a colon, so no particle follows the name.
     back: '뒤로: {place}',
     view3d: '3D 보기',
