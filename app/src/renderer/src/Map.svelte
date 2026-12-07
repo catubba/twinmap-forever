@@ -2614,9 +2614,7 @@
         <button class="btn" aria-pressed={dungeonRoute} title={t(routesHere.some((r) => r.rough) ? 'map.corner.routeRoughTip' : 'map.corner.routeTip')} onclick={() => setDungeonRoute(!dungeonRoute)}>{t('map.corner.route')}</button>
       {/if}
     {/if}
-    {#each [1, 0, 2991] as const as which (which)}
-      <button class="btn" aria-pressed={!inside && continent === which} onclick={() => choose(which)}>{NAMES[which]}</button>
-    {/each}
+    <!-- PvP before the continents: its list opens to the right of it, where the row leaves room inside the map. -->
     <span class="pvp">
       <button class="btn" aria-pressed={!!inside && BATTLEGROUNDS.includes(inside.id)} aria-expanded={pvpOpen} aria-controls="pvp" title={t('map.corner.pvpTip')} onclick={togglePvp}>{t('map.corner.pvp')}</button>
       {#if pvpOpen}
@@ -2629,6 +2627,9 @@
         </div>
       {/if}
     </span>
+    {#each [1, 0, 2991] as const as which (which)}
+      <button class="btn" aria-pressed={!inside && continent === which} onclick={() => choose(which)}>{NAMES[which]}</button>
+    {/each}
     <button class="btn" aria-expanded={layersOpen} aria-controls="layers" title={t('map.layers.buttonTip')} onclick={() => (layersOpen = !layersOpen)}>{t('map.layers.button')}</button>
     <button class="view" role="switch" aria-checked={threeD} aria-label={t('map.corner.view3d')} title={t('map.corner.view3dTip')} onclick={switch3d}><i class="knob"></i><span class="two">2D</span><span class="three">3D</span></button>
   </div>
