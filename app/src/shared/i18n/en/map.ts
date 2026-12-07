@@ -186,6 +186,10 @@ export default {
     entranceOf: 'Entrance: {name}',
     // The name of a boss under its skull, on the map of a dungeon, when it is not there in every run. {name}: the boss.
     rareBoss: '{name} (rare)',
+    // A flag of a battleground on its map (M34-F4), shown under the pointer.
+    flagAlliance: 'Alliance flag',
+    flagHorde: 'Horde flag',
+    flag: 'Flag',
     graveyard: 'Graveyard',
     corpse: 'Your corpse',
     // Under a flight master's name, when the character has not discovered its flight path yet (as the game says it, ERR_NEWTAXIPATH).

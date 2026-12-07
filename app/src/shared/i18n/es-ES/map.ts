@@ -123,6 +123,10 @@ export default {
     entranceOf: 'Entrada: {name}',
     // Rare as the game's map legend says it for creatures in esES.
     rareBoss: '{name} (poco común)',
+    // A flag of a battleground on its map (M34-F4), shown under the pointer.
+    flagAlliance: 'Bandera de la Alianza',
+    flagHorde: 'Bandera de la Horda',
+    flag: 'Bandera',
     graveyard: 'Cementerio',
     corpse: 'Tu cadáver',
     notLearned: 'Ruta de vuelo aún no descubierta',

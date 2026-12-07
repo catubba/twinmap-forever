@@ -124,6 +124,10 @@ export default {
     entranceOf: 'Eingang: {name}',
     // Rare as the game's map legend says it for creatures (glossary).
     rareBoss: '{name} (selten)',
+    // A flag of a battleground on its map (M34-F4), shown under the pointer.
+    flagAlliance: 'Flagge der Allianz',
+    flagHorde: 'Flagge der Horde',
+    flag: 'Flagge',
     graveyard: 'Friedhof',
     corpse: 'Euer Leichnam',
     notLearned: 'Flugroute noch nicht entdeckt',
