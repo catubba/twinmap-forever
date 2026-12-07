@@ -33,7 +33,7 @@
   import { coloursFor, type Companion } from '../../shared/group'
   import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, YARDS_PER_UNIT, type Point } from '../../shared/geo'
   import { addFix, BEHIND, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
-  import { boxOf, buildingsAt, killedIn, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
+  import { boxOf, buildingsAt, killedIn, MIDDLE_YARDS, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
   import type { Wowhead } from '../../shared/wowhead'
@@ -120,6 +120,9 @@
   let layersOpen = $state(false)
   // The battlegrounds the PvP button opens by hand, in its list's order (M34-F6): their maps as when one goes in, no arrow.
   const BATTLEGROUNDS = [30, 489, 2996, 529, 2997]
+  // A map whose rooms reach far past where one plays, framed on the field: Darkspear Islands on its three islands,
+  // x -775..290, y 1560..2240 yards of the world, measured against its five points (design/battlegrounds.md), not its islets far off.
+  const FRAMES: Record<number, Box> = { 2997: [MIDDLE_YARDS - 2240, MIDDLE_YARDS - 290, MIDDLE_YARDS - 1560, MIDDLE_YARDS + 775] }
   let pvpOpen = $state(false)
   // The battlegrounds the app has the map of, with the game's names, read when the list opens.
   let pvpList = $state<{ id: number; name: string }[]>([])
@@ -912,11 +915,13 @@
     const here = pos?.inst?.id === m.id ? yardsInside(pos.inst) : undefined, asked = parts.findIndex((p) => p.name === wing)
     partShown = asked >= 0 ? asked : here ? partAt(parts.map((p) => p.box), here) : 0
     const framed = dungeons.filter((d) => d.name === wing)
-    const box = parts.length
-      ? parts[partShown]!.box
-      : dungeons.length
-      ? (framed.length ? framed : dungeons).reduce<Box>((all, d) => [Math.min(all[0], d.bounds[0]), Math.min(all[1], d.bounds[1]), Math.max(all[2], d.bounds[2]), Math.max(all[3], d.bounds[3])], [Infinity, Infinity, -Infinity, -Infinity])
-      : boxOf(m.pieces)
+    const box =
+      FRAMES[m.id] ??
+      (parts.length
+        ? parts[partShown]!.box
+        : dungeons.length
+        ? (framed.length ? framed : dungeons).reduce<Box>((all, d) => [Math.min(all[0], d.bounds[0]), Math.min(all[1], d.bounds[1]), Math.max(all[2], d.bounds[2]), Math.max(all[3], d.bounds[3])], [Infinity, Infinity, -Infinity, -Infinity])
+        : boxOf(m.pieces))
     if (box) map.fitBounds(boundsOfBox(box), { animate: false }) // at once: the arrow is placed against this view
   }
 
