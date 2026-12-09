@@ -8,7 +8,7 @@ import { gameItemFacts, shopRows } from '../shared/items'
 import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-files'
 import { sentKeys } from './keys'
 import type { GameMap } from '../shared/maps'
-import { POOL_GROUPS, POOLS } from '../shared/fishing'
+import { CATCHES, POOL_GROUPS, POOLS } from '../shared/fishing'
 import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog } from './questie'
 
 // Writes a value the way QuestieDB does: CBOR, then base64. Only what these tests need.
@@ -200,7 +200,7 @@ test('fishing pools and catches are pinned from GatherLite, named by QuestieDB w
   // QuestieDB without the object: the English name.
   expect(pools.find((p) => p.kind === 'wreckage')!.name).toBe('Floating Wreckage')
   // Every catch is on a pin, its fish named as QuestieDB has it, else in English.
-  expect(catches.reduce((n, p) => n + p.caught!.reduce((m, [, , count]) => m + count, 0), 0)).toBe(8324)
+  expect(catches.reduce((n, p) => n + p.caught!.reduce((m, [, , count]) => m + count, 0), 0)).toBe(CATCHES.reduce((n, c) => n + c.slice(3).reduce((m, v, i) => m + (i % 2 ? v : 0), 0), 0))
   const oily = catches.find((p) => p.caught!.some(([item]) => item === 6358))!
   expect(oily.caught!.find(([item]) => item === 6358)![1]).toBe('Bouche-noire huileux')
   expect(catches.flatMap((p) => p.caught!).find(([item]) => item === 6291)![1]).toBe('Raw Brilliant Smallfish')
