@@ -24,12 +24,16 @@ export const DUNGEON_DOORS: DungeonDoor[] = [
   { map: 2959, name: 'City of Dalaran', zone: 1416, x: 0.093, y: 0.6023 },
   { map: 2970, name: 'The Drowned City', zone: 1434, x: 0.21317, y: 0.27817 },
   // Where the players walk in (31 times in 26 sessions, 23-29 November 2026, all within a yard): MapUtils 1.9.7 has 38.6 33.2.
+  // The two raids opened on 10 December 2026, where the players walked in that day: Hyjal Summit 29 times in 6 sessions, The
+  // Barrow Deeps 34 times in 4 (the middle place of each). The game's table has a row for each, with no door.
+  { map: 2981, name: 'Hyjal Summit', zone: 2482, x: 0.8547, y: 0.3303 },
   { map: 2974, name: 'Blackmaw Hold', zone: 1447, x: 0.35, y: 0.234 },
   { map: 2994, name: 'Alcaz Prison', zone: 1445, x: 0.7529, y: 0.141 },
   { map: 2998, name: 'Excavation Site: Wetlands', zone: 1437, x: 0.47705, y: 0.56244 },
   { map: 2999, name: 'Ruins of Lordaeron', zone: 1420, x: 0.6336, y: 0.6738 },
   { map: 3001, name: "The Shaper's Terrace", zone: 1449, x: 0.4821, y: 0.0535 },
   // Where the game has it (seen there, and so in MapUtils 1.9.3): 1.7.5 put it at 48.5 26.1.
+  { map: 3052, name: 'The Barrow Deeps', zone: 1452, x: 0.5036, y: 0.5412 },
   { map: 3039, name: "Krol'dok Stronghold", zone: 2548, x: 0.375, y: 0.375 },
   { map: 3065, name: 'The Hall of Thanes', zone: 1455, x: 0.27864, y: 0.47695 },
 ]
