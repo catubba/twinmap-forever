@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { createGame } from './game'
-import { decodeRow, PROTOCOL, readStrip, stretchAfter, type Block } from './strip'
+import { decodeRow, PROTOCOL, readStrip, rowLooks, stretchAfter, type Block } from './strip'
 
 // Strips the addon really drew, recorded in the simulated game by addon/tests/record.js.
 // Each is a string of cells, one digit 0 to 7 (R*4 + G*2 + B) per pixel.
@@ -318,4 +318,14 @@ test("another character: what the one before had and the new one does not send i
   id = 0
   send('char', { level: 13, name: 'Pollux Twinmap' }, 9000)
   expect(game.state.sections.guide).toEqual({ src: 'Polestar', id: 'dunmorogh' })
+})
+
+test('the log says what an edge shows when no strip reads there', () => {
+  const strip = strips.session[0]!
+  expect(rowLooks(pixels(strip))).toBe('a strip that reads')
+  expect(rowLooks(pixels(flip(strip, 40)))).toBe('a strip that does not read')
+  expect(rowLooks(pixels('0'.repeat(strip.length), 255, 12))).toBe('one colour 12,12,12')
+  expect(rowLooks(pixels('0'.repeat(strip.length), 255, 12).map((v, i) => (i % 4 === 3 ? 0 : v + (i % 3))))).toBe('one colour 14,14,14') // noise stays one colour
+  const picture = Uint8Array.from({ length: 400 }, (_, i) => (i % 4 === 3 ? 0 : (i * 37) % 256))
+  expect(rowLooks(picture)).toMatch(/^\d+ colours, red \d+-\d+, green \d+-\d+, blue \d+-\d+$/)
 })

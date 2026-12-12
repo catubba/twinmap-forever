@@ -211,3 +211,24 @@ export function readStrip(row: Uint8Array, drew?: number): { reading: Reading; d
  * the minimap from the middle of the screen.
  */
 export const stretchAfter = (stretch: number, row: Uint8Array, drew?: number): number => (drew ? (row.length >> 2) / drew : stretch)
+
+/**
+ * What a row read off an edge of the game's window shows, in a few words for the app's log: when no strip reads,
+ * why. One colour is a window or a black bar over the edge, or nothing drawn there; many colours and wide ranges
+ * are the game's picture; a strip changed on the way (a filter) shows as a few colours in each channel's range.
+ */
+export function rowLooks(row: Uint8Array): string {
+  const kind = readStrip(row).reading.kind
+  if (kind === 'block' || kind === 'protocol') return 'a strip that reads'
+  if (kind === 'corrupt') return 'a strip that does not read'
+  const lo = [255, 255, 255], hi = [0, 0, 0], colours = new Set<number>()
+  for (let p = 0; p + 3 < row.length; p += 4) {
+    for (let c = 0; c < 3; c++) {
+      lo[c] = Math.min(lo[c]!, row[p + c]!)
+      hi[c] = Math.max(hi[c]!, row[p + c]!)
+    }
+    colours.add(((row[p + 2]! >> 4) << 8) | ((row[p + 1]! >> 4) << 4) | (row[p]! >> 4)) // 16 levels a channel: noise is one colour
+  }
+  if (colours.size <= 1) return `one colour ${hi[2]},${hi[1]},${hi[0]}`
+  return `${colours.size} colours, red ${lo[2]}-${hi[2]}, green ${lo[1]}-${hi[1]}, blue ${lo[0]}-${hi[0]}`
+}
