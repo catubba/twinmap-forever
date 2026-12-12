@@ -1199,7 +1199,7 @@ function createWindow(): void {
     record.note('addon', setup.addon ?? 'not installed')
     record.note('optional addons', `Questie ${setup.questie ? 'yes' : 'no'}, Shortest Path ${setup.shortestPath ? 'yes' : 'no'}`)
     record.note('map', made.state === 'converting' ? 'being built' : tilesLine(made))
-    record.note('link', heard.kind === 'update-app' || heard.kind === 'update-addon' ? `${heard.word}: ${heard.line}` : heard.word)
+    record.note('link', heard.kind === 'update-app' || heard.kind === 'update-addon' || heard.kind === 'unreadable' ? `${heard.word}: ${heard.line}` : heard.word)
     // The game changed under an open app: the server sent it a key (it reaches the game's cache when the game closes), or
     // it was brought to another build. What reads the game's files starts again, the map is made again where it has to be,
     // and the window loads it anew when it is ready. Another build only once the game is heard again: until then its
