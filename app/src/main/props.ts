@@ -314,7 +314,7 @@ export function makeProps(worlds: { name: string; wdt: Buffer; buried?: Set<stri
       else {
         made = { radius: b.head.radius, tree: b.head.tree, low: b.head.low, tall: b.head.tall }
         // what it is beside it first, so a model kept is never without it
-        writeFileSync(out + '.json', JSON.stringify(made))
+        writeAtomic(out + '.json', JSON.stringify(made))
         keep(out, () => deflateSync(b.body))
       }
     }

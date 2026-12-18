@@ -376,7 +376,7 @@ export function makeBuildings(
     watch?.spoilt(name)
     if (!b) return void keep(none, () => Buffer.alloc(0))
     // the radius beside it first, so a building kept is never without one
-    writeFileSync(out + '.json', JSON.stringify({ radius: b.head.radius }))
+    writeAtomic(out + '.json', JSON.stringify({ radius: b.head.radius }))
     keep(out, () => deflateSync(b.body))
     radius.set(name, b.head.radius)
     made++
