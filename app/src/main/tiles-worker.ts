@@ -27,7 +27,7 @@ import { gameLocale, installedBuild, openClientFiles, type ClientFiles } from '.
 import { buildingsMade, buriedKey, makeBuildings } from './buildings'
 import { makeProps, propsMade } from './props'
 import { makeStands, standsMade } from './stands'
-import { EncryptedFileError } from './client-files'
+import { DamagedFileError, EncryptedFileError } from './client-files'
 import { convertInteriors, dungeonWorldFile, ENCOUNTERS_FILE, finishedInteriors, INTERIORS_FILE, MAP_FILE, mapEntries, placedIn, ROOM_PICTURES_FILE, roomPictures } from './interiors'
 import { KEYS_FILE, keysUsed, sentKeys } from './keys'
 import { convertHeights, heightsDone } from './heights'
@@ -73,15 +73,21 @@ function makeIfOld(file: string, format: number, make: () => unknown): void {
 
 /**
  * The continents as the buildings and their objects are made from them: each with its WDT and the buildings inside the
- * ground (caves.json, by their place in the list of interiors.ts). A file the server has sent no key for is one the view does without.
+ * ground (caves.json, by their place in the list of interiors.ts). A file the server has sent no key for is one the view does
+ * without, and so is one damaged on this PC: those are told in damaged as they are met, and in words by problem (damage.ts).
  */
-function continentsOf(files: ClientFiles, folder: string): { read: (id: number) => Buffer | null; worlds: { name: string; wdt: Buffer; buried: Set<string> }[] } {
+function continentsOf(files: ClientFiles, folder: string): { read: (id: number) => Buffer | null; worlds: { name: string; wdt: Buffer; buried: Set<string> }[]; damaged: Set<number>; problem: () => { problem?: string } } {
+  const damaged = new Set<number>()
+  let first = ''
   const read = (id: number): Buffer | null => {
     try {
       return files.read(id)
     } catch (e) {
       if (e instanceof EncryptedFileError) return null
-      throw e
+      if (!(e instanceof DamagedFileError)) throw e
+      first ||= e.message
+      damaged.add(id)
+      return null
     }
   }
   let caves: Record<string, number[]> = {}
@@ -91,10 +97,11 @@ function continentsOf(files: ClientFiles, folder: string): { read: (id: number) 
     // none known: all drawn whole
   }
   const worlds = WORLDS.map((w) => {
-    const wdt = read(w.file)!, list = placedIn(wdt, read)
-    return { name: w.name, wdt, buried: new Set((caves[w.continent] ?? []).flatMap((n) => (list[n] ? [buriedKey(list[n].file, list[n].u, list[n].v)] : []))) }
+    const wdt = files.read(w.file)!, before = damaged.size, list = placedIn(wdt, read)
+    // With a block's list damaged the places in the list are not those of caves.json: none is told inside the ground.
+    return { name: w.name, wdt, buried: new Set((damaged.size > before ? [] : caves[w.continent] ?? []).flatMap((n) => (list[n] ? [buriedKey(list[n].file, list[n].u, list[n].v)] : []))) }
   })
-  return { read, worlds }
+  return { read, worlds, damaged, problem: () => (damaged.size ? { problem: `${damaged.size} damaged, the first: ${first}` } : {}) }
 }
 
 try {
@@ -378,7 +385,7 @@ try {
     if (!buildingsMade(folder, WORLDS.map((w) => w.name))) {
       const files = open()
       // the buildings inside the ground: their halls are the pictures of the rooms
-      const { read, worlds } = continentsOf(files, folder)
+      const { read, worlds, damaged, problem } = continentsOf(files, folder)
       // what each liquid of the buildings is, by its name in the game's table, as for the ground; without the table, all water
       const liquids = new Map<number, number>()
       try {
@@ -386,8 +393,8 @@ try {
       } catch {
         // all water
       }
-      const made = makeBuildings(worlds, read, folder, (type) => liquids.get(type) ?? WATER)
-      parentPort?.postMessage({ buildings: { ...made, seconds: (Date.now() - buildingsStarted) / 1000 } })
+      const made = makeBuildings(worlds, read, folder, (type) => liquids.get(type) ?? WATER, undefined, damaged)
+      parentPort?.postMessage({ buildings: { ...made, ...problem(), seconds: (Date.now() - buildingsStarted) / 1000 } })
     }
   } catch (e) {
     // The 3D view goes without them; tried again at the next start.
@@ -412,9 +419,9 @@ try {
   try {
     if (!propsMade(folder, WORLDS.map((w) => w.name))) {
       // the buildings inside the ground, as for the buildings: their copies are cut as they are
-      const { read, worlds } = continentsOf(open(), folder)
-      const made = makeProps(worlds, read, folder)
-      parentPort?.postMessage({ buildings: { props: made, seconds: (Date.now() - propsStarted) / 1000 } })
+      const { read, worlds, damaged, problem } = continentsOf(open(), folder)
+      const made = makeProps(worlds, read, folder, damaged)
+      parentPort?.postMessage({ buildings: { props: made, ...problem(), seconds: (Date.now() - propsStarted) / 1000 } })
     }
   } catch (e) {
     parentPort?.postMessage({ buildings: { problem: `props: ${e instanceof Error ? e.message : String(e)}` } })
