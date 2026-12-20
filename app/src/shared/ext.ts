@@ -1,6 +1,9 @@
 // The panels of other addons as they come on the strip (the addon's Lane.lua), and what the app asks of them.
-// A message has the panel whole or what changed since the one before; here they are put together again. What the blocks
-// and the rows may hold is not looked at here.
+// A message has the panel whole or what changed since the one before; here they are put together again (withMessage).
+// Then the check, the one place where what another addon wrote is judged (shownOf, offersOf): the main process runs it
+// before anything goes to the window or to a phone. What does not hold is left out and the rest goes through; a text
+// stays a text. The addon's Api.lua has checked it all once: this is for what did not come from it, and for an addon newer
+// than this app. (The addon's tests run this file in Node as it is: it imports nothing.)
 
 export type ExtRow = Record<string, unknown> & { key: string }
 export type ExtBlock = Record<string, unknown> & { rows?: ExtRow[] }
@@ -11,6 +14,8 @@ export interface ExtPanel {
   blocks: ExtBlock[]
   at: number
   lost?: boolean
+  /** The section it comes in ("ext_a"), by which a fight says what it holds back (Position.held). */
+  slot?: string
 }
 
 const table = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -40,10 +45,10 @@ function changed(was: ExtBlock, change: Record<string, unknown>): ExtBlock {
 }
 
 /** The panels with a message taken in; the same object when it says nothing new. One that does not follow from what the app has marks its panel lost. */
-export function withMessage(held: Record<string, ExtPanel>, message: unknown, now: number): Record<string, ExtPanel> {
+export function withMessage(held: Record<string, ExtPanel>, message: unknown, now: number, slot?: string): Record<string, ExtPanel> {
   if (!table(message) || typeof message.id !== 'string' || typeof message.r !== 'number') return held
-  const { id, r } = message, was = Object.hasOwn(held, id) ? held[id] : undefined
-  if (Array.isArray(message.w)) return { ...held, [id]: { rev: r, blocks: message.w.map((b): ExtBlock => blockOf(b) ?? {}), at: now } }
+  const { id, r } = message, was = Object.hasOwn(held, id) ? held[id] : undefined, at = { at: now, ...(slot && { slot }) }
+  if (Array.isArray(message.w)) return { ...held, [id]: { rev: r, blocks: message.w.map((b): ExtBlock => blockOf(b) ?? {}), ...at } }
   if (was && r === was.rev) return held // the last one, said once more
   if (!was || message.b !== was.rev || typeof message.n !== 'number') return { ...held, [id]: { rev: was?.rev ?? 0, blocks: was?.blocks ?? [], at: was?.at ?? now, lost: true } }
   const blocks = was.blocks.slice(0, message.n)
@@ -53,7 +58,7 @@ export function withMessage(held: Record<string, ExtPanel>, message: unknown, no
     // A change of the rows has none of the fields of a block: every block has its type.
     blocks[i - 1] = !('type' in what) && old?.rows ? changed(old, what) : (blockOf(what) ?? {})
   }
-  return { ...held, [id]: { rev: r, blocks, at: now } }
+  return { ...held, [id]: { rev: r, blocks, ...at } }
 }
 
 /** A panel lost is asked whole again after this long, when it still has not come. */
@@ -68,7 +73,7 @@ export function extAsks(): (open: readonly string[], held: Record<string, ExtPan
   const askedAt = new Map<string, number>()
   return (open, held, now) => {
     const ask: Record<string, number> = {}
-    for (const id of open) {
+    for (const id of [...open].sort()) {
       const again = held[id]?.lost && now - (askedAt.get(id) ?? -Infinity) >= ASK_AGAIN
       if (id in sent && !again) ask[id] = sent[id]!
       else (ask[id] = ++last), askedAt.set(id, now)
@@ -77,4 +82,284 @@ export function extAsks(): (open: readonly string[], held: Record<string, ExtPan
     sent = ask
     return { open: ask }
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The check: what a panel may hold (TwinmapAPI.v1, docs/api.md), as the addon sends it: times are seconds since 1970 on the
+// computer's clock, places percents of the map, a list cut short says how many it had.
+
+export type Tone = 'good' | 'warn' | 'bad' | 'dim' | 'accent'
+export type Per = 'second' | 'minute' | 'hour' | 'day'
+export interface ExtPlace {
+  /** The game's map, and percents of it, as the position. */
+  map: number
+  x: number
+  y: number
+}
+/** A value: a text, a number, or what the number is; text: the name to show. */
+export type Value =
+  | string
+  | number
+  | ({ text?: string } & (
+      | { money: number }
+      | { percent: number }
+      | { seconds: number }
+      | { ends: number }
+      | { since: number }
+      | { item: number }
+      | { spell: number }
+      | { quest: number }
+      | { npc: number }
+      | { object: number }
+      | { class: string }
+      | { place: ExtPlace }
+      | { rate: Value; per: Per }
+    ))
+export type Progress = [done: number, total: number] | { from: number; ends: number }
+export interface ListRow {
+  key: string
+  what: Value
+  count?: number
+  value?: Value
+  note?: string
+  progress?: Progress
+  tone?: Tone
+  done?: true
+  place?: ExtPlace
+  group?: string
+}
+export interface TableRow {
+  key: string
+  cells: Value[]
+  tone?: Tone
+}
+export interface Stat {
+  label: string
+  value: Value
+  note?: string
+  tone?: Tone
+}
+export type ListBlock = { type: 'list'; key: string; title?: string; empty?: string; rows: ListRow[]; of?: number }
+export type TableBlock = { type: 'table'; key: string; title?: string; empty?: string; columns: { title: string }[]; rows: TableRow[]; of?: number; ofColumns?: number }
+export type Block =
+  | { type: 'heading'; text: string }
+  | { type: 'text'; text: string; tone?: Tone }
+  | { type: 'stats'; items: Stat[]; of?: number }
+  | { type: 'progress'; what: Value; progress: Progress; note?: string; tone?: Tone }
+  | ListBlock
+  | TableBlock
+
+/** A panel checked, as the window and the phones get it. */
+export interface ExtShown {
+  /** When it last changed, in milliseconds. */
+  at: number
+  blocks: Block[]
+  /** Parts of a type this app does not know, or the addon did not: a newer Twinmap shows them. */
+  missing?: number
+  /** Over a limit: so many rows (or other parts) are there of so many. */
+  cut?: { what: 'rows' | 'parts'; shown: number; of: number }
+  /** A fight holds back something newer. */
+  held?: true
+}
+
+const LIMITS = { blocks: 30, rows: 200, columns: 8, stats: 12, label: 60, note: 200, text: 600, key: 40, addons: 60, panels: 8 }
+
+type Read<T> = (v: unknown) => T | undefined
+const num: Read<number> = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+const whole: Read<number> = (v) => (Number.isInteger(v) && (v as number) > 0 && (v as number) < 2 ** 31 ? (v as number) : undefined)
+// No signs of control, nor those that turn the direction of what follows; a text of several lines keeps its line breaks.
+const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/g
+const said =
+  (most: number, lines = false): Read<string> =>
+  (v) => {
+    if (typeof v !== 'string') return undefined
+    const plain = v.slice(0, 4000).replace(CONTROL, ' '), text = [...(lines ? plain : plain.replace(/\n/g, ' ')).trim()].slice(0, most).join('')
+    return text || undefined
+  }
+const one =
+  <T extends string>(...words: T[]): Read<T> =>
+  (v) => words.find((w) => w === v)
+const label = said(LIMITS.label), note = said(LIMITS.note), tone = one<Tone>('good', 'warn', 'bad', 'dim', 'accent'), per = one<Per>('second', 'minute', 'hour', 'day')
+const yes: Read<true> = (v) => (v === true ? true : undefined)
+const key: Read<string> = (v) => (typeof v === 'string' || typeof v === 'number' ? said(LIMITS.key)(String(v)) : undefined)
+const percent = (v: unknown): v is number => num(v) !== undefined && (v as number) >= 0 && (v as number) <= 100
+const placeOf: Read<ExtPlace> = (v) => (table(v) && whole(v.map) && percent(v.x) && percent(v.y) ? { map: v.map as number, x: v.x, y: v.y } : undefined)
+
+const KINDS: Record<string, (v: unknown, depth: number) => unknown> = {
+  money: num, percent: num, seconds: num, ends: num, since: num,
+  item: whole, spell: whole, quest: whole, npc: whole, object: whole,
+  class: said(20), place: placeOf,
+  rate: (v, depth) => (depth < 3 ? valueOf(v, depth + 1) : undefined),
+}
+function valueOf(v: unknown, depth = 1): Value | undefined {
+  if (typeof v === 'string') return note(v)
+  if (typeof v === 'number') return num(v)
+  if (!table(v)) return undefined
+  const kind = Object.keys(KINDS).find((k) => Object.hasOwn(v, k)), text = label(v.text)
+  if (!kind) return text // a kind of a later version: its text, when it has one
+  const held = KINDS[kind]!(v[kind], depth), every = kind === 'rate' ? per(v.per) : undefined
+  if (held === undefined || (kind === 'rate' && !every)) return undefined
+  return { [kind]: held, ...(every && { per: every }), ...(text !== undefined && { text }) } as Value
+}
+const progress: Read<Progress> = (v) => {
+  if (Array.isArray(v)) return v.length === 2 && num(v[0]) !== undefined && num(v[1]) !== undefined && v[1] > 0 ? [v[0] as number, v[1] as number] : undefined
+  const from = table(v) ? num(v.from) : undefined, ends = table(v) ? num(v.ends) : undefined
+  return from !== undefined && ends !== undefined && ends > from ? { from, ends } : undefined
+}
+
+// The fields a table may have, each with its reader; "!" after a name: without it there is no table.
+type Fields = Record<string, Read<unknown>>
+function fieldsOf(v: unknown, fields: Fields): Record<string, unknown> | undefined {
+  if (!table(v)) return undefined
+  const out: Record<string, unknown> = {}
+  for (const [name, read] of Object.entries(fields)) {
+    const must = name.endsWith('!'), k = must ? name.slice(0, -1) : name, held = Object.hasOwn(v, k) ? read(v[k]) : undefined
+    if (held !== undefined) out[k] = held
+    else if (must) return undefined
+  }
+  return out
+}
+const listOf =
+  (most: number, fields: Fields): Read<unknown[]> =>
+  (v) => {
+    if (!Array.isArray(v)) return undefined
+    const seen = new Set<unknown>()
+    return v.slice(0, most).flatMap((x) => {
+      const held = fieldsOf(x, fields)
+      if (!held || ('key' in held && seen.has(held.key))) return []
+      seen.add(held.key)
+      return [held]
+    })
+  }
+const cells: Read<Value[]> = (v) => (Array.isArray(v) ? v.slice(0, LIMITS.columns).map((x) => valueOf(x) ?? '') : undefined)
+const value: Read<Value> = (v) => valueOf(v)
+
+const BLOCKS: Record<Block['type'], Fields> = {
+  heading: { 'text!': label },
+  text: { 'text!': said(LIMITS.text, true), tone },
+  stats: { 'items!': listOf(LIMITS.stats, { 'label!': label, 'value!': value, note: label, tone }), of: whole },
+  progress: { 'what!': value, 'progress!': progress, note, tone },
+  list: { 'key!': key, title: label, empty: note, 'rows!': listOf(LIMITS.rows, { 'key!': key, 'what!': value, count: num, value, note, progress, tone, done: yes, place: placeOf, group: label }), of: whole },
+  table: { 'key!': key, title: label, empty: note, 'columns!': listOf(LIMITS.columns, { 'title!': label }), 'rows!': listOf(LIMITS.rows, { 'key!': key, 'cells!': cells, tone }), of: whole, ofColumns: whole },
+}
+
+/** A panel as it may be shown: what holds of it, and what is to be said of the rest. */
+export function shownOf(panel: ExtPanel): ExtShown {
+  const blocks: Block[] = [], keys = new Set<string>()
+  let missing = 0, parts = { shown: 0, of: 0 }, rows = { shown: 0, of: 0 }
+  const cut = (of: unknown, shown: number, into: { shown: number; of: number }): void => {
+    if (typeof of === 'number' && of > shown) (into.shown += shown), (into.of += of)
+  }
+  for (const b of panel.blocks.slice(0, LIMITS.blocks + 1)) {
+    if (b.type === 'cut') {
+      const skipped = num(b.skipped) ?? 0, shown = num(b.shown) ?? 0
+      missing += skipped
+      cut((num(b.of) ?? 0) - skipped, shown, parts)
+      continue
+    }
+    const fields = typeof b.type === 'string' && Object.hasOwn(BLOCKS, b.type) ? BLOCKS[b.type as Block['type']] : undefined
+    if (!fields) {
+      if (typeof b.type === 'string') missing++
+      continue
+    }
+    const held = fieldsOf(b, fields)
+    if (!held || (typeof held.key === 'string' && keys.has(held.key)) || blocks.length >= LIMITS.blocks) continue
+    if (typeof held.key === 'string') keys.add(held.key)
+    const block = { type: b.type, ...held } as Block
+    blocks.push(block)
+    if (block.type === 'list' || block.type === 'table') cut(block.of, block.rows.length, rows)
+    if (block.type === 'table') cut(block.ofColumns, block.columns.length, parts)
+    if (block.type === 'stats') cut(block.of, block.items.length, parts)
+  }
+  return { at: panel.at, blocks, ...(missing && { missing }), ...(rows.of ? { cut: { what: 'rows', ...rows } } : parts.of ? { cut: { what: 'parts', ...parts } } : {}) }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// What the addons offer (the section "ext" of the strip), and the panels in the player's layout.
+
+/** A panel an addon offers. id: as the lane has it, "Folder:key". */
+export interface ExtOffer {
+  id: string
+  title: string
+  about?: string
+  /** What to say when there is nothing to show. */
+  empty?: string
+  /** Not for this character: why, or true. */
+  off?: string | true
+  /** What its addon did wrong last, while it does. */
+  err?: string
+}
+export interface ExtAddon {
+  id: string
+  title: string
+  panels: ExtOffer[]
+}
+
+/** The id of a panel of another addon, as the lane has it. (A feed's has a part more.) */
+const PANEL = /^[^:/\\<>"|?*]{1,80}:[a-z0-9_-]{1,32}$/
+/** In a workspace its id has this before: none of Twinmap's own panels is called so. */
+const IN_LAYOUT = 'ext:'
+export const layoutId = (id: string): string => IN_LAYOUT + id
+/** The panel of another addon a panel of a workspace is, or null when it is one of Twinmap's own. */
+export const extOf = (panel: string): string | null => (panel.startsWith(IN_LAYOUT) && PANEL.test(panel.slice(IN_LAYOUT.length)) ? panel.slice(IN_LAYOUT.length) : null)
+/** The folder of the addon a panel is of. */
+export const addonOf = (id: string): string => id.slice(0, id.lastIndexOf(':'))
+
+/** What the addons running offer, from the section "ext"; null when it is not one. */
+export function offersOf(section: unknown): ExtAddon[] | null {
+  if (!table(section) || !Array.isArray(section.addons)) return null
+  const seen = new Set<string>()
+  return section.addons.slice(0, LIMITS.addons).flatMap((a): ExtAddon[] => {
+    if (!table(a) || typeof a.id !== 'string' || !PANEL.test(`${a.id}:x`) || seen.has(a.id)) return []
+    const id = a.id
+    seen.add(id)
+    const panels = list(a.all).flatMap((p): ExtOffer[] => {
+      if (!table(p) || p.kind !== 'panel' || typeof p.id !== 'string' || !PANEL.test(p.id) || addonOf(p.id) !== id) return []
+      const held = fieldsOf(p, { 'title!': label, about: note, empty: note, off: (v) => yes(v) ?? note(v), err: note })
+      return held ? [{ id: p.id, ...held } as ExtOffer] : []
+    })
+    return [{ id, title: label(a.title) ?? id, panels: panels.slice(0, LIMITS.panels) }]
+  })
+}
+
+/** The panels of other addons in the workspaces, in the order of the tabs, once each. */
+export function panelsIn(workspaces: { spaces: { layout: unknown }[] } | undefined): string[] {
+  const all = (workspaces?.spaces ?? []).flatMap(({ layout }) => (table(layout) && table(layout.panels) ? Object.keys(layout.panels) : []))
+  return [...new Set(all.flatMap((p) => extOf(p) ?? []))]
+}
+
+/** What the app keeps of the other addons between runs: those the player turned off, and the names of what they offered. */
+export interface ExtKept {
+  off: string[]
+  known: ExtAddon[]
+}
+export function extKeptOf(kept: unknown): ExtKept {
+  const { off, known } = table(kept) ? kept : {}
+  return {
+    off: [...new Set(list(off).filter((id): id is string => typeof id === 'string' && PANEL.test(`${id}:x`)))],
+    known: offersOf({ addons: list(known).map((a) => (table(a) ? { ...a, all: list(a.panels).map((p) => (table(p) ? { ...p, kind: 'panel' } : p)) } : a)) }) ?? [],
+  }
+}
+
+/** All the window and the phones know of the other addons. */
+export interface ExtTold {
+  /** Those running, then those that are not now: their names are known from before. */
+  addons: (ExtAddon & { here?: boolean })[]
+  /** Whether it is known which run on the character in game. */
+  known: boolean
+  /** The addons the player turned off, by folder. */
+  off: string[]
+  /** The panels in the workspaces of the computer. */
+  open: string[]
+  /** What they show, by id. */
+  panels: Record<string, ExtShown>
+  /** On a phone: how many milliseconds its clock is ahead of the computer's. */
+  ahead?: number
+}
+
+/** What was told, with each panel that has not changed since `before` kept as the very object of `before`: told again whole, every one would be drawn anew. */
+export function keptPanels(before: ExtTold | null, next: ExtTold): ExtTold {
+  if (!before) return next
+  const same = (a: ExtShown | undefined, b: ExtShown): boolean => !!a && a.at === b.at && a.held === b.held
+  return { ...next, panels: Object.fromEntries(Object.entries(next.panels).map(([id, p]) => [id, same(before.panels[id], p) ? before.panels[id]! : p])) }
 }

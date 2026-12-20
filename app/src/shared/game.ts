@@ -96,8 +96,10 @@ export interface GameState {
   sections: { pos?: Position; char?: Character; [name: string]: unknown }
   /** When each section last arrived whole, in milliseconds. */
   updatedAt: Record<string, number>
-  /** The panels of other addons, by id (ext.ts); missing while none came. */
+  /** The panels of other addons, by id (ext.ts), not checked yet: main alone has them (main/ext.ts). Missing while none came. */
   ext?: Record<string, ExtPanel>
+  /** When the game's interface last started over (a login, a /reload), or was first heard. */
+  since?: number
   /** Set while the addon speaks a protocol this app does not. */
   protocol: ProtocolMismatch | null
   /** Blocks read, blocks that went by unseen, and strips seen but unreadable. */
@@ -155,7 +157,8 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
     state.blocks++
     // The number restarts when the game's interface reloads: going down is not a loss.
     if (lastId !== null && reading.id > lastId) state.lost += reading.id - lastId - 1
-    if (lastId !== null && reading.id < lastId) since = now
+    if (lastId !== null && reading.id < lastId) state.since = since = now
+    state.since ??= now
     lastId = reading.id
 
     let section = pending.get(reading.section)
@@ -178,7 +181,7 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
       if (typeof data !== 'object' || data === null) throw new Error('not an object')
       // A message of a panel of another addon, not a section: it says what changed, and each counts.
       if (reading.section.startsWith('ext_')) {
-        state.ext = withMessage(state.ext ?? {}, data, now)
+        state.ext = withMessage(state.ext ?? {}, data, now, reading.section)
         return
       }
       state.sections[reading.section] = data

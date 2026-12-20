@@ -14,6 +14,9 @@ declare global {
       onTiles: (listener: (status: TilesStatus) => void) => void
       onSetup: (listener: (status: SetupStatus) => void) => void
       onQuests: (listener: (status: QuestsStatus) => void) => void
+      onExt: (listener: (told: import('../../shared/ext').ExtTold) => void) => void
+      extSight: (ids: string[]) => Promise<import('../../shared/ext').ExtTold | null>
+      extTurn: (addon: string, on: boolean) => Promise<void>
       onKept: (listener: (kept: import('../../shared/kept').Kept) => void) => void
       keep: (key: import('../../shared/kept').KeptKey, value: unknown) => Promise<void>
       onSheets: (listener: (sheets: import('../../shared/sheet').Sheets) => void) => void

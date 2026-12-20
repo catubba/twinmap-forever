@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { extAsks, withMessage, type ExtPanel } from './ext'
+import { extAsks, extKeptOf, extOf, keptPanels, layoutId, offersOf, panelsIn, shownOf, withMessage, type ExtPanel, type ExtTold } from './ext'
 import { createGame } from './game'
 import type { Block } from './strip'
 
@@ -70,4 +70,88 @@ test('the messages come through the strip beside the sections, and another chara
   say('pos', {}, 100)
   say('char', { level: 10, name: 'Pollux' }, 110)
   expect(game.state.ext).toEqual({})
+})
+
+const check = (...blocks: unknown[]): ReturnType<typeof shownOf> => shownOf(withMessage({}, { id: 'A:q', r: 1, w: blocks }, 5)['A:q']!)
+
+test('what the addon sends goes through the check as it is', () => {
+  const blocks = [
+    { type: 'heading', text: 'Head' },
+    { type: 'text', text: 'One\nTwo', tone: 'warn' },
+    { type: 'stats', items: [{ label: 'Gold', value: { rate: { money: 184500 }, per: 'hour' }, note: 'best 22g', tone: 'accent' }, { label: 'Session', value: { since: 1797790000.5 } }] },
+    { type: 'progress', what: { item: 2862 }, progress: { from: 10, ends: 20 }, note: 'Crafting' },
+    { type: 'list', key: 'l', title: 'L', empty: 'None', rows: [{ key: '1', what: { npc: 5511, text: 'Therum' }, count: 3, value: { money: -5 }, progress: [8, 20], note: 'n', tone: 'good', done: true, place: { map: 1453, x: 56.8, y: 16.2 }, group: 'g' }] },
+    { type: 'table', key: 't', columns: [{ title: 'A' }, { title: 'B' }], rows: [{ key: '1', cells: [{ place: { map: 1417, x: 46, y: 47 }, text: 'Here' }, ''], tone: 'dim' }] },
+  ]
+  expect(check(...blocks)).toEqual({ at: 5, blocks })
+})
+
+test('what does not hold is left out, and the rest goes through', () => {
+  const out = check(
+    'no', { type: 3 }, { type: 'heading' }, { type: 'text', text: '   ' },
+    { type: 'text', text: 'x', tone: 'pink', colour: '#f00', html: '<b>' },
+    { type: 'stats', items: [{ label: 'A', value: null }, { label: 'B', value: 2, note: {} }, 7] },
+    { type: 'progress', what: 'x', progress: [1, 0] }, { type: 'progress', what: 'x', progress: { from: 5, ends: 5 } },
+    { type: 'list', key: 'l', rows: [{ key: 'a', what: { money: 'much' } }, { key: 'b', what: { item: 1.5 } }, { key: 'c', what: 'C', progress: [1], place: { map: 1, x: 101, y: 3 }, tone: 4 }, { key: 'c', what: 'twice' }] },
+    { type: 'list', key: 'l', rows: [] },
+    { type: 'table', key: 't', columns: 'no', rows: [] },
+  )
+  expect(out.blocks).toEqual([{ type: 'text', text: 'x' }, { type: 'stats', items: [{ label: 'B', value: 2 }] }, { type: 'list', key: 'l', rows: [{ key: 'c', what: 'C' }] }])
+  expect(out).not.toHaveProperty('missing')
+  // A name every object has is no type, no kind of value and no field.
+  expect(check({ type: 'constructor' }, { type: 'list', key: 'k', rows: [{ key: 'a', what: JSON.parse('{"__proto__": {"money": 3}}') }] }).blocks).toEqual([{ type: 'list', key: 'k', rows: [] }])
+})
+
+test('a text stays a text, whatever is written in it, without the signs that hide or turn it, and no longer than it may be', () => {
+  expect(check({ type: 'text', text: '<img src=x onerror=alert(1)>' }).blocks).toEqual([{ type: 'text', text: '<img src=x onerror=alert(1)>' }])
+  expect(check({ type: 'heading', text: 'a\u202eb\u0000c\nd' }).blocks).toEqual([{ type: 'heading', text: 'a b c d' }])
+  expect(check({ type: 'heading', text: '\u{1F600}'.repeat(80) }).blocks).toEqual([{ type: 'heading', text: '\u{1F600}'.repeat(60) }])
+  const one = check({ type: 'text', text: 'x'.repeat(9000) }).blocks[0]!
+  expect(one.type === 'text' && one.text.length).toBe(600)
+})
+
+test('a part or a value of a later version: the part is counted, the value shows its name', () => {
+  const out = check({ type: 'chart', points: [1] }, { type: 'list', key: 'l', rows: [{ key: 'a', what: { currency: 241, text: 'Seal' } }, { key: 'b', what: { currency: 241 } }] }, { type: 'cut', shown: 1, of: 3, skipped: 2 })
+  expect(out).toMatchObject({ missing: 3, blocks: [{ type: 'list', rows: [{ key: 'a', what: 'Seal' }] }] })
+  expect(out).not.toHaveProperty('cut')
+  // It may hold itself: no deeper than two.
+  expect(check({ type: 'stats', items: [{ label: 'a', value: { rate: { rate: { rate: 1, per: 'day' }, per: 'day' }, per: 'day' } }] }).blocks).toEqual([{ type: 'stats', items: [] }])
+})
+
+test('what was cut says so, with how much there was', () => {
+  const many = Array.from({ length: 250 }, (_, i) => ({ key: i, what: 'x' }))
+  expect(check({ type: 'list', key: 'l', rows: many, of: 312 }).cut).toEqual({ what: 'rows', shown: 200, of: 312 })
+  expect(check({ type: 'table', key: 't', columns: Array(8).fill({ title: 'c' }), rows: [], ofColumns: 11 }).cut).toEqual({ what: 'parts', shown: 8, of: 11 })
+  expect(check(...Array(30).fill({ type: 'heading', text: 'h' }), { type: 'cut', shown: 30, of: 42 })).toMatchObject({ cut: { what: 'parts', shown: 30, of: 42 }, blocks: { length: 30 } })
+  expect(check({ type: 'list', key: 'l', rows: many.slice(0, 3), of: 3 })).not.toHaveProperty('cut')
+})
+
+test('what the addons offer: their panels, whose ids are theirs; a feed is not one', () => {
+  const said = { v: 1, addons: [{ id: 'MyFarm', title: 'My Farm', all: [{ id: 'MyFarm:session', kind: 'panel', title: 'Farming', about: 'What', off: true, err: 'build failed' }, { id: 'MyFarm:feed:hourly', kind: 'feed', title: 'Gold' }, { id: 'Other:x', kind: 'panel', title: 'Not mine' }, { id: 'MyFarm:y', kind: 'panel' }] }, { id: 'MyFarm', title: 'again' }, { id: 'a:b', title: 'c' }, 4] }
+  expect(offersOf(said)).toEqual([{ id: 'MyFarm', title: 'My Farm', panels: [{ id: 'MyFarm:session', title: 'Farming', about: 'What', off: true, err: 'build failed' }] }])
+  for (const odd of [undefined, null, 3, {}, { addons: {} }]) expect(offersOf(odd)).toBeNull()
+})
+
+test('a panel of another addon in a workspace: its id there, and those in all of them, once each', () => {
+  expect(extOf(layoutId('!My Addon-2:zone_1'))).toBe('!My Addon-2:zone_1')
+  for (const id of ['map', 'ext:', 'ext:A', 'ext:A:B', 'ext::a', 'ext:../x:a', 'ext:A:feed:a', 'ext:<b>:a']) expect(extOf(id), id).toBeNull()
+  const layout = (...ids: string[]): unknown => ({ grid: {}, panels: Object.fromEntries(ids.map((id) => [id, {}])) })
+  expect(panelsIn({ spaces: [{ layout: layout('map', 'ext:B:x') }, { layout: layout('ext:A:q', 'ext:B:x') }, { layout: null }] })).toEqual(['B:x', 'A:q'])
+  expect(panelsIn(undefined)).toEqual([])
+})
+
+test('what is kept of them between runs is read back, and nothing else', () => {
+  const kept = { off: ['MyBank'], known: [{ id: 'MyBank', title: 'My Bank', panels: [{ id: 'MyBank:stock', title: 'Stock' }] }] }
+  expect(extKeptOf(JSON.parse(JSON.stringify(kept)))).toEqual(kept)
+  expect(extKeptOf({ off: ['a/b', 3, 'A', 'A'], known: [3, { id: 'x:y' }] })).toEqual({ off: ['A'], known: [] })
+  expect(extKeptOf(undefined)).toEqual({ off: [], known: [] })
+})
+
+test('told again whole, a panel that has not changed is the same object', () => {
+  const told = (at: number, held?: true): ExtTold => ({ addons: [], known: true, off: [], open: [], panels: { a: { at: 1, blocks: [] }, b: { at, blocks: [], ...(held && { held }) } } })
+  const before = told(1), next = keptPanels(before, told(2)), fight = keptPanels(next, told(2, true))
+  expect(next.panels.a).toBe(before.panels.a)
+  expect(next.panels.b).not.toBe(before.panels.b)
+  expect([fight.panels.a === before.panels.a, fight.panels.b!.held]).toEqual([true, true])
+  expect(keptPanels(null, next)).toBe(next)
 })
