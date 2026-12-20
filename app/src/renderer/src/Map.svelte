@@ -1206,9 +1206,12 @@
       show(zone.continent, false)
     }
     if (!placed) {
-      placed = true
       mark(here)
-      map.fitBounds(boundsOf(zone), { animate: false })
+      // As near as the player had the map when it last followed the character; the whole zone until they have zoomed it.
+      const kept = Number(localStorage.getItem('mapZoom'))
+      if (kept) map.setView(here, kept, { animate: false })
+      else map.fitBounds(boundsOf(zone), { animate: false })
+      placed = true // after the view: the zoom that frames a zone is not one the player chose
     } else point(here, jump)
 
     // Under a roof (a cave, a mine, a house): the rooms of that building go over the ground.
@@ -1586,6 +1589,11 @@
     made.on('zoomstart', () => (zooming = true))
     made.on('zoomend', () => (zooming = false))
     made.on('zoomend', () => (zoom = made.getZoom()))
+    // The zoom of the world map that follows the character, for when it comes out of a dungeon and for the next start. In
+    // 3D too: the 2D map goes with the view.
+    made.on('zoomend', () => {
+      if (following && placed && !inside) localStorage.setItem('mapZoom', String(made.getZoom()))
+    })
     made.on('zoomend', fitCaves)
     // A window made wider or narrower: the map that follows puts the character back in its middle.
     made.on('resize', () => {
