@@ -15,7 +15,7 @@ declare global {
       onSetup: (listener: (status: SetupStatus) => void) => void
       onQuests: (listener: (status: QuestsStatus) => void) => void
       onExt: (listener: (told: import('../../shared/ext').ExtTold) => void) => void
-      extSight: (ids: string[]) => Promise<import('../../shared/ext').ExtTold | null>
+      extSight: (ids: string[], maps?: number[]) => Promise<import('../../shared/ext').ExtTold | null>
       extTurn: (addon: string, on: boolean) => Promise<void>
       extChoose: (feed: string, on: boolean) => Promise<void>
       onKept: (listener: (kept: import('../../shared/kept').Kept) => void) => void

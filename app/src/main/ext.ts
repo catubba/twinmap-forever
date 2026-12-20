@@ -1,7 +1,7 @@
 // The panels of other addons (TwinmapAPI.v1), on the main process's side: what came off the strip is checked (shared/ext.ts)
 // and told to the window and the phones, which say which panels they have in sight; those are asked of the game, and no
 // other. So are the feeds, which the player chooses one by one. What an addon sends goes nowhere else: not in the record, not in what is sent for Help improve or the app's health.
-import { addonOf, extAsks, feedOf, isFeed, offersOf, shownOf, type ExtAddon, type ExtAsk, type ExtKept, type ExtPanel, type ExtShown, type ExtTold } from '../shared/ext'
+import { addonOf, extAsks, feedOf, isFeed, isMarks, marksOf, offersOf, shownOf, type ExtAddon, type ExtAsk, type ExtKept, type ExtPanel, type ExtShown, type ExtTold } from '../shared/ext'
 import type { GameState } from '../shared/game'
 
 // The addon tells what the others offer 5 s after its interface started, and nothing when there are none: heard for this
@@ -29,8 +29,9 @@ interface Host {
 export interface Ext {
   /** Takes what the link knows now: told on only when something in it changed. */
   look: (state: GameState, now: number) => void
-  /** The panels and the feeds a screen has in sight, by their id: the window until it says otherwise, a phone for a while. */
-  sight: (ids: unknown, now: number, phone?: boolean) => void
+  /** The panels, the feeds and the sets of marks a screen has in sight, by their id, and the maps its map shows (for the
+   * marks): the window until it says otherwise, a phone for a while. */
+  sight: (ids: unknown, now: number, phone?: boolean, maps?: unknown) => void
   /** An addon turned on or off in Settings. */
   turn: (id: unknown, on: unknown) => void
   /** A feed chosen for the panel Feeds, or taken out of it. */
@@ -50,8 +51,8 @@ export function startExt(host: Host): Ext {
   let here: ExtAddon[] | null = null
   let section: unknown, offers: ExtAddon[] | null = null
   let state: GameState | null = null, seen: unknown[] = []
-  let inSight: string[] = []
-  const until = new Map<string, number>()
+  let inSight: string[] = [], mapsInSight: number[] = []
+  const until = new Map<string, number>(), mapsUntil = new Map<number, number>()
   let asks = extAsks(), waiting: ExtAsk | null = null, askedAt = -Infinity
   // A panel is checked once for each time it comes.
   const checked = new WeakMap<ExtPanel, ExtShown>()
@@ -83,7 +84,7 @@ export function startExt(host: Host): Ext {
     const panel = state?.ext && Object.hasOwn(state.ext, id) ? state.ext[id]! : undefined
     if (!panel || !panel.rev) return undefined // none came, or only a piece that does not follow
     let out = checked.get(panel)
-    if (!out) checked.set(panel, (out = isFeed(id) ? feedOf(panel) : shownOf(panel)))
+    if (!out) checked.set(panel, (out = isFeed(id) ? feedOf(panel) : isMarks(id) ? marksOf(panel) : shownOf(panel)))
     return panel.slot && held.includes(panel.slot) ? { ...out, held: true } : out
   }
 
@@ -102,8 +103,9 @@ export function startExt(host: Host): Ext {
   const ask = (now: number): void => {
     askedAt = now
     for (const [id, end] of until) if (end <= now) until.delete(id)
+    for (const [map, end] of mapsUntil) if (end <= now) mapsUntil.delete(map)
     const wanted = [...new Set([...inSight, ...until.keys()])].filter((id) => !off.includes(addonOf(id)))
-    waiting = asks(wanted, state?.ext ?? {}, now, off) ?? waiting
+    waiting = asks(wanted, state?.ext ?? {}, now, off, [...new Set([...mapsInSight, ...mapsUntil.keys()])]) ?? waiting
     if (waiting && host.ask(waiting)) waiting = null
   }
 
@@ -130,11 +132,13 @@ export function startExt(host: Host): Ext {
       }
       if (now - askedAt >= ASK_EVERY) ask(now)
     },
-    sight(given, now, phone) {
-      const there = new Set([...host.open(), ...told.addons.flatMap((a) => [...a.panels, ...a.feeds].map((p) => p.id))])
+    sight(given, now, phone, maps) {
+      const there = new Set([...host.open(), ...told.addons.flatMap((a) => [...a.panels, ...a.feeds, ...(a.marks ?? [])].map((p) => p.id))])
       const asked = (Array.isArray(given) ? given : []).filter((id): id is string => typeof id === 'string' && there.has(id))
+      const seen = (Array.isArray(maps) ? maps : []).filter((m): m is number => Number.isInteger(m) && m > 0).slice(0, 12)
       for (const id of phone ? asked : inSight) until.set(id, now + LINGER)
-      if (!phone) inSight = asked
+      if (phone) for (const map of seen) mapsUntil.set(map, now + LINGER)
+      else (inSight = asked), (mapsInSight = seen)
       ask(now)
       // What is there from before of one that was not told: the feeds in the list they are chosen from.
       if (asked.some((id) => !(id in told.panels) && !off.includes(addonOf(id)) && shown(id, []))) tell()

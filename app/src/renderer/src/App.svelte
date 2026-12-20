@@ -131,12 +131,14 @@
     const titles = Object.fromEntries((ext?.addons ?? []).flatMap((a) => a.panels.map((p) => [layoutId(p.id), p.title])))
     untrack(() => nameExt(titles))
   })
-  const inSight = $derived([...(phone ? (addonsShown ? (ext?.open ?? []).filter((id) => !isFolded(id)) : []) : frame.ext.seen.flatMap((id) => extOf(id) ?? [])), ...feedsWanted].join('\n'))
+  // The sets of marks on in Filters and the zones the map shows (Map.svelte): the game builds those marks for those zones.
+  let marksWanted = $state.raw<{ ids: string[]; maps: number[] }>({ ids: [], maps: [] })
+  const inSight = $derived([...(phone ? (addonsShown ? (ext?.open ?? []).filter((id) => !isFolded(id)) : []) : frame.ext.seen.flatMap((id) => extOf(id) ?? [])), ...feedsWanted, ...marksWanted.ids].join('\n'))
   $effect(() => {
-    const ids = inSight ? inSight.split('\n') : []
-    void window.twinmap.extSight(ids).then((told) => (ext ??= told))
+    const ids = inSight ? inSight.split('\n') : [], maps = marksWanted.maps
+    void window.twinmap.extSight(ids, maps).then((told) => (ext ??= told))
     if (!phone || !ids.length) return
-    const again = setInterval(() => void window.twinmap.extSight(ids), PHONE_SAYS)
+    const again = setInterval(() => void window.twinmap.extSight(ids, maps), PHONE_SAYS)
     return () => clearInterval(again)
   })
   // Those Add panel offers: of the addons that are on, for this character, and not in the open workspace.
@@ -621,7 +623,7 @@
 <div class="stash" inert bind:this={stashBox}>
   <div class="mapbox" style:--readout="{readoutWidth}px" use:section={'map'}>
     {#if mapReady}
-      <Stops id="map"><Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} onroute={(stop) => setRoute(addStop(route, stop))} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
+      <Stops id="map"><Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
     {:else if tiles}
       <div class="making" class:failed={tiles.state === 'failed' || tiles.state === 'no-game'}>
         <p>{tilesLine(tiles)}</p>

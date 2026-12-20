@@ -64,24 +64,26 @@ export function withMessage(held: Record<string, ExtPanel>, message: unknown, no
 /** A panel lost is asked whole again after this long, when it still has not come. */
 const ASK_AGAIN = 20_000
 
-/** The part "ext" of the way to the game: the panels open, and the addons the player turned off, by folder (their guides are not followed). */
-export type ExtAsk = { open: Record<string, number>; off?: string[] }
+/** The part "ext" of the way to the game: the panels open, the addons the player turned off, by folder (their guides are
+ * not followed), and the maps in sight, for the marks of other addons. */
+export type ExtAsk = { open: Record<string, number>; off?: string[]; maps?: number[] }
 
 /**
- * The part "ext": which panels are open, each with a number that goes up when it is to come whole, and the addons turned off.
- * Given the open ones, what the app has and those off, the part to send, or null while it is as it was sent.
+ * The part "ext": which panels are open, each with a number that goes up when it is to come whole, the addons turned off
+ * and the maps in sight. Given the open ones, what the app has, those off and the maps, the part to send, or null while it is as it was sent.
  */
-export function extAsks(): (open: readonly string[], held: Record<string, ExtPanel>, now: number, off?: readonly string[]) => ExtAsk | null {
+export function extAsks(): (open: readonly string[], held: Record<string, ExtPanel>, now: number, off?: readonly string[], maps?: readonly number[]) => ExtAsk | null {
   let sent: Record<string, number> = {}, last = 0, told = JSON.stringify({ open: {} })
   const askedAt = new Map<string, number>()
-  return (open, held, now, off = []) => {
+  return (open, held, now, off = [], maps = []) => {
     const ask: Record<string, number> = {}
     for (const id of [...open].sort()) {
       const again = held[id]?.lost && now - (askedAt.get(id) ?? -Infinity) >= ASK_AGAIN
       if (id in sent && !again) ask[id] = sent[id]!
       else (ask[id] = ++last), askedAt.set(id, now)
     }
-    const part: ExtAsk = { open: ask, ...(off.length && { off: [...off].sort() }) }
+    const sight = maps.slice(0, LIMITS.maps)
+    const part: ExtAsk = { open: ask, ...(off.length && { off: [...off].sort() }), ...(sight.length && { maps: sight }) }
     if (JSON.stringify(part) === told) return null
     sent = ask
     told = JSON.stringify(part)
@@ -164,6 +166,17 @@ export interface Feed {
   lines?: (Value | [Value, Value])[]
 }
 
+/** A mark of another addon on the map: x and y percents of the map, as the position; title, note and the picture's file of its own, else those of its set. */
+export interface ExtMark {
+  key: string
+  map: number
+  x: number
+  y: number
+  title?: string
+  note?: string
+  icon?: number
+}
+
 /** A panel checked, as the window and the phones get it. */
 export interface ExtShown {
   /** When it last changed, in milliseconds. */
@@ -177,9 +190,11 @@ export interface ExtShown {
   cut?: { what: 'rows' | 'parts'; shown: number; of: number }
   /** A fight holds back something newer. */
   held?: true
+  /** Of a set of marks: the marks of the maps in sight. */
+  marks?: ExtMark[]
 }
 
-const LIMITS = { blocks: 30, rows: 200, columns: 8, stats: 12, label: 60, note: 200, text: 600, key: 40, addons: 60, panels: 8, feeds: 60, guides: 4, lines: 30, said: 40 }
+const LIMITS = { blocks: 30, rows: 200, columns: 8, stats: 12, label: 60, note: 200, text: 600, key: 40, addons: 60, panels: 8, feeds: 60, guides: 4, lines: 30, said: 40, marks: 500, maps: 12, sets: 8 }
 
 type Read<T> = (v: unknown) => T | undefined
 const num: Read<number> = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -307,6 +322,23 @@ export function feedOf(panel: ExtPanel): ExtShown {
   return { at: panel.at, blocks: [], feed: { ...feed, ...(lines.length && { lines }) } }
 }
 
+/** A set of marks as it may be drawn: of each map, the marks that hold. */
+export function marksOf(panel: ExtPanel): ExtShown {
+  const seen = new Set<string>(), marks: ExtMark[] = []
+  for (const b of panel.blocks.filter((b) => b.type === 'marks').slice(0, LIMITS.maps)) {
+    const map = whole(Number(b.key))
+    if (!map) continue
+    for (const r of (b.rows ?? []).slice(0, LIMITS.marks)) {
+      const held = fieldsOf(r, { 'key!': key, 'x!': (v) => (percent(v) ? v : undefined), 'y!': (v) => (percent(v) ? v : undefined), t: label, n: note, i: whole })
+      if (!held || seen.has(`${map}:${held.key}`)) continue
+      seen.add(`${map}:${held.key}`)
+      const { t: title, n: said, i: icon, ...at } = held as { key: string; x: number; y: number; t?: string; n?: string; i?: number }
+      marks.push({ ...at, map, ...(title && { title }), ...(said && { note: said }), ...(icon && { icon }) })
+    }
+  }
+  return { at: panel.at, blocks: [], marks }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // What the addons offer (the section "ext" of the strip), and the panels in the player's layout.
 
@@ -323,6 +355,8 @@ export interface ExtOffer {
   err?: string
   /** Of a feed: the player chose it, and its addon does not offer it now. */
   away?: true
+  /** Of a set of marks: the file of its picture in the game. */
+  icon?: number
 }
 export interface ExtAddon {
   id: string
@@ -331,11 +365,14 @@ export interface ExtAddon {
   feeds: ExtOffer[]
   /** Its guides, which go to the Guide panel (the addon's Guide.lua); none: not there. */
   guides?: ExtOffer[]
+  /** Sets of marks for the map, when it has any. Not kept between runs: an addon not running has nothing to draw. */
+  marks?: ExtOffer[]
 }
 
 /** The id of a panel of another addon, as the lane has it. (A feed's has a part more.) */
-const PANEL = /^[^:/\\<>"|?*]{1,80}:[a-z0-9_-]{1,32}$/, FEED = /^[^:/\\<>"|?*]{1,80}:feed:[a-z0-9_-]{1,32}$/, GUIDE = /^[^:/\\<>"|?*]{1,80}:guide:[a-z0-9_-]{1,32}$/
+const PANEL = /^[^:/\\<>"|?*]{1,80}:[a-z0-9_-]{1,32}$/, FEED = /^[^:/\\<>"|?*]{1,80}:feed:[a-z0-9_-]{1,32}$/, GUIDE = /^[^:/\\<>"|?*]{1,80}:guide:[a-z0-9_-]{1,32}$/, MARKS = /^[^:/\\<>"|?*]{1,80}:marks:[a-z0-9_-]{1,32}$/
 export const isFeed = (id: string): boolean => FEED.test(id)
+export const isMarks = (id: string): boolean => MARKS.test(id)
 /** Whether a feed was found in LibDataBroker (the addon's Broker.lua), from an addon that may know nothing of Twinmap: it is
  * offered once its text lives, so not being offered does not say that its addon is not there. */
 export const isBroker = (id: string): boolean => id.includes(':feed:ldb-')
@@ -357,11 +394,11 @@ export function offersOf(section: unknown): ExtAddon[] | null {
     seen.add(id)
     const offered = (kind: string, ours: RegExp, most: number): ExtOffer[] => list(a.all).flatMap((p): ExtOffer[] => {
       if (!table(p) || p.kind !== kind || typeof p.id !== 'string' || !ours.test(p.id) || addonOf(p.id) !== id) return []
-      const held = fieldsOf(p, { 'title!': label, about: note, empty: note, off: (v) => yes(v) ?? note(v), err: note })
+      const held = fieldsOf(p, { 'title!': label, about: note, empty: note, off: (v) => yes(v) ?? note(v), err: note, ...(kind === 'marks' && { 'icon!': whole }) })
       return held ? [{ id: p.id, ...held } as ExtOffer] : []
     }).slice(0, most)
-    const guides = offered('guide', GUIDE, LIMITS.guides)
-    return [{ id, title: label(a.title) ?? id, panels: offered('panel', PANEL, LIMITS.panels), feeds: offered('feed', FEED, LIMITS.feeds), ...(guides.length && { guides }) }]
+    const guides = offered('guide', GUIDE, LIMITS.guides), marks = offered('marks', MARKS, LIMITS.sets)
+    return [{ id, title: label(a.title) ?? id, panels: offered('panel', PANEL, LIMITS.panels), feeds: offered('feed', FEED, LIMITS.feeds), ...(guides.length && { guides }), ...(marks.length && { marks }) }]
   })
 }
 

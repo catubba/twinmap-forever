@@ -25,10 +25,12 @@ function addonCode(folder, title, files) {
 }
 
 // Every surface the addon offers, opened, built, through the strip and the app's check, twice: as it comes and after a
-// change. Nothing may be refused or left out on the way. Gives the addon and what the app shows of each. A guide is not
-// opened: it goes on the sections of the Guide panel, and the app reads it as it reads those of the guide addons.
+// change, the maps of MAPS in sight for the marks. Nothing may be refused or left out on the way. Gives the addon and what
+// the app shows of each. A guide is not opened: it goes on the sections of the Guide panel, and the app reads it as it
+// reads those of the guide addons.
+const MAPS = [1429, 1453];
 async function throughTheApp(code, game = '') {
-  const { shownOf, feedOf, isFeed } = await ext;
+  const { shownOf, feedOf, isFeed, isMarks, marksOf } = await ext;
   const { guideFrom } = await guide;
   const addon = await load(null, { start: false, before: `${game}\n${code}` });
   addon.fire('PLAYER_ENTERING_WORLD');
@@ -37,7 +39,7 @@ async function throughTheApp(code, game = '') {
   const guides = offered.filter((s) => s.kind === 'guide' && !s.off).map((s) => s.id);
   const open = offered.filter((s) => !s.off && s.kind !== 'guide').map((s) => s.id);
   assert.ok(open.length + guides.length > 0, 'something is offered');
-  addon.lua(`(...).receivers.ext({ open = { ${open.map((id) => `[${JSON.stringify(id)}] = 1`).join(', ')} } })`);
+  addon.lua(`(...).receivers.ext({ open = { ${open.map((id) => `[${JSON.stringify(id)}] = 1`).join(', ')} }, maps = { ${MAPS.join(', ')} } })`);
   const shown = {};
   for (const round of ['first', 'after a change']) {
     if (round !== 'first') addon.lua('local ns = ... for _, id in ipairs({ ' + open.map((id) => JSON.stringify(id)).join(', ') + ' }) do ns.Lane.Changed(LANE[id]) end');
@@ -46,7 +48,11 @@ async function throughTheApp(code, game = '') {
     for (const id of open) {
       const held = app.held[id];
       assert.ok(held && !held.lost, `${id} came whole (${round})`);
-      if (isFeed(id)) {
+      if (isMarks(id)) {
+        const { marks } = marksOf(held), sent = held.blocks.flatMap((b) => b.rows.map((r) => ({ ...r, map: b.key })));
+        assert.equal(marks.length, sent.length, `${id}: the app shows every mark (${round})`);
+        shown[id] = marks;
+      } else if (isFeed(id)) {
         const { feed } = feedOf(held), [{ type, ...sent }, more] = held.blocks;
         assert.deepEqual(feed, { ...sent, ...(more && { lines: more.lines }) }, `${id}: the app shows all of it (${round})`);
         shown[id] = feed;
@@ -92,11 +98,20 @@ test('the example of the six blocks draws the fallback in place of a type it doe
   assert.equal(blocks.at(-1).text, 'Drawn instead of a block of a later version.');
 });
 
-test('the example addon offers two panels, a feed and a guide, and its slash command moves them', async () => {
+test('the example of marks: those of each map in sight, as they are', async () => {
+  const { shown } = await throughTheApp(addonCode('MyMarks', 'MyMarks', [path.join(EXAMPLES, 'v1', 'marks.lua')]));
+  assert.deepEqual(shown['MyMarks:marks:chests'], [
+    { key: '1', map: 1429, x: 39.5, y: 80.2, title: 'Old chest', note: 'Behind the farm' },
+    { key: '3', map: 1453, x: 70.2, y: 45.1, title: 'Lost crate', icon: 136207 },
+  ]);
+});
+
+test('the example addon offers two panels, a feed, a guide and marks, and its slash command moves them', async () => {
   const toc = fs.readFileSync(path.join(EXAMPLE, 'TwinmapForever_Example.toc'), 'utf8');
   const title = /^## Title: (.*)$/m.exec(toc)[1].trim();
   const files = toc.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((f) => path.join(EXAMPLE, f.trim()));
-  const code = addonCode('TwinmapForever_Example', title, files);
+  // The game turns the path of a picture into the number of its file.
+  const code = `GetFileIDFromPath = function(p) return p == "Interface\\\\Icons\\\\INV_Misc_Bone_HumanSkull_01" and 133730 or nil end\n${addonCode('TwinmapForever_Example', title, files)}`;
 
   // A mage: the panel of rogues is offered, and says why it is not for this one.
   const mage = await throughTheApp(code, 'GAME.class, GAME.money = "MAGE", 4000');
@@ -105,6 +120,7 @@ test('the example addon offers two panels, a feed and a guide, and its slash com
     ['TwinmapForever_Example:pockets', 'Only rogues pick pockets.'],
     ['TwinmapForever_Example:feed:gold-hour', undefined],
     ['TwinmapForever_Example:guide:first-aid', undefined],
+    ['TwinmapForever_Example:marks:spots', undefined],
   ]);
   assert.equal(mage.shown.guide.title, 'First Aid 1-115');
   assert.equal(mage.shown.guide.current, 1);
@@ -117,7 +133,7 @@ test('the example addon offers two panels, a feed and a guide, and its slash com
   addon.lua('GAME.money = 9000');
   addon.fire('PLAYER_MONEY');
   addon.run(30);
-  const { shownOf, feedOf } = await ext, app = addon.app.look();
+  const { shownOf, feedOf, marksOf } = await ext, app = addon.app.look();
   const session = shownOf(app.held['TwinmapForever_Example:session']).blocks;
   assert.deepEqual(session.map((b) => b.type), ['heading', 'text', 'stats', 'progress', 'list', 'table']);
   assert.equal(session[4].rows.reduce((n, r) => n + r.count, 0), 3, "three things looted");
@@ -129,5 +145,8 @@ test('the example addon offers two panels, a feed and a guide, and its slash com
   addon.lua('(...).receivers.guidecmd({ t = 1, c = "goto", g = "first-aid-1-115", n = 4 })');
   addon.run(3);
   assert.equal(guideFrom(addon.app.look().sections.guide, addon.app.sections.guidelive).current, 4, "the Guide panel's click on a step");
+  const spots = marksOf(app.held['TwinmapForever_Example:marks:spots']).marks;
+  assert.deepEqual(spots.map((m) => [m.map, m.title]), [[1429, 'Kobold Vermin'], [1429, 'Defias Thug'], [1429, 'Young Wolf']]);
+  assert.ok(spots.some((m) => / of the last kills$/.test(m.note ?? '')), 'the kills say on the marks');
   assert.doesNotMatch(addon.report(), /refused|^ {4}/m);
 });

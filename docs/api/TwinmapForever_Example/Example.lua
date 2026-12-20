@@ -1,9 +1,9 @@
--- Example for Twinmap: every part of TwinmapAPI.v1 in one small addon. Two panels and a feed of a farming session, and
--- a guide of a profession.
+-- Example for Twinmap: every part of TwinmapAPI.v1 in one small addon. Two panels and a feed of a farming session, a
+-- guide of a profession, and marks on the map.
 --
 -- Put this folder in Interface\AddOns, log in with the Twinmap app open, then in the app:
 -- Edit layout > Add panel > "Farming session" and "Pickpocketed"; the feed is in the Feeds panel, under Choose; the guide
--- is in the Guide panel.
+-- is in the Guide panel; the marks are on the map of Elwynn Forest, in Filters under "From your addons".
 -- The data and the places are made up: /twexample loot, /twexample kill, /twexample pick, /twexample step and
 -- /twexample clear move it.
 -- docs/api.md says what each part does.
@@ -206,12 +206,34 @@ aid = api.Has("guide") and me:Guide("first-aid", {
   },
 })
 
+---------------------------------------------------------------------------
+-- Marks on the map: built for each map Twinmap has in sight, while their layer is on
+---------------------------------------------------------------------------
+
+local spots = api.Has("marks") and me:Marks("spots", {
+  title = "Farming spots",
+  icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", -- a picture of the game: its path, or the number of its file
+  about = "Where the mobs of the session are.",
+  build = function(map)
+    local out = {}
+    for _, mob in ipairs(MOBS) do
+      if mob.place.map == map then
+        local n = 0
+        for _, k in ipairs(kills) do if k.mob == mob then n = n + 1 end end
+        out[#out + 1] = { key = mob.npc, x = mob.place.x, y = mob.place.y, title = mob.name, note = n > 0 and n .. " of the last kills" or nil }
+      end
+    end
+    return out -- {} on the maps with none
+  end,
+})
+
 -- Whenever the data moves: Changed() costs nothing, Twinmap builds when the panel is open and there is room.
 local function Moved()
   session:Changed()
   picked:Changed()
   if feed then feed:Changed() end
   if aid then aid:Changed() end
+  if spots then spots:Changed() end
 end
 
 ---------------------------------------------------------------------------
