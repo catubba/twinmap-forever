@@ -219,6 +219,7 @@ window.twinmap = {
   onExt: () => {}, // no other addon in the recording
   extSight: () => Promise.resolve(null),
   extTurn: nothing,
+  extAct: () => toGame().then((r) => ({ ...r, t: 0 })),
   extChoose: nothing,
   onSheets: on('sheets'),
   forgetSheet: nothing,

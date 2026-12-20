@@ -1,7 +1,7 @@
 // The panels of other addons (TwinmapAPI.v1), on the main process's side: what came off the strip is checked (shared/ext.ts)
 // and told to the window and the phones, which say which panels they have in sight; those are asked of the game, and no
 // other. So are the feeds, which the player chooses one by one. What an addon sends goes nowhere else: not in the record, not in what is sent for Help improve or the app's health.
-import { addonOf, extAsks, feedOf, isFeed, isMarks, marksOf, offersOf, shownOf, type ExtAddon, type ExtAsk, type ExtKept, type ExtPanel, type ExtShown, type ExtTold } from '../shared/ext'
+import { actsOf, addonOf, extAsks, extClicks, feedOf, isFeed, isMarks, marksOf, noticesOf, offersOf, shownOf, type ExtAddon, type ExtAsk, type ExtClick, type ExtKept, type ExtPanel, type ExtShown, type ExtTold } from '../shared/ext'
 import type { GameState } from '../shared/game'
 
 // The addon tells what the others offer 5 s after its interface started, and nothing when there are none: heard for this
@@ -37,6 +37,9 @@ export interface Ext {
   /** A feed chosen for the panel Feeds, or taken out of it. */
   choose: (id: unknown, on: unknown) => void
   told: () => ExtTold
+  /** A button or a box of a panel pressed: the part "act" to send to the game with it, or null when there is no such thing
+   * to press now (a panel not shown, a key it does not have, a button told as a box). */
+  click: (asked: unknown, now: number) => { t: number; act: ExtClick[] } | null
   /** The way to the game was made again, and it has heard of no panel. */
   again: () => void
   /** The names learned since they were last written. */
@@ -54,9 +57,10 @@ export function startExt(host: Host): Ext {
   let inSight: string[] = [], mapsInSight: number[] = []
   const until = new Map<string, number>(), mapsUntil = new Map<number, number>()
   let asks = extAsks(), waiting: ExtAsk | null = null, askedAt = -Infinity
+  const clicks = extClicks()
   // A panel is checked once for each time it comes.
   const checked = new WeakMap<ExtPanel, ExtShown>()
-  let told: ExtTold = { addons: known, known: false, off, open: host.open(), feeds, feedsOpen: host.feedsOpen(), panels: {} }
+  let told: ExtTold = { addons: known, known: false, off, open: host.open(), feeds, feedsOpen: host.feedsOpen(), panels: {}, notices: [], acts: {} }
 
   const keep = (): void => {
     written = ids(known)
@@ -96,7 +100,10 @@ export function startExt(host: Host): Ext {
       return it ? [[id, it]] : []
     }))
     const on = new Set((here ?? []).map((a) => a.id))
-    told = { addons: [...(here ?? []).map((a) => ({ ...a, feeds: [...a.feeds, ...away(a).map((f) => ({ ...f, away: true as const }))], here: true })), ...known.filter((a) => !on.has(a.id))], known: here !== null, off, open, feeds, feedsOpen: host.feedsOpen(), panels }
+    // The notices of the addons running now and not turned off, from this run of the game's interface; what became of the clicks.
+    const fresh = (name: string): unknown => (state && (state.updatedAt[name] ?? 0) >= (state.since ?? 0) ? state.sections[name] : undefined)
+    const notices = noticesOf(fresh('notices')).filter((n) => on.has(addonOf(n.id)) && !off.includes(addonOf(n.id)))
+    told = { addons: [...(here ?? []).map((a) => ({ ...a, feeds: [...a.feeds, ...away(a).map((f) => ({ ...f, away: true as const }))], here: true })), ...known.filter((a) => !on.has(a.id))], known: here !== null, off, open, feeds, feedsOpen: host.feedsOpen(), panels, notices, acts: actsOf(fresh('acts')) }
     host.tell(told)
   }
 
@@ -120,7 +127,7 @@ export function startExt(host: Host): Ext {
     look(latest, now) {
       state = latest
       const layout = host.open(), pos = state.sections.pos
-      const news = [state.ext, running(state), pos?.combat ? pos.held?.join() : undefined, off, layout, host.feedsOpen()]
+      const news = [state.ext, running(state), pos?.combat ? pos.held?.join() : undefined, off, layout, host.feedsOpen(), state.sections.notices, state.sections.acts]
       if (news.some((x, i) => x !== seen[i])) {
         seen = news
         here = news[1] as ExtAddon[] | null
@@ -157,6 +164,15 @@ export function startExt(host: Host): Ext {
       tell()
     },
     told: () => told,
+    click(asked, now) {
+      if (typeof asked !== 'object' || asked === null) return null
+      const { id, k, on } = asked as Record<string, unknown>
+      const panel = typeof id === 'string' && !off.includes(addonOf(id)) ? told.panels[id] : undefined
+      const item = panel?.blocks.flatMap((b) => (b.type === 'actions' ? b.items : [])).find((i) => i.key === k)
+      if (!item || typeof id !== 'string' || (item.check === true) !== (typeof on === 'boolean')) return null
+      const act = clicks({ t: now, id, k: item.key, ...(typeof on === 'boolean' && { on }) }, now)
+      return { t: act.at(-1)!.t, act }
+    },
     again() {
       asks = extAsks()
       waiting = null

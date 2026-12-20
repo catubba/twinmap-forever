@@ -136,6 +136,16 @@ export default {
     quest: '任务{id}',
     npc: 'NPC {id}',
     object: '物体{id}',
+    actSent: '已发送。游戏会在5秒内读取。',
+    actFightWait: '等待战斗结束。',
+    actDone: '{label}：已完成。',
+    actNotDone: '{label}：未完成。{why}',
+    actSays: '{addon}提示：{say}',
+    actError: '{addon}因错误而停止。',
+    actFight: '战斗持续超过一分钟。',
+    actGone: '面板中已没有此项。',
+    actProtected: '游戏只允许通过其自身的按钮执行此操作。',
+    actNoAnswer: '游戏没有回应。',
   },
 
   elsewhere: {

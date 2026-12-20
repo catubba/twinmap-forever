@@ -139,6 +139,16 @@ export default {
     quest: '퀘스트 {id}',
     npc: 'NPC {id}',
     object: '사물 {id}',
+    actSent: '보냈습니다. 게임이 5초 안에 읽습니다.',
+    actFightWait: '전투가 끝나기를 기다리는 중입니다.',
+    actDone: '{label}: 완료했습니다.',
+    actNotDone: '{label}: 하지 못했습니다. {why}',
+    actSays: '{addon} 애드온: {say}',
+    actError: '{addon} 애드온이 오류로 멈췄습니다.',
+    actFight: '전투가 1분 넘게 이어졌습니다.',
+    actGone: '패널에 더 이상 없습니다.',
+    actProtected: '게임에서는 자체 버튼으로만 할 수 있습니다.',
+    actNoAnswer: '게임의 응답이 없습니다.',
   },
 
   elsewhere: {

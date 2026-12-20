@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addonOf, extAsks, extKeptOf, extOf, feedOf, hasFeeds, isBroker, isMarks, keptPanels, layoutId, marksOf, offersOf, panelsIn, shownOf, withMessage, type ExtPanel, type ExtTold } from './ext'
+import { addonOf, extAsks, extKeptOf, extOf, feedOf, hasFeeds, isBroker, isMarks, keptPanels, layoutId, marksOf, noticesOf, offersOf, panelsIn, shownOf, withMessage, type ExtPanel, type ExtTold } from './ext'
 import { createGame } from './game'
 import type { Block } from './strip'
 
@@ -151,7 +151,7 @@ test('what is kept of them between runs is read back, and nothing else', () => {
 })
 
 test('told again whole, a panel that has not changed is the same object', () => {
-  const told = (at: number, held?: true): ExtTold => ({ addons: [], known: true, off: [], open: [], feeds: [], feedsOpen: false, panels: { a: { at: 1, blocks: [] }, b: { at, blocks: [], ...(held && { held }) } } })
+  const told = (at: number, held?: true): ExtTold => ({ addons: [], known: true, off: [], open: [], feeds: [], feedsOpen: false, notices: [], acts: {}, panels: { a: { at: 1, blocks: [] }, b: { at, blocks: [], ...(held && { held }) } } })
   const before = told(1), next = keptPanels(before, told(2)), fight = keptPanels(next, told(2, true))
   expect(next.panels.a).toBe(before.panels.a)
   expect(next.panels.b).not.toBe(before.panels.b)
@@ -201,4 +201,24 @@ test('marks (M35-F10): the maps in sight go with the panels open, and what does 
   const shown = marksOf({ rev: 1, at: 0, blocks: [{ type: 'marks', key: 1453, rows: rows as never }, { type: 'marks', key: 'no', rows: rows as never }, { type: 'list', key: 'l', rows: [] }] })
   expect(shown.marks).toEqual([{ key: 'a', map: 1453, x: 10, y: 20, title: 'Book', note: 'Note', icon: 133741 }, { key: 'c', map: 1453, x: 5, y: 5, title: '<b>x</b>' }])
   expect(offersOf({ addons: [{ id: 'A', title: 'A', all: [{ id: 'A:marks:m', kind: 'marks', title: 'M', icon: 1 }, { id: 'A:marks:n', kind: 'marks', title: 'N' }] }] })![0]!.marks).toEqual([{ id: 'A:marks:m', title: 'M', icon: 1 }])
+})
+
+test('buttons and boxes: what holds of them, one key once in a whole panel, twelve at most', () => {
+  const items = Array.from({ length: 14 }, (_, i) => ({ key: `k${i}`, label: `L${i}` }))
+  const { blocks } = shownOf({ rev: 1, at: 0, blocks: [
+    { type: 'actions', items: [{ key: 'a', label: 'A' }, { key: 'b' }, { key: 'c', label: '<b>C</b>', check: true, on: true, colour: 'red' }, { key: 'd', label: 'D', check: 'yes' }] },
+    { type: 'actions', items: [{ key: 'a', label: 'A again' }] },
+    { type: 'actions', items },
+  ] })
+  expect(blocks[0]).toEqual({ type: 'actions', items: [{ key: 'a', label: 'A' }, { key: 'c', label: '<b>C</b>', check: true, on: true }, { key: 'd', label: 'D' }] })
+  expect(blocks).toHaveLength(2)
+  expect((blocks[1] as { items: unknown[] }).items).toHaveLength(9)
+})
+
+test('the notices: three of an addon at most, each once, the text as a text', () => {
+  expect(noticesOf({ all: [
+    { id: 'A:a', text: 'One' }, { id: 'A:a', text: 'Again' }, { id: 'A:b', text: '<i>Two</i>', tone: 'pink' }, { id: 'A:c', text: 'Three', place: { map: 1, x: 200, y: 1 } }, { id: 'A:d', text: 'Four' },
+    { id: 'B:a', text: 'x'.repeat(300) }, { id: 'nofolder', text: 'x' }, { id: 'B:b' },
+  ] })).toEqual([{ id: 'A:a', text: 'One' }, { id: 'A:b', text: '<i>Two</i>' }, { id: 'A:c', text: 'Three' }, { id: 'B:a', text: 'x'.repeat(100) }])
+  expect(noticesOf(null)).toEqual([])
 })

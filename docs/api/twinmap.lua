@@ -81,7 +81,12 @@
 ---@field empty? string
 ---@field fallback? TwinmapBlock
 
----@alias TwinmapBlock TwinmapHeading|TwinmapText|TwinmapStats|TwinmapBar|TwinmapList|TwinmapTable
+---@class TwinmapActions buttons and boxes; only in a panel with act
+---@field type "actions"
+---@field items { key: string|integer, label: string, check?: boolean, on?: boolean }[] up to 12 in a panel; check: a box, on: ticked
+---@field fallback? TwinmapBlock
+
+---@alias TwinmapBlock TwinmapHeading|TwinmapText|TwinmapStats|TwinmapBar|TwinmapList|TwinmapTable|TwinmapActions
 
 ---@class TwinmapSurface
 local Surface = {}
@@ -103,6 +108,7 @@ function Surface:Remove() end
 ---@field build fun(...): TwinmapBlock[]|nil a new table every time. {}: nothing to show. nil: leave what is there.
 ---@field about? string one sentence for Add panel
 ---@field empty? string
+---@field act? fun(key: string, on: boolean|nil): false|nil, string|nil a click of the player on a button or a box: once, never in a fight. false and why: not done.
 
 ---@class TwinmapFeedDef
 ---@field title string
@@ -169,6 +175,11 @@ function Guide:Changed(what) end
 ---@field build fun(map: integer, ...): TwinmapMark[]|nil called for each zone in sight, by its uiMapID: a new table every time. nil or {}: none there.
 ---@field about? string one sentence, on the layer in Filters
 
+---@class TwinmapNotice
+---@field text string 100 characters at most
+---@field tone? TwinmapTone
+---@field place? TwinmapPlace|false the way there, and a click shows it on the map
+
 ---@class TwinmapProvider
 local Provider = {}
 ---@param key string small letters, digits, - and _, 32 at most
@@ -191,6 +202,12 @@ function Provider:Guide(key, def) end
 ---@return TwinmapSurface? marks
 ---@return string? why
 function Provider:Marks(key, def) end
+---A line in the app's Attention, put up or changed; with no def, taken away. 3 at once, 6 new or changed in a minute.
+---@param key string small letters, digits, - and _, 32 at most
+---@param def? TwinmapNotice
+---@return true? done
+---@return string? why
+function Provider:Notice(key, def) end
 
 ---@class TwinmapV1
 ---@field version integer goes up with every addition
@@ -201,7 +218,7 @@ local v1 = {}
 ---@return TwinmapProvider? me
 ---@return string? why
 function v1.Register(id, info) end
----@param feature string "panel", "feed", "guide", "marks"
+---@param feature string "panel", "feed", "guide", "marks", "actions", "notices"
 ---@return boolean
 function v1.Has(feature) end
 ---@return boolean connected the app is listening now

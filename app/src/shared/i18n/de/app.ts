@@ -134,6 +134,16 @@ export default {
     quest: 'Quest {id}',
     npc: 'NSC {id}',
     object: 'Objekt {id}',
+    actSent: 'Gesendet. Das Spiel liest es innerhalb von 5 Sekunden.',
+    actFightWait: 'Wartet auf das Ende des Kampfes.',
+    actDone: '{label}: erledigt.',
+    actNotDone: '{label}: nicht erledigt. {why}',
+    actSays: '{addon} meldet: {say}',
+    actError: '{addon} wurde durch einen Fehler angehalten.',
+    actFight: 'Der Kampf dauerte länger als eine Minute.',
+    actGone: 'Es ist nicht mehr im Panel.',
+    actProtected: 'Das Spiel erlaubt das nur über seine eigenen Schaltflächen.',
+    actNoAnswer: 'Keine Antwort vom Spiel.',
   },
 
   elsewhere: {

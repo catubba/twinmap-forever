@@ -1100,6 +1100,14 @@ function createWindow(): void {
     const ask = guideAskFrom(asked)
     return sendParts(ask && { guidecmd: { ...ask, t: Date.now() } })
   })
+  // A button or a box of a panel of another addon (M35-F12): the clicks of the last minute, so that two within one read of
+  // the game both come; the addon runs each once, by its t, and says on the strip what became of it.
+  asks('ext-act', (asked: unknown): { seq: number; t: number } | { error: string } => {
+    const click = ext.click(asked, Date.now())
+    if (!click) return { error: t('app.ext.actGone') }
+    const sent = sendParts({ act: click.act })
+    return 'error' in sent ? sent : { ...sent, t: click.t }
+  })
   // The journey planned without Shortest Path (M24-F7): to the game only when it changed (trip.ts), taken away with false.
   asks('send-trip', (asked: unknown): void => {
     if (!gameFolder) return

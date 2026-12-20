@@ -21,7 +21,7 @@
   // for every addon, in the player's theme and language. All of it was checked before it came here (shared/ext.ts), and
   // each text is put in as a text. The band says whose it is; a line under it says when the data is old and why, one at the
   // foot what is left out; with nothing to draw, why. Times are counted here, on the computer's clock.
-  import { addonOf, type Block, type ExtPlace, type ExtTold, type ListBlock, type ListRow, type Progress, type TableBlock, type Value } from '../../shared/ext'
+  import { addonOf, type Block, type ExtAction, type ExtPlace, type ExtTold, type ListBlock, type ListRow, type Progress, type TableBlock, type Value } from '../../shared/ext'
   import type { Position } from '../../shared/game'
   import type { Point } from '../../shared/geo'
   import { distance, num, t } from '../../shared/i18n'
@@ -131,6 +131,54 @@
   }
   const toned = (tone: string | undefined): string => (!tone ? '' : tone === 'dim' ? 'dim' : `tone ${tone}`)
 
+  // Buttons and boxes (M35-F12): a click goes to the game, which reads every 5 seconds and does nothing in a fight, and the
+  // addon says what became of it (told.acts, by the click's t). A button pressed is not pressed again until then; a box shows
+  // its new state, faded, until then. Done is said for a moment, not done until the next press.
+  const NO_ANSWER = 20_000, NO_ANSWER_FIGHT = 75_000, DONE_FOR = 3000
+  type Press = { at: number; on?: boolean; t?: number; error?: string }
+  let pressed = $state<Record<string, Press>>({})
+  let tick = $state(Date.now())
+  const phaseOf = (p: Press | undefined): { s: 'w' | 'f' | 'd' | 'x'; why?: string } | null => {
+    if (!p) return null
+    if (p.error) return { s: 'x', why: p.error }
+    const got = p.t === undefined ? undefined : told.acts[p.t]
+    if (got?.s === 'd' || got?.s === 'x') {
+      if (got.s === 'd') return { s: 'd' }
+      const why = got.why === 'no' ? (got.say ? t('app.ext.actSays', { addon: name, say: got.say }) : '') : got.why === 'error' ? t('app.ext.actError', { addon: name }) : got.why ? t(`app.ext.act${got.why[0]!.toUpperCase()}${got.why.slice(1)}` as 'app.ext.actFight') : ''
+      return { s: 'x', why }
+    }
+    if (tick - p.at > (got?.s === 'f' ? NO_ANSWER_FIGHT : NO_ANSWER)) return { s: 'x', why: t('app.ext.actNoAnswer') }
+    return { s: got?.s ?? 'w' }
+  }
+  const phases = $derived(Object.fromEntries(Object.entries(pressed).map(([k, p]) => [k, phaseOf(p)])))
+  const waiting = (key: string): boolean => phases[key]?.s === 'w' || phases[key]?.s === 'f'
+  // A box shows what was asked of it while it waits and once done, until the panel comes again with it; as before when not done.
+  const ticked = (i: ExtAction): boolean => {
+    const p = pressed[i.key], s = phases[i.key]?.s
+    return p?.on !== undefined && s !== 'x' ? p.on : i.on === true
+  }
+  // The clock of the answers, only while one is awaited; done goes after a moment.
+  $effect(() => {
+    if (!Object.keys(phases).some(waiting)) return
+    const timer = setInterval(() => (tick = Date.now()), 1000)
+    return () => clearInterval(timer)
+  })
+  $effect(() => {
+    const done = Object.keys(phases).filter((k) => phases[k]?.s === 'd')
+    if (!done.length) return
+    const timer = setTimeout(() => done.forEach((k) => delete pressed[k]), DONE_FOR)
+    return () => clearTimeout(timer)
+  })
+  function press(item: ExtAction): void {
+    if (waiting(item.key)) return
+    const on = item.check ? !item.on : undefined
+    const p: Press = { at: (tick = Date.now()), ...(on !== undefined && { on }) }
+    pressed[item.key] = p
+    void window.twinmap.extAct({ id, k: item.key, ...(on !== undefined && { on }) }).then((r) => {
+      if (pressed[item.key]?.at === p.at) pressed[item.key] = { ...p, ...('error' in r ? { error: r.error } : { t: r.t }) }
+    })
+  }
+
   // A table wider than the panel scrolls sideways under its first column, which stays.
   function wide(node: HTMLElement): { destroy: () => void } {
     const table = node.firstElementChild as HTMLElement
@@ -200,6 +248,24 @@
       <p use:itemTip={{ item: itemOf(b.what) }}>{@render icon(b.what)}<span>{@render val(b.what)}</span><span class="num">{#if Array.isArray(b.progress)}{num(b.progress[0])} <span class="of">/ {num(b.progress[1])}</span>{:else}{left(b.progress.ends)}{/if}</span></p>
       <progress class="bar" max="1" value={part(b.progress)}></progress>
       {#if b.note}<small>{b.note}</small>{/if}
+    </div>
+  {:else if b.type === 'actions'}
+    <div class="acts">
+      {#each b.items.filter((i) => !i.check) as i (i.key)}
+        <button class="btn" aria-busy={waiting(i.key)} onclick={() => press(i)}>{i.label}</button>
+      {/each}
+      {#each b.items.filter((i) => i.check) as i (i.key)}
+        <label class="choice"><input type="checkbox" class="check" class:wait={waiting(i.key)} checked={ticked(i)} onclick={(e) => waiting(i.key) && e.preventDefault()} onchange={() => press(i)} />{i.label}</label>
+      {/each}
+      {#each b.items as i (i.key)}
+        {@const ph = phases[i.key]}
+        {#if ph}
+          <p class="said {ph.s === 'd' ? 'good' : ph.s === 'x' ? 'bad' : ''}" role="status">
+            {#if ph.s === 'd'}<Glyph name="check" size={13} />{:else if ph.s === 'x'}<Glyph name="info" size={13} />{/if}
+            <span>{ph.s === 'w' ? t('app.ext.actSent') : ph.s === 'f' ? t('app.ext.actFightWait') : ph.s === 'd' ? t('app.ext.actDone', { label: i.label }) : t('app.ext.actNotDone', { label: i.label, why: ph.why ?? '' }).trim()}</span>
+          </p>
+        {/if}
+      {/each}
     </div>
   {:else}
     {@render heading(b)}
@@ -423,6 +489,46 @@
     font: var(--t-small);
     color: var(--gold);
     opacity: 0.85;
+  }
+  /* Buttons on a line, going on to the next when they do not fit; the boxes one under the other; what a click is doing under them. */
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: calc(8px - var(--dense) * 3px) 16px;
+  }
+  .acts .btn {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .acts .choice {
+    flex-basis: 100%;
+    min-width: 0;
+    height: calc(26px - var(--dense) * 4px);
+  }
+  .acts .check.wait {
+    opacity: 0.55;
+  }
+  .said {
+    flex-basis: 100%;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0;
+    font: var(--t-small);
+    color: var(--text-dim);
+    overflow-wrap: anywhere;
+  }
+  .said :global(svg) {
+    flex: none;
+    align-self: center;
+  }
+  .said.good {
+    color: var(--done);
+  }
+  .said.bad {
+    color: var(--warn);
   }
   .text {
     margin: 0;
@@ -780,6 +886,13 @@
     .xr,
     .lt button {
       min-height: 44px;
+    }
+    .acts .btn,
+    .acts .choice {
+      height: 44px;
+    }
+    .acts .btn {
+      padding-inline: 16px;
     }
     .folds .band {
       height: 44px;

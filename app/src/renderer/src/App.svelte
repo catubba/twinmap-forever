@@ -44,7 +44,7 @@
   import Web from './Web.svelte'
   import Ext, { isFolded } from './Ext.svelte'
   import Feeds from './Feeds.svelte'
-  import { extOf, keptPanels, layoutId, type ExtTold } from '../../shared/ext'
+  import { addonOf, extOf, keptPanels, layoutId, type ExtTold } from '../../shared/ext'
   import Auction from './Auction.svelte'
   import { besideOf, homeOf, houseFrom, houseNumber, houseOf, type Alert, type Home, type House, type Listing, type PricesTold } from '../../shared/ah'
   import ItemPopup from './ItemPopup.svelte'
@@ -705,6 +705,7 @@
       journey={journey ?? planned}
       back={death ? back : null}
       met={alerts.filter((a) => a.met)}
+      notices={(ext?.notices ?? []).map((n) => ({ ...n, addon: ext?.addons.find((a) => a.id === addonOf(n.id))?.title ?? addonOf(n.id) }))}
       onalerts={() => ((onSettings = false), reach('alerts') || reach('search'), showAlerts++)}
       onsent={(t) => setRoute({ ...route, sent: true, t })}
       onskip={skip}
