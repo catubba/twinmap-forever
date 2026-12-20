@@ -1014,8 +1014,8 @@ function createWindow(): void {
   win.webContents.on('did-finish-load', () => win.webContents.send('ext', ext.told()))
   asks('ext-turn', (id: unknown, on: unknown): void => ext.turn(id, on))
   asks('ext-choose', (id: unknown, on: unknown): void => ext.choose(id, on))
-  calls['ext-sight'] = (ids: unknown): void => ext.sight(ids, Date.now(), true) // a phone
-  ipcMain.handle('ext-sight', (_event, ids: unknown) => (ext.sight(ids, Date.now()), ext.told()))
+  calls['ext-sight'] = (ids: unknown, maps: unknown): void => ext.sight(ids, Date.now(), true, maps) // a phone
+  ipcMain.handle('ext-sight', (_event, ids: unknown, maps: unknown) => (ext.sight(ids, Date.now(), false, maps), ext.told()))
   const readyChannel = (): void => {
     if (!gameFolder || setup.addon === null || channel) return
     const addons = addonsFolder(gameFolder)

@@ -1,8 +1,9 @@
 -- The lane of the other addons on the strip: what their panels hold goes to the app behind everything of ours, under a cap
 -- they all share, and only for the panels open in the app. Here is how it goes; what they may say is checked before.
 --
--- The app tells which panels are open, the part "ext" of the inbox: { open = { [id] = number } }. A number new for an id
--- asks for the panel whole: just opened, or the app missed a message and cannot go on from what it has.
+-- The app tells which panels are open, the part "ext" of the inbox: { open = { [id] = number }, maps = { map, ... } }. A
+-- number new for an id asks for the panel whole: just opened, or the app missed a message and cannot go on from what it
+-- has. maps: those it has in sight, for the marks of other addons; when they change, every set of marks is built again.
 --
 -- A message is a section of the strip of its own ("ext_a", "ext_b"...: a letter for each open panel, so that the blocks of
 -- several can take turns), one of:
@@ -20,7 +21,9 @@ local EVERY = 1                -- seconds between two builds of a panel
 local AGAIN = 10               -- seconds of quiet after which the last message is said once more
 local ROWS_A_FRAME = 40        -- rows written in one frame
 
-local lane = {}
+local MAPS = 12 -- maps in sight, at most
+
+local lane = { maps = {} }
 ns.Lane = lane
 
 local panels = {} -- id -> panel, every one there is
@@ -71,6 +74,15 @@ ns.receivers.ext = function(value)
   asked = {}
   for id, number in pairs(type(value) == "table" and type(value.open) == "table" and value.open or {}) do
     if type(id) == "string" and ns.Num(number) then asked[id] = number end
+  end
+  local maps = {}
+  for _, map in ipairs(type(value) == "table" and type(value.maps) == "table" and value.maps or {}) do
+    map = ns.Num(map)
+    if map and map > 0 and map == math.floor(map) and #maps < MAPS then maps[#maps + 1] = map end
+  end
+  if table.concat(maps, " ") ~= table.concat(lane.maps, " ") then
+    lane.maps = maps
+    for _, p in pairs(panels) do if p.maps then p.due = true end end
   end
   Line()
   local off, said = {}, {}

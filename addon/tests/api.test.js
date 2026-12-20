@@ -34,8 +34,8 @@ test('a client with no way to ask for an addon takes any id', async () => {
 
 test('version, Has, and nothing on trial', async () => {
   const addon = await load(null);
-  assert.equal(addon.lua(`local out = { api.version, api.Has("panel"), api.Has("feed"), api.Has("chart"), api.Has(), api.Has(SECRET), api.experimental == nil }
-    for i, v in ipairs(out) do out[i] = tostring(v) end return table.concat(out, " ")`), '1 true true false false false true');
+  assert.equal(addon.lua(`local out = { api.version, api.Has("panel"), api.Has("feed"), api.Has("marks"), api.Has("chart"), api.Has(), api.Has(SECRET), api.experimental == nil }
+    for i, v in ipairs(out) do out[i] = tostring(v) end return table.concat(out, " ")`), '2 true true true false false false true');
 });
 
 test('TwinmapAPI is the one new global name, whatever is done with it', () => {
@@ -104,7 +104,7 @@ test('what there is to choose from is told to the app: titles, about, and why on
     f = me:Feed("f", { title = "F", read = function() return { value = 1 } end })`);
   const all = () => (addon.run(7), addon.app.look().sections.ext.addons[0].all);
   assert.deepEqual(all(), [{ id: 'A:p', kind: 'panel', title: 'P', about: 'All of it.', empty: 'None.' }, { id: 'A:feed:f', kind: 'feed', title: 'F' }]);
-  assert.equal(addon.app.sections.ext.v, 1);
+  assert.equal(addon.app.sections.ext.v, 2);
   assert.match(addon.report(), /nonsense is not known, left out/);
   assert.equal(addon.said('p:SetTitle("Q")').ok, true);
   assert.match(addon.said('p:SetTitle("Twinmap")').why, /passes for/);

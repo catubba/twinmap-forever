@@ -10,8 +10,10 @@
 --   a last block { type = "cut", shown, of, skipped } when blocks were left out: shown of so many, and how many of them
 --   were of a type not known here;
 --   a feed is a block { type = "feed", value, note, tone }, and one more { type = "lines", lines } when it has them: the
---   value moves more often than they do, and only the block that changed goes.
--- A panel's id on the lane is "Folder:key", a feed's "Folder:feed:key". What there is to choose from is the section "ext".
+--   value moves more often than they do, and only the block that changed goes;
+--   marks are a block { type = "marks", key = map, rows = { { key, x, y, t, n, i }, ... }, of } for each map the app has in
+--   sight: x and y percents of that map, t the title, n the note, i the number of the picture's file, short for the strip.
+-- A panel's id on the lane is "Folder:key", a feed's "Folder:feed:key", marks "Folder:marks:key". What there is to choose from is the section "ext".
 -- Broker.lua adds the feeds of LibDataBroker to it, from addons that know nothing of Twinmap.
 local _, ns = ...
 
@@ -21,14 +23,15 @@ local lane = ns.Lane
 local LABEL, NOTE, TEXT, KEY = 60, 200, 600, 40        -- characters
 local BLOCKS, ROWS, COLUMNS, ITEMS, LINES = 30, 200, 8, 12, 12
 local BYTES = 24000                                    -- a panel
-local PANELS, FEEDS, GUIDES = 8, 8, 4                  -- an addon
+local PANELS, FEEDS, GUIDES, MARK_SETS = 8, 8, 4, 8      -- an addon
 local STEPS, STEP_LINES, AHEAD, CHOICES, ID = 1000, 30, 10, 1000, 300 -- a guide: steps, lines a step, steps with lines in live(), guides to choose from, characters of an id
+local MARKS, MARK_BYTES = 500, 48000                   -- marks a map, and bytes of all the maps of a set together
 local FAST, SLOWEST = 5, 60 -- milliseconds a second a build may take: one that takes more waits longer for the next, up to so many seconds
 local STEP = 20             -- rows read in one frame
 local TOLD = 20             -- different problems kept of one build
 
-local FEATURES = { panel = true, feed = true, guide = true }
-local v1 = { version = 1 } -- no v1.experimental: there is nothing on trial
+local FEATURES = { panel = true, feed = true, guide = true, marks = true }
+local v1 = { version = 2 } -- 2: guides and marks. No v1.experimental: there is nothing on trial
 
 ---------------------------------------------------------------------------
 -- Texts
@@ -240,7 +243,7 @@ end
 -- Counts a thing of the addon's for the size of the panel; false when it does not fit any more.
 local function Fits(c, held)
   local size = #ns.Json(held) + 1
-  if c.bytes + size > BYTES then c.full = true return false end
+  if c.bytes + size > (c.most or BYTES) then c.full = true return false end
   c.bytes = c.bytes + size
   return true
 end
@@ -311,9 +314,20 @@ local TYPES = {
     "rows!", Tables("rows", ROWS, Shape("key!", Key, "cells!", Cells, "tone", Tone), true), "empty", Note),
 }
 ns.ApiTypes = TYPES -- a test gives one a later version
+-- A picture of the game: the number of its file, or its path, which the game turns into that number.
+local function Icon(v)
+  if not IsSecret(v) and type(v) == "string" then v = Num(Try(GetFileIDFromPath, v)) end
+  return Whole(v)
+end
+local function Unit(v)
+  v = Finite(v)
+  if v and v >= 0 and v <= 1 then return v end
+end
+local MARK = Shape("key!", Key, "x!", Unit, "y!", Unit, "title", Label, "note", Note, "icon", Icon)
 local FEED = Shape("value!", AnyValue, "note", Note, "tone", Tone, "lines", Lines)
 local PANEL_DEF = Shape("title!", Title, "build!", Func, "about", Note, "empty", Note)
 local FEED_DEF = Shape("title!", Title, "read!", Func, "about", Note)
+local MARKS_DEF = Shape("title!", Title, "icon!", Icon, "build!", Func, "about", Note)
 local INFO = Shape("title", Title)
 
 -- A guide (Guide.lua sends it, on sections of its own). An id is given back as it is with the commands: not made plain,
@@ -505,6 +519,30 @@ local function ReadFeed(got)
   return { held, lines and #lines > 0 and { type = "lines", lines = lines } or nil }, Problems(c)
 end
 
+-- The marks of each map asked, { { map, marks }, ... }, as they go.
+local MarkRows = Tables("marks", MARKS, MARK, true)
+local function ReadMarks(all)
+  local c = NewReading()
+  c.most = MARK_BYTES
+  local out = {}
+  for _, got in ipairs(all) do
+    c.at = "map " .. got.map
+    local rows, total = {}, nil
+    if got.marks ~= nil then
+      rows, total = MarkRows(got.marks, c)
+      if not rows then rows = {} Say(c, "build gave no list of marks") end
+    end
+    for i, m in ipairs(rows) do rows[i] = { key = m.key, x = m.x * 100, y = m.y * 100, t = m.title, n = m.note, i = m.icon } end
+    out[#out + 1] = { type = "marks", key = got.map, rows = rows, of = total }
+    if c.full then
+      c.at = nil
+      Say(c, ("over %d KB, cut here"):format(MARK_BYTES / 1000))
+      break
+    end
+  end
+  return out, Problems(c)
+end
+
 ---------------------------------------------------------------------------
 -- Running what is theirs
 ---------------------------------------------------------------------------
@@ -570,9 +608,19 @@ local refused = {}   -- the last things refused with no addon to put them under,
 -- A panel or a feed, on the lane. def: what it is called and the function that makes it, under the name calls. read: what
 -- checks what that gives.
 local function New(id, kind, key, def, calls, read, notes)
-  local s = { id = id .. (kind == "feed" and ":feed:" or ":") .. key, key = key, kind = kind, title = def.title, about = def.about, empty = def.empty,
-    make = def[calls], calls = calls, read = read, available = true, builds = 0, fails = 0, every = 1, notes = notes or {}, problems = {} }
+  local s = { id = id .. (kind == "panel" and ":" or ":" .. kind .. ":") .. key, key = key, kind = kind, title = def.title, about = def.about, empty = def.empty,
+    icon = def.icon, make = def[calls], calls = calls, read = read, available = true, builds = 0, fails = 0, every = 1, notes = notes or {}, problems = {} }
+  if kind == "marks" then
+    -- Called once for each map the app has in sight: MapUtils' getPins(mapID) is written so, and so are the addons it calls.
+    local build = s.make
+    s.make = function()
+      local all = {}
+      for i, map in ipairs(lane.maps) do all[i] = { map = map, marks = build(map) } end
+      return all
+    end
+  end
   s.lane = lane.Add(s.id, function() return Build(s) end)
+  s.lane.maps = kind == "marks"
   return s
 end
 
@@ -724,6 +772,7 @@ function v1.Register(id, info)
     Panel = Surface(p, "panel", PANELS, PANEL_DEF, "build", ReadBlocks),
     Feed = Surface(p, "feed", FEEDS, FEED_DEF, "read", ReadFeed),
     Guide = GuideSurface(p),
+    Marks = Surface(p, "marks", MARK_SETS, MARKS_DEF, "build", ReadMarks),
   }
 end
 
@@ -821,7 +870,7 @@ ns.sections[#ns.sections + 1] = { name = "ext", period = 5, refresh = 60, build 
   for i, p in ipairs(Everyone()) do
     local all = {}
     for j, s in ipairs(p.all) do
-      all[j] = { id = s.id, kind = s.kind, title = s.title, about = s.about, empty = s.empty, off = s.off, err = s.err }
+      all[j] = { id = s.id, kind = s.kind, title = s.title, about = s.about, empty = s.empty, icon = s.icon, off = s.off, err = s.err }
     end
     addons[i] = { id = p.id, title = p.title, all = all }
   end

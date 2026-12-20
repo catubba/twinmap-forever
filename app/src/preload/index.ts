@@ -93,7 +93,7 @@ contextBridge.exposeInMainWorld('twinmap', {
   onExt: (listener: (told: ExtTold) => void) => {
     ipcRenderer.on('ext', (_event, told: ExtTold) => listener(told))
   },
-  extSight: (ids: string[]): Promise<ExtTold> => ipcRenderer.invoke('ext-sight', ids),
+  extSight: (ids: string[], maps: number[] = []): Promise<ExtTold> => ipcRenderer.invoke('ext-sight', ids, maps),
   extTurn: (addon: string, on: boolean): Promise<void> => ipcRenderer.invoke('ext-turn', addon, on),
   extChoose: (feed: string, on: boolean): Promise<void> => ipcRenderer.invoke('ext-choose', feed, on),
   onQuests: (listener: (status: QuestsStatus) => void) => {

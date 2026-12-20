@@ -155,6 +155,19 @@ local Guide = {}
 ---nothing or "live": where the player stands moved; "guide": another guide, or its steps; "guides": the list to choose from.
 ---@param what? "live"|"guide"|"guides"
 function Guide:Changed(what) end
+---@class TwinmapMark
+---@field key string|integer what the mark is, the same at every build
+---@field x number 0 to 1 of the map it is built for
+---@field y number 0 to 1
+---@field title? string|false else the title of the set
+---@field note? string|false
+---@field icon? integer|string|false a picture of the game: the number of its file, or its path. Else the one of the set.
+
+---@class TwinmapMarksDef
+---@field title string the name of the layer in the map's Filters
+---@field icon integer|string a picture of the game: the number of its file, or its path
+---@field build fun(map: integer, ...): TwinmapMark[]|nil called for each zone in sight, by its uiMapID: a new table every time. nil or {}: none there.
+---@field about? string one sentence, on the layer in Filters
 
 ---@class TwinmapProvider
 local Provider = {}
@@ -173,6 +186,11 @@ function Provider:Feed(key, def) end
 ---@return TwinmapGuide? guide
 ---@return string? why
 function Provider:Guide(key, def) end
+---@param key string
+---@param def TwinmapMarksDef
+---@return TwinmapSurface? marks
+---@return string? why
+function Provider:Marks(key, def) end
 
 ---@class TwinmapV1
 ---@field version integer goes up with every addition
@@ -183,7 +201,7 @@ local v1 = {}
 ---@return TwinmapProvider? me
 ---@return string? why
 function v1.Register(id, info) end
----@param feature string "panel", "feed", "guide"
+---@param feature string "panel", "feed", "guide", "marks"
 ---@return boolean
 function v1.Has(feature) end
 ---@return boolean connected the app is listening now

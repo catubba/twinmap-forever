@@ -50,13 +50,14 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | | |
 |---|---|
 | `api.version` | A number that goes up with every addition. |
-| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, and what later versions add. Better than comparing versions. |
+| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, and what later versions add. Better than comparing versions. |
 | `api.Register(id, info)` | Your addon, once. `id` is its folder's name, as the game knows it. `info` is optional: `title` (else the one of your `.toc`). |
 | `api.IsConnected()` | Whether the Twinmap app is listening now. You do not need it to use panels. |
 | `api.On("link", fn)` | Calls `fn(connected)` when that changes. Gives back a function that stops it. |
 | `me:Panel(key, def)` | A panel. `key`: small letters, digits, `-` and `_`, 32 at most. Never change it: the player's layout knows the panel by it. |
 | `me:Feed(key, def)` | One line of live data. |
 | `me:Guide(key, def)` | A guide in Twinmap's Guide panel: the steps of a profession, a route, a quest line. |
+| `me:Marks(key, def)` | Marks on Twinmap's map. |
 
 Everything that can fail gives back `nil` and a sentence that says why. Nothing raises an error.
 
@@ -131,6 +132,37 @@ The Guide panel shows the guide the player follows, one at a time: its steps bes
 
 Without a word from you, `live` is read again every 15 seconds and `guide` every 5 minutes. A command is called once, at a frame of its own, a few seconds after the player's click in the app (the game reads what the app says every 5 seconds); nothing else calls it. Call `Changed()` once the step has moved. The player can turn your addon off in Settings: then its guide is not followed.
 
+### Marks on the map
+
+```lua
+local chests = me:Marks("chests", {
+  title = "Chests",
+  icon = "Interface\\Icons\\INV_Box_01",
+  build = function(map)
+    return { { key = 12, x = 0.395, y = 0.802, title = "Old chest", note = "Behind the farm" } }
+  end,
+})
+```
+
+| In `def` | |
+|---|---|
+| `title` | Must be there. The name of the layer in the map's Filters, where the player turns it off. |
+| `icon` | Must be there. A picture of the game: its path, as `"Interface\\Icons\\INV_Box_01"`, or the number of its file. |
+| `build` | Must be there. Called with a map of the game, as `C_Map.GetBestMapForUnit` gives it; gives back a new list of the marks on it. `nil` or `{}`: none there. |
+| `about` | One sentence, when the pointer is on the layer in Filters. |
+
+| A mark | |
+|---|---|
+| **`key`** | What the mark is, the same at every build: a text or a number. |
+| **`x`**, **`y`** | Where it is on that map, 0 to 1, as the game's own functions give them. |
+| `title` | Its name. Else the title of the set. |
+| `note` | A short line under the name. |
+| `icon` | A picture of its own. Else the one of the set. |
+
+`build` is called once for each zone Twinmap's map shows, at most 12, the nearest to the middle first, and only while the player has the layer on. When the map moves to other zones it is called again: keep your marks by map, as for MapUtils or HandyNotes. Not in dungeons yet. `Changed()`, `SetTitle`, `SetAvailable`, `IsShown` and `Remove` as for a panel.
+
+A mark is drawn with its picture in a lavender ring, with your addon's name beside its name; the player has the way there, Send to game, Add to route and Save, as for Twinmap's own. Close marks are drawn as one with how many. The first time, a set goes whole, about 40 bytes a mark: 500 take some ten seconds to come. Then only the marks that changed.
+
 ## Blocks
 
 A block is a table with a `type`. In bold what must be there. `false` is the same as leaving a field out, so `tone = low and "bad"` is fine.
@@ -189,7 +221,8 @@ Texts are plain. The game's colour codes, textures and links are taken out (the 
 | | |
 |---|---|
 | A panel | 30 blocks, 200 rows a list or table, 24 KB |
-| An addon | 8 panels, 8 feeds, 4 guides |
+| An addon | 8 panels, 8 feeds, 4 guides, 8 sets of marks |
+| Marks | 500 a map, 48 KB a set |
 | A guide | 1000 steps, 30 lines a step, 10 steps in `live`'s `lines`, 1000 guides to choose from |
 | Texts | 60 characters a title, a label or the note of a stat, 200 a note or a text value, 600 a `text` block. In a guide: 200 the title of a guide or a step, `why`, a line or a label, 600 a step's note, 100 a chapter or a group, 300 an `id` |
 | `build` | Once a second at most, and 5 ms. Slower than that and it is called less often; after an error, 2, 4, 8 seconds later, up to a minute. |
@@ -220,4 +253,4 @@ Over a limit the panel is cut and says so, it does not disappear.
 ## More
 
 - [`api/twinmap.lua`](api/twinmap.lua): the API for the Lua language server. Add it to your workspace's library and your editor completes and checks it.
-- [`api/TwinmapForever_Example`](api/TwinmapForever_Example): a small addon with two panels, a feed and a guide that uses every part of `v1`. Copy the folder into `Interface\AddOns` and try it with `/twexample`.
+- [`api/TwinmapForever_Example`](api/TwinmapForever_Example): a small addon with two panels, a feed, a guide and a set of marks that uses every part of `v1`. Copy the folder into `Interface\AddOns` and try it with `/twexample`.

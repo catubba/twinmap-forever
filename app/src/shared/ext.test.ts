@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addonOf, extAsks, extKeptOf, extOf, feedOf, hasFeeds, isBroker, keptPanels, layoutId, offersOf, panelsIn, shownOf, withMessage, type ExtPanel, type ExtTold } from './ext'
+import { addonOf, extAsks, extKeptOf, extOf, feedOf, hasFeeds, isBroker, isMarks, keptPanels, layoutId, marksOf, offersOf, panelsIn, shownOf, withMessage, type ExtPanel, type ExtTold } from './ext'
 import { createGame } from './game'
 import type { Block } from './strip'
 
@@ -188,4 +188,17 @@ test("an addon's guides are offered beside its panels and feeds and kept between
   expect(ask([], {}, 1, ['A', 'B'])).toBeNull()
   expect(ask(['x'], {}, 2, ['A', 'B'])).toEqual({ open: { x: 1 }, off: ['A', 'B'] })
   expect(ask(['x'], {}, 3), 'all on again').toEqual({ open: { x: 1 } })
+})
+
+test('marks (M35-F10): the maps in sight go with the panels open, and what does not hold of a mark is left out', () => {
+  const ask = extAsks()
+  expect(ask(['A:marks:m'], {}, 0, [], [1453, 1429])).toEqual({ open: { 'A:marks:m': 1 }, maps: [1453, 1429] })
+  expect(ask(['A:marks:m'], {}, 1, [], [1453, 1429])).toBeNull()
+  expect(ask(['A:marks:m'], {}, 2, [], [1437])).toEqual({ open: { 'A:marks:m': 1 }, maps: [1437] })
+  expect(ask([], {}, 3)).toEqual({ open: {} })
+  expect([isMarks('A:marks:m'), isMarks('A:m'), isMarks('A:feed:m')]).toEqual([true, false, false])
+  const rows = [{ key: 'a', x: 10, y: 20, t: 'Book', n: 'Note', i: 133741 }, { key: 'b', x: 101, y: 5 }, { key: 'a', x: 1, y: 1 }, { key: 'c', x: 5, y: 5, t: '<b>x</b>', i: -1 }, { x: 1, y: 1 }]
+  const shown = marksOf({ rev: 1, at: 0, blocks: [{ type: 'marks', key: 1453, rows: rows as never }, { type: 'marks', key: 'no', rows: rows as never }, { type: 'list', key: 'l', rows: [] }] })
+  expect(shown.marks).toEqual([{ key: 'a', map: 1453, x: 10, y: 20, title: 'Book', note: 'Note', icon: 133741 }, { key: 'c', map: 1453, x: 5, y: 5, title: '<b>x</b>' }])
+  expect(offersOf({ addons: [{ id: 'A', title: 'A', all: [{ id: 'A:marks:m', kind: 'marks', title: 'M', icon: 1 }, { id: 'A:marks:n', kind: 'marks', title: 'N' }] }] })![0]!.marks).toEqual([{ id: 'A:marks:m', title: 'M', icon: 1 }])
 })
