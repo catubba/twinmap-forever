@@ -1,0 +1,113 @@
+// The examples of docs/api/examples/ and the example addon (docs/api/TwinmapForever_Example) as an author would run them:
+// through the addon and the strip to what the app's own check (app/src/shared/ext.ts) makes of them. An example of a
+// version that is out is never changed: when one fails here, Twinmap broke its promise to the addons written against it.
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { load } = require('./api-world');
+
+const DOCS = path.join(__dirname, '..', '..', 'docs', 'api');
+const EXAMPLES = path.join(DOCS, 'examples');
+const EXAMPLE = path.join(DOCS, 'TwinmapForever_Example');
+const ext = import('../../app/src/shared/ext.ts');
+
+// An addon's files run as the game runs them, with its folder and a table of its own as ... .
+function addonCode(folder, title, files) {
+  const lua = [`GAME.addons[${JSON.stringify(folder)}] = ${JSON.stringify(title)}`, 'local own = {}'];
+  for (const file of files) {
+    const source = fs.readFileSync(file, 'utf8');
+    assert.ok(!source.includes(']==]'), file);
+    lua.push(`assert(load([==[${source}]==], "@${path.basename(file)}"))(${JSON.stringify(folder)}, own)`);
+  }
+  return lua.join('\n');
+}
+
+// Every surface the addon offers, opened, built, through the strip and the app's check, twice: as it comes and after a
+// change. Nothing may be refused or left out on the way. Gives the addon and what the app shows of each.
+async function throughTheApp(code, game = '') {
+  const { shownOf, feedOf, isFeed } = await ext;
+  const addon = await load(null, { start: false, before: `${game}\n${code}` });
+  addon.fire('PLAYER_ENTERING_WORLD');
+  addon.run(6);
+  const offered = addon.app.look().sections.ext.addons.flatMap((a) => a.all);
+  const open = offered.filter((s) => !s.off).map((s) => s.id);
+  assert.ok(open.length > 0, 'something is offered');
+  addon.lua(`(...).receivers.ext({ open = { ${open.map((id) => `[${JSON.stringify(id)}] = 1`).join(', ')} } })`);
+  const shown = {};
+  for (const round of ['first', 'after a change']) {
+    if (round !== 'first') addon.lua('local ns = ... for _, id in ipairs({ ' + open.map((id) => JSON.stringify(id)).join(', ') + ' }) do ns.Lane.Changed(LANE[id]) end');
+    addon.run(30);
+    const app = addon.app.look();
+    for (const id of open) {
+      const held = app.held[id];
+      assert.ok(held && !held.lost, `${id} came whole (${round})`);
+      if (isFeed(id)) {
+        const { feed } = feedOf(held), [{ type, ...sent }, more] = held.blocks;
+        assert.deepEqual(feed, { ...sent, ...(more && { lines: more.lines }) }, `${id}: the app shows all of it (${round})`);
+        shown[id] = feed;
+      } else {
+        const { blocks, missing, cut } = shownOf(held);
+        assert.equal(missing, undefined, `${id}: a block not known (${round})`);
+        assert.equal(cut, undefined, `${id}: cut (${round})`);
+        assert.deepEqual(blocks, held.blocks, `${id}: the app shows all of it (${round})`);
+        shown[id] = blocks;
+      }
+    }
+  }
+  const report = addon.report();
+  assert.doesNotMatch(report, /refused|^ {4}/m, report);
+  return { addon, offered, shown };
+}
+
+const VERSIONS = fs.readdirSync(EXAMPLES);
+test('there are examples of v1', () => assert.ok(VERSIONS.includes('v1')));
+
+for (const version of VERSIONS) {
+  for (const name of fs.readdirSync(path.join(EXAMPLES, version)).filter((f) => f.endsWith('.lua'))) {
+    test(`the example ${version}/${name} works as it did`, async () => {
+      const file = path.join(EXAMPLES, version, name);
+      const folder = /Register\("([^"]+)"/.exec(fs.readFileSync(file, 'utf8'))[1];
+      await throughTheApp(addonCode(folder, folder, [file]));
+    });
+  }
+}
+
+test('the example of the six blocks draws the fallback in place of a type it does not have', async () => {
+  const { shown } = await throughTheApp(addonCode('MyBlocks', 'MyBlocks', [path.join(EXAMPLES, 'v1', 'blocks.lua')]));
+  const blocks = shown['MyBlocks:all'];
+  assert.deepEqual(blocks.map((b) => b.type), ['heading', 'text', 'stats', 'progress', 'progress', 'list', 'list', 'table', 'text']);
+  assert.equal(blocks.at(-1).text, 'Drawn instead of a block of a later version.');
+});
+
+test('the example addon offers two panels and a feed, and its slash command moves them', async () => {
+  const toc = fs.readFileSync(path.join(EXAMPLE, 'TwinmapForever_Example.toc'), 'utf8');
+  const title = /^## Title: (.*)$/m.exec(toc)[1].trim();
+  const files = toc.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((f) => path.join(EXAMPLE, f.trim()));
+  const code = addonCode('TwinmapForever_Example', title, files);
+
+  // A mage: the panel of rogues is offered, and says why it is not for this one.
+  const mage = await throughTheApp(code, 'GAME.class, GAME.money = "MAGE", 4000');
+  assert.deepEqual(mage.offered.map((s) => [s.id, s.off]), [
+    ['TwinmapForever_Example:session', undefined],
+    ['TwinmapForever_Example:pockets', 'Only rogues pick pockets.'],
+    ['TwinmapForever_Example:feed:gold-hour', undefined],
+  ]);
+  assert.deepEqual(mage.shown['TwinmapForever_Example:session'], [], 'empty until something happens');
+
+  const rogue = await throughTheApp(code, 'GAME.class, GAME.money = "ROGUE", 4000');
+  assert.ok(rogue.offered.every((s) => !s.off));
+  const { addon } = rogue;
+  for (const what of ['loot', 'loot', 'loot', 'kill', 'kill', 'pick']) addon.slash(`/twexample ${what}`);
+  addon.lua('GAME.money = 9000');
+  addon.fire('PLAYER_MONEY');
+  addon.run(30);
+  const { shownOf, feedOf } = await ext, app = addon.app.look();
+  const session = shownOf(app.held['TwinmapForever_Example:session']).blocks;
+  assert.deepEqual(session.map((b) => b.type), ['heading', 'text', 'stats', 'progress', 'list', 'table']);
+  assert.equal(session[4].rows.reduce((n, r) => n + r.count, 0), 3, "three things looted");
+  assert.equal(session[5].rows.length, 2);
+  assert.equal(shownOf(app.held['TwinmapForever_Example:pockets']).blocks[1].rows.length, 1);
+  assert.equal(feedOf(app.held['TwinmapForever_Example:feed:gold-hour']).feed.value.per, 'hour');
+  assert.doesNotMatch(addon.report(), /refused|^ {4}/m);
+});

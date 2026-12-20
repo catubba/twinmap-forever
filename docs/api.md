@@ -1,0 +1,175 @@
+# Twinmap API for addons
+
+Put your addon's data on the player's second screen. You describe a panel as a table; Twinmap draws it in its own style, on the monitor, the phone and the tablet. You send data, never frames, textures, HTML or colours.
+
+`TwinmapAPI.v1` is in beta: until it is declared final, a name may still change. Once it is final, it only grows.
+
+## Your first panel
+
+In your `.toc`, so that Twinmap loads first when the player has it:
+
+```text
+## OptionalDeps: TwinmapForever
+```
+
+In a file of its own, say `Twinmap.lua`, listed last in your `.toc`:
+
+```lua
+local api = TwinmapAPI and TwinmapAPI.v1
+if not api then return end                        -- no Twinmap: this file does nothing, your addon goes on as always
+
+local me, why = api.Register("MyAddon")           -- the name of your addon's folder
+if not me then return print(why) end
+
+local kills = 0
+local panel = me:Panel("kills", {
+  title = "Kills today",
+  build = function()
+    return {
+      { type = "stats", items = { { label = "Kills", value = kills } } },
+    }
+  end,
+})
+
+-- Whenever your data moves:
+kills = kills + 1
+panel:Changed()
+```
+
+The player finds the panel in the Twinmap app under Edit layout > Add panel > From your addons, with your addon's name. Until they add it nothing is built and nothing is sent. Type `/twinmap api` in the game to see what Twinmap has of your addon.
+
+## How it works
+
+- **You say what changed, Twinmap asks for it.** `Changed()` costs nothing: call it as often as you like, also while no app is listening. `build` is called when the panel is open on some screen and there is room on the way to the app, at most once a second.
+- **The way to the app is narrow.** All addons share about 2 KB a second. The first time a panel goes whole, then only the rows that changed, so give your rows steady keys. Nothing goes out during a fight; what changed goes after it.
+- **The app counts time by itself.** Send when something ends, not how long is left. Never call `Changed()` to move a clock.
+- **What does not hold is left out, the rest is drawn.** A wrong row never takes the panel down. `/twinmap api` tells what was left out and why.
+
+## Functions
+
+| | |
+|---|---|
+| `api.version` | A number that goes up with every addition. |
+| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, and what later versions add. Better than comparing versions. |
+| `api.Register(id, info)` | Your addon, once. `id` is its folder's name, as the game knows it. `info` is optional: `title` (else the one of your `.toc`). |
+| `api.IsConnected()` | Whether the Twinmap app is listening now. You do not need it to use panels. |
+| `api.On("link", fn)` | Calls `fn(connected)` when that changes. Gives back a function that stops it. |
+| `me:Panel(key, def)` | A panel. `key`: small letters, digits, `-` and `_`, 32 at most. Never change it: the player's layout knows the panel by it. |
+| `me:Feed(key, def)` | One line of live data. |
+
+Everything that can fail gives back `nil` and a sentence that says why. Nothing raises an error.
+
+### A panel
+
+| In `def` | |
+|---|---|
+| `title` | Must be there. |
+| `build` | Must be there. Gives back the list of blocks. `{}`: nothing to show now. `nil`: leave what is there. It may be given arguments in a later version. |
+| `about` | One sentence for Add panel. |
+| `empty` | What to say when there is nothing to show. |
+
+`build` gives back a **new table every time**. Twinmap reads it over a few frames: a table you keep and change in the meantime may be read half old.
+
+| Then | |
+|---|---|
+| `panel:Changed()` | Your data moved. |
+| `panel:SetTitle(text)` | |
+| `panel:SetAvailable(on, why)` | `false`: not for this character. A panel already in the layout stays and says `why`. `true` again when it is. |
+| `panel:IsShown()` | Whether it is open on some screen. `false` while the app is not listening. |
+| `panel:Remove()` | |
+
+### A feed
+
+`def` has `title`, `read` and, if you like, `about`. `read` gives back a table: `value` (below), and if you like `note`, `tone` and `lines`, a list of up to 12 values shown when the player asks for more. `Changed()`, `SetTitle`, `SetAvailable`, `IsShown` and `Remove` as for a panel.
+
+The player picks the feeds to see in the Feeds panel, under Choose; until then a feed is not read. If your addon already has a LibDataBroker data source, Twinmap reads that one and you need nothing here. Once you register a feed of your own, your LibDataBroker objects are no longer offered: yours are the ones you mean for Twinmap.
+
+## Blocks
+
+A block is a table with a `type`. In bold what must be there. `false` is the same as leaving a field out, so `tone = low and "bad"` is fine.
+
+| `type` | Fields |
+|---|---|
+| `heading` | **`text`** |
+| `text` | **`text`**, `tone`. It may have line breaks. |
+| `stats` | **`items`**: up to 12 of { **`label`**, **`value`**, `note`, `tone` } |
+| `progress` | **`what`**: a value, **`progress`**: as in a row of a list, `note`, `tone` |
+| `list` | **`key`**, **`rows`** (below), `title`, `empty` |
+| `table` | **`key`**, **`columns`**: up to 8 of { **`title`** }, **`rows`**: { **`key`**, **`cells`**, `tone` }, `title`, `empty` |
+
+- `title` of a list or a table: a heading above it, with how many rows it has. The player can fold it.
+- `empty`: what to say when it has no rows.
+- `cells`: a list of values (below), in the order of the columns. A cell missing or wrong is left empty.
+- Lists and tables have a `key`: yours to choose, a text or a number, 40 characters at most, different for each block of a panel, the same every time you build. So do their rows, different for each row of a block.
+
+### A row of a list
+
+| | |
+|---|---|
+| **`key`** | What the row is, not its place in the list: an item's number, a quest's. The same every time. |
+| **`what`** | What the row is about: a value (below), most often an item, or a text. |
+| `count` | How many, beside `what`: "x3". |
+| `value` | A value at the right: money, a time, a number. |
+| `progress` | `{ 8, 20 }`: 8 of 20, at the right with a bar. Or `{ from = t0, ends = t1 }`, two times of `GetTime()`: the app moves the bar and shows the time left. |
+| `note` | A short grey line. |
+| `tone` | `"good"`, `"warn"`, `"bad"`, `"dim"` or `"accent"`: a meaning. The colour is the theme's. |
+| `done` | `true`: ticked off. |
+| `place` | `{ map = 1453, x = 0.568, y = 0.162 }`, the game's map and 0 to 1 as its own functions give them. The player can open it on Twinmap's map, or have the way there. |
+| `group` | Rows with the same group go under that heading. |
+
+## Values
+
+A text, a number, or a table that says what the number is. Twinmap does the rest: an item has its name in the player's language, its icon, its quality, its tooltip and its price at the auction house.
+
+| | |
+|---|---|
+| `{ item = 2862 }`, `{ spell = 3320 }`, `{ quest = 7 }`, `{ npc = 5511 }`, `{ object = 1731 }` | Something of the game, by its number. |
+| `{ money = 48200 }` | Copper. |
+| `{ percent = 87.5 }` | 0 to 100. |
+| `{ seconds = 95 }` | A length of time, standing still. |
+| `{ ends = GetTime() + 95 }` | Counts down by itself, and stays at 0:00 once it is past. |
+| `{ since = startedAt }` | Counts up by itself. A time of `GetTime()`. |
+| `{ rate = { money = 184500 }, per = "hour" }` | So much a `"second"`, `"minute"`, `"hour"` or `"day"`. `rate` is a value itself. |
+| `{ place = { map = 1417, x = 0.46, y = 0.47 } }` | A place. |
+| `{ class = "PRIEST" }` | A class, by the game's word for it: its name and colour. |
+
+Any of them can have a `text`: the name to show. Give one to spells, NPCs and objects, which Twinmap may not know by name: `{ npc = 5511, text = "Therum Deepforge" }`. A Twinmap that does not know a kind of value, because it came in a later version, shows its `text`.
+
+Texts are plain. The game's colour codes, textures and links are taken out (the words of a link stay).
+
+## Limits
+
+| | |
+|---|---|
+| A panel | 30 blocks, 200 rows a list or table, 24 KB |
+| An addon | 8 panels, 8 feeds |
+| Texts | 60 characters a title, a label or the note of a stat, 200 a note or a text value, 600 a `text` block |
+| `build` | Once a second at most, and 5 ms. Slower than that and it is called less often; after an error, 2, 4, 8 seconds later, up to a minute. |
+
+Over a limit the panel is cut and says so, it does not disappear.
+
+## What we promise
+
+- **`v1` only grows.** Once it is final, nothing in it changes its meaning or goes away. Your panel of today works in every Twinmap to come. The examples in [`api/examples`](api/examples) are run by Twinmap's tests on every change: they are never edited, so a change that breaks one cannot go out.
+- If something ever has to break, it is a `TwinmapAPI.v2` beside `v1`, and both stay for at least six months.
+- Twinmap updates itself, its addon does not always: the two may differ. To use a block added after v1.0 where it is there, give it a `fallback`, a block every version knows:
+
+```lua
+{ type = "chart", key = "gold", points = points,
+  fallback = { type = "text", text = "Best hour: 22g" } }
+```
+
+  (There is no `chart` yet: this is how a later block will be written.)
+- What we try out will be in `api.experimental`, off until the player turns it on, and it may change or go at any update. There is nothing in it today. Do not publish an addon that needs it.
+
+## What we ask
+
+- No advertising, no asking for donations, nothing the player has to pay for: the game's rules for addons say so.
+- Panels show. They never act for the player.
+- Say what is true: a title that begins with "Twinmap", in your `.toc` or given to `Register`, `Panel` or `Feed`, is refused. Your addon's name is shown beside every panel of yours.
+- What you send stays on the player's devices. Twinmap never sends it to us or to anyone.
+
+## More
+
+- [`api/twinmap.lua`](api/twinmap.lua): the API for the Lua language server. Add it to your workspace's library and your editor completes and checks it.
+- [`api/TwinmapForever_Example`](api/TwinmapForever_Example): a small addon with two panels and a feed that uses every part of `v1`. Copy the folder into `Interface\AddOns` and try it with `/twexample`.
