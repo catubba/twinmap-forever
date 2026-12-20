@@ -26,11 +26,13 @@ local BYTES = 24000                                    -- a panel
 local PANELS, FEEDS, GUIDES, MARK_SETS = 8, 8, 4, 8      -- an addon
 local STEPS, STEP_LINES, AHEAD, CHOICES, ID = 1000, 30, 10, 1000, 300 -- a guide: steps, lines a step, steps with lines in live(), guides to choose from, characters of an id
 local MARKS, MARK_BYTES = 500, 48000                   -- marks a map, and bytes of all the maps of a set together
+local ACTIONS = 12                                     -- buttons and boxes of a panel
+local NOTICES, NOTICE_RATE, NOTICE_TEXT = 3, 6, 100    -- notices of an addon at once, new or changed in a minute, characters
 local FAST, SLOWEST = 5, 60 -- milliseconds a second a build may take: one that takes more waits longer for the next, up to so many seconds
 local STEP = 20             -- rows read in one frame
 local TOLD = 20             -- different problems kept of one build
 
-local FEATURES = { panel = true, feed = true, guide = true, marks = true }
+local FEATURES = { panel = true, feed = true, guide = true, marks = true, actions = true, notices = true }
 local v1 = { version = 1 } -- no v1.experimental: there is nothing on trial
 
 ---------------------------------------------------------------------------
@@ -312,6 +314,8 @@ local TYPES = {
   list = Shape("key!", Key, "title", Label, "rows!", Tables("rows", ROWS, ROW, true), "empty", Note),
   table = Shape("key!", Key, "title", Label, "columns!", Tables("columns", COLUMNS, Shape("title!", Label)),
     "rows!", Tables("rows", ROWS, Shape("key!", Key, "cells!", Cells, "tone", Tone), true), "empty", Note),
+  -- Buttons and boxes: a click goes back to the panel's act(key, on), the new state of a box as on.
+  actions = Shape("items!", Tables("items", ACTIONS, Shape("key!", Key, "label!", Label, "check", Yes, "on", Yes))),
 }
 ns.ApiTypes = TYPES -- a test gives one a later version
 -- A picture of the game: the number of its file, or its path, which the game turns into that number.
@@ -325,7 +329,7 @@ local function Unit(v)
 end
 local MARK = Shape("key!", Key, "x!", Unit, "y!", Unit, "title", Label, "note", Note, "icon", Icon)
 local FEED = Shape("value!", AnyValue, "note", Note, "tone", Tone, "lines", Lines)
-local PANEL_DEF = Shape("title!", Title, "build!", Func, "about", Note, "empty", Note)
+local PANEL_DEF = Shape("title!", Title, "build!", Func, "about", Note, "empty", Note, "act", Func)
 local FEED_DEF = Shape("title!", Title, "read!", Func, "about", Note)
 local MARKS_DEF = Shape("title!", Title, "icon!", Icon, "build!", Func, "about", Note)
 local INFO = Shape("title", Title)
@@ -461,8 +465,10 @@ local function Draws(shape)
 end
 
 -- The blocks an addon gave, as they go, and what was wrong with them. Yields now and then: a long panel takes a few frames.
-local function ReadBlocks(blocks)
+-- canAct: the panel has an act function; without one its buttons would do nothing, and they are left out.
+local function ReadBlocks(blocks, canAct)
   local c = NewReading()
+  local acts, nActs = {}, 0 -- the keys of the buttons and boxes so far: one key, one thing to click, in the whole panel
   if not List(blocks) then Say(c, "build gave no list of blocks") return nil, Problems(c) end
   local out, keys, total = {}, {}, #blocks
   if total > BLOCKS then Say(c, ("%d blocks, the first %d shown"):format(total, BLOCKS)) end
@@ -480,6 +486,20 @@ local function ReadBlocks(blocks)
       c.skipped = c.skipped + 1
     else
       local held = Fields(b, TYPES[kind], c)
+      if held and kind == "actions" then
+        if not canAct then
+          Say(c, "the panel has no act function, left out")
+          held = nil
+        else
+          local items = {}
+          for _, item in ipairs(held.items) do
+            if acts[item.key] then Say(c, 'the key "' .. item.key .. '" is there twice')
+            elseif nActs >= ACTIONS then Say(c, ("%d buttons and boxes in a panel at most"):format(ACTIONS))
+            else acts[item.key], nActs, items[#items + 1] = true, nActs + 1, item end
+          end
+          held.items = items
+        end
+      end
       if held and held.key and keys[held.key] then
         Say(c, 'the key "' .. held.key .. '" is there twice')
         held = nil
@@ -583,9 +603,16 @@ local function Build(s)
   local blocks, problems
   if not ok then problems = { s.calls .. " failed: " .. got }
   elseif got ~= nil then
-    ok, blocks, problems = Steps(s.read, got)
+    ok, blocks, problems = Steps(s.read, got, s.act ~= nil)
     if not ok then blocks, problems = nil, { s.calls .. " gave something that cannot be read: " .. (Plain(Try(tostring, blocks), NOTE) or "?") } end
     ok = blocks ~= nil
+  end
+  if blocks and s.kind == "panel" then
+    -- What may be clicked now, and whether it is a box: a click on anything else is not the addon's to have.
+    s.keys = {}
+    for _, b in ipairs(blocks) do
+      if b.type == "actions" then for _, item in ipairs(b.items) do s.keys[item.key] = item.check == true end end
+    end
   end
   if ok then s.fails, s.err = 0, nil
   else
@@ -609,7 +636,7 @@ local refused = {}   -- the last things refused with no addon to put them under,
 -- checks what that gives.
 local function New(id, kind, key, def, calls, read, notes)
   local s = { id = id .. (kind == "panel" and ":" or ":" .. kind .. ":") .. key, key = key, kind = kind, title = def.title, about = def.about, empty = def.empty,
-    icon = def.icon, make = def[calls], calls = calls, read = read, available = true, builds = 0, fails = 0, every = 1, notes = notes or {}, problems = {} }
+    icon = def.icon, act = def.act, make = def[calls], calls = calls, read = read, available = true, builds = 0, fails = 0, every = 1, notes = notes or {}, problems = {} }
   if kind == "marks" then
     -- Called once for each map the app has in sight: MapUtils' getPins(mapID) is written so, and so are the addons it calls.
     local build = s.make
@@ -766,13 +793,14 @@ function v1.Register(id, info)
   end
   title = title or Label(id) or id
   if Ours(title) then return No(id .. ": a title that begins with Twinmap passes for Twinmap's own") end
-  local p = { id = id, title = title, all = {} }
+  local p = { id = id, title = title, all = {}, notices = {}, noticed = {} }
   providers[#providers + 1] = p
   return {
     Panel = Surface(p, "panel", PANELS, PANEL_DEF, "build", ReadBlocks),
     Feed = Surface(p, "feed", FEEDS, FEED_DEF, "read", ReadFeed),
     Guide = GuideSurface(p),
     Marks = Surface(p, "marks", MARK_SETS, MARKS_DEF, "build", ReadMarks),
+    Notice = function(...) return ns.ApiNotice(p)(...) end, -- further down: it wants the sections
   }
 end
 
@@ -843,7 +871,7 @@ local function Everyone()
   local out, at = {}, {}
   local function Of(id, title, problem)
     if not at[id] then
-      at[id] = { id = id, title = title, problem = problem, all = {} }
+      at[id] = { id = id, title = title, problem = problem, all = {}, notices = {} }
       out[#out + 1] = at[id]
     end
     return at[id].all
@@ -851,6 +879,7 @@ local function Everyone()
   for _, p in ipairs(providers) do
     local all = Of(p.id, p.title, p.problem)
     for i, s in ipairs(p.all) do all[i] = s end
+    at[p.id].notices = p.notices
   end
   for _, f in ipairs(found) do
     local all = Of(f.owner.id, f.owner.title)
@@ -877,6 +906,167 @@ ns.sections[#ns.sections + 1] = { name = "ext", period = 5, refresh = 60, build 
   return { v = v1.version, addons = addons }
 end }
 
+---------------------------------------------------------------------------
+-- Actions: a button or a box of a panel, clicked in the app
+---------------------------------------------------------------------------
+
+-- The app sends the part "act": its last clicks, { { t = a number new for each, id = the panel, k = the key, on = the new
+-- state of a box }, ... }, kept there for a while so that two clicks within one read both come. A click is taken once: its
+-- number is kept in the saved variables, so neither a /reload nor a send told again runs it twice, and one told again at a
+-- login is never run (it was taken before). It runs at a frame after the one it came in, never in a fight: it waits for the
+-- end of it, HOLD seconds at most. act gets the key and the state, nothing of ours: what it does is its own. A function of
+-- the game kept for the player's own clicks (cast, use, target, buy, craft) is blocked by the game, since nothing here comes
+-- from a click in the game; the game says so (ADDON_ACTION_BLOCKED or FORBIDDEN) and the click is told as not done.
+-- To be seen in the game: that the event comes during the call or at once after it, and which addon the game names.
+local HOLD, TAKEN, SAID = 60, 50, 60 -- seconds a fight may hold a click, clicks remembered, seconds a result is told
+local jobs, results, lastRun = {}, {}, nil
+
+-- s: "w" sent and waiting, "f" held by a fight, "d" done, "x" not done, with why ("fight", "gone", "protected", "error",
+-- or "no": then say, the addon's words). Not done is the end: nothing comes after it.
+local function Result(t, s, why, say)
+  for _, r in ipairs(results) do
+    if r.t == t then
+      if r.s ~= "x" then r.s, r.why, r.say, r.at = s, why, say, GetTime() end
+      return
+    end
+  end
+  results[#results + 1] = { t = t, s = s, why = why, say = say, at = GetTime() }
+  if #results > 20 then table.remove(results, 1) end
+end
+
+local function Taken(t)
+  local list = type(ns.db.acted) == "table" and ns.db.acted or {}
+  ns.db.acted = list
+  for _, x in ipairs(list) do if x == t then return true end end
+  list[#list + 1] = t
+  if #list > TAKEN then table.remove(list, 1) end
+  return false
+end
+
+local function PanelOf(id)
+  for _, p in ipairs(providers) do
+    for _, s in ipairs(p.all) do if s.kind == "panel" and s.id == id then return s, p end end
+  end
+end
+
+ns.receivers.act = function(value, _, again)
+  if type(value) ~= "table" then return end
+  for _, click in ipairs(value) do
+    local t = type(click) == "table" and Num(click.t)
+    if t and not Taken(t) and not again then
+      local s = PanelOf(click.id)
+      local key, on = type(click.k) == "string" and click.k, nil
+      if type(click.on) == "boolean" then on = click.on end
+      if not (s and key and s.act) then Result(t, "x", "gone")
+      else
+        jobs[#jobs + 1] = { t = t, s = s, key = key, on = on, at = GetTime() }
+        Result(t, "w")
+      end
+    end
+  end
+end
+
+local runner = CreateFrame("Frame")
+runner:RegisterEvent("ADDON_ACTION_BLOCKED")
+runner:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+runner:SetScript("OnEvent", function()
+  if lastRun and GetTime() <= lastRun.till then Result(lastRun.t, "x", "protected") end
+end)
+runner:SetScript("OnUpdate", function()
+  local job = jobs[1]
+  if not job or GetTime() <= job.at then return end -- never in the frame of the read of the fonts
+  local s, late = job.s, GetTime() - job.at > HOLD
+  -- Only what the panel has now: a key it offers, a box as a box, the panel open and its addon on. Just after a /reload
+  -- the panel is not built yet, and what it offers is not known: the click waits for it.
+  local there = not s.gone and not lane.off[s.id:match("^[^:]+")] and lane.IsOpen(s.lane)
+  if there and not s.keys and not late then return lane.Changed(s.lane) end
+  local check = s.keys and s.keys[job.key]
+  if not there or check == nil or check ~= (job.on ~= nil) then
+    table.remove(jobs, 1)
+    return Result(job.t, "x", "gone")
+  end
+  if Try(InCombatLockdown) then
+    if late then
+      table.remove(jobs, 1)
+      Result(job.t, "x", "fight")
+    else Result(job.t, "f") end
+    return
+  end
+  table.remove(jobs, 1)
+  lastRun = { t = job.t, till = GetTime() + 0.5 }
+  local co = coroutine.create(s.act)
+  local ok, a, b = coroutine.resume(co, job.key, job.on)
+  if not ok then
+    s.actErr = "act failed: " .. (Plain(Try(tostring, a), NOTE) or "an error with no words")
+    Result(job.t, "x", "error")
+  elseif coroutine.status(co) ~= "dead" then
+    s.actErr = "act yields, and is not gone on with"
+    Result(job.t, "x", "error")
+  elseif not IsSecret(a) and a == false then
+    Result(job.t, "x", "no", Note(b))
+  else
+    Result(job.t, "d")
+  end
+  lane.Changed(s.lane) -- a box shows its new state without the addon asking
+end)
+
+-- What became of the clicks of the last minute, in a fight too: the button says it waits for the end.
+ns.sections[#ns.sections + 1] = { name = "acts", period = 0.5, combat = true, build = function()
+  if #results == 0 then return end
+  local now, out = GetTime(), {}
+  for _, r in ipairs(results) do
+    if now - r.at < SAID then out[#out + 1] = { t = r.t, s = r.s, why = r.why, say = r.say } end
+  end
+  if #out > 0 then return { all = out } end
+end }
+
+---------------------------------------------------------------------------
+-- Notices: a line of an addon in the app's Attention
+---------------------------------------------------------------------------
+
+local NOTICE = Shape("text!", Said(NOTICE_TEXT), "tone", Tone, "place", Place)
+
+-- me:Notice(key, def) puts a notice up or changes it, me:Notice(key) takes it away. NOTICES at once, NOTICE_RATE new or
+-- changed a minute: past that it is refused, and the notices up stay as they are.
+local function Notice(p)
+  return function(_, key, def)
+    if IsSecret(key) or type(key) ~= "string" or #key > 32 or not key:find("^[a-z0-9_-]+$") then
+      return No("the key is small letters, digits, - and _, 32 at most", p)
+    end
+    local list, at = p.notices, nil
+    for i, n in ipairs(list) do if n.key == key then at = i end end
+    if def == nil or (not IsSecret(def) and def == false) then
+      if at then table.remove(list, at) end
+      return true
+    end
+    local held, why = ReadNow(def, NOTICE)
+    if not held then return No("notice " .. key .. ": " .. why, p) end
+    held.key = key
+    if at and ns.Json(list[at]) == ns.Json(held) then return true end
+    if not at and #list >= NOTICES then return No(("an addon has %d notices at most"):format(NOTICES), p) end
+    local now, recent = GetTime(), {}
+    for _, t in ipairs(p.noticed) do if now - t < 60 then recent[#recent + 1] = t end end
+    p.noticed = recent
+    if #recent >= NOTICE_RATE then return No(("%d new or changed notices a minute at most"):format(NOTICE_RATE), p) end
+    recent[#recent + 1] = now
+    if at then list[at] = held else list[#list + 1] = held end
+    return true
+  end
+end
+ns.ApiNotice = Notice
+
+-- The notices up, of the addons not turned off in the app. Not in a fight, as nothing of other addons.
+ns.sections[#ns.sections + 1] = { name = "notices", period = 1, refresh = 60, build = function()
+  if #providers == 0 then return end
+  local out = {}
+  for _, p in ipairs(providers) do
+    if not lane.off[p.id] then
+      for _, n in ipairs(p.notices) do out[#out + 1] = { id = p.id .. ":" .. n.key, text = n.text, tone = n.tone, place = n.place } end
+    end
+  end
+  return { all = out }
+end }
+
 -- In English: it is for the developer.
 function ns.ApiReport()
   local function Line(text) print((text:gsub("|", "||"))) end -- nothing of theirs becomes a code of the chat
@@ -894,10 +1084,12 @@ function ns.ApiReport()
           s.off and "not available" or lane.IsOpen(l) and "open" or "not open", l.bytes or 0, l.messages or 0, s.builds, s.took or 0,
           s.every > 1 and (", now every %d s at most"):format(math.ceil(s.every)) or ""))
       end
+      if s.actErr then Line("    " .. s.actErr) end
       for _, notes in ipairs({ s.notes, s.problems, s.liveProblems }) do
         for _, what in ipairs(notes) do Line("    " .. what) end
       end
     end
+    for _, n in ipairs(p.notices) do Line(('  notice %s: "%s"'):format(n.key, n.text)) end
   end
   for _, why in ipairs(refused) do Line(why) end
 end

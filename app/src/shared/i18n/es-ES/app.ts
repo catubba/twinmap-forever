@@ -135,6 +135,16 @@ export default {
     quest: 'Misión {id}',
     npc: 'PNJ {id}',
     object: 'Objeto del mundo {id}',
+    actSent: 'Enviado. El juego lo leerá en menos de 5 segundos.',
+    actFightWait: 'Esperando a que termine el combate.',
+    actDone: '{label}: hecho.',
+    actNotDone: '{label}: no se ha hecho. {why}',
+    actSays: '{addon} dice: {say}',
+    actError: '{addon} se ha detenido por un error.',
+    actFight: 'El combate ha durado más de un minuto.',
+    actGone: 'Ya no está en el panel.',
+    actProtected: 'El juego solo lo permite desde sus propios botones.',
+    actNoAnswer: 'El juego no ha respondido.',
   },
 
   elsewhere: {

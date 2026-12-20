@@ -50,7 +50,7 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | | |
 |---|---|
 | `api.version` | A number that goes up with every addition. |
-| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, and what later versions add. Better than comparing versions. |
+| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, and what later versions add. Better than comparing versions. |
 | `api.Register(id, info)` | Your addon, once. `id` is its folder's name, as the game knows it. `info` is optional: `title` (else the one of your `.toc`). |
 | `api.IsConnected()` | Whether the Twinmap app is listening now. You do not need it to use panels. |
 | `api.On("link", fn)` | Calls `fn(connected)` when that changes. Gives back a function that stops it. |
@@ -58,6 +58,7 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | `me:Feed(key, def)` | One line of live data. |
 | `me:Guide(key, def)` | A guide in Twinmap's Guide panel: the steps of a profession, a route, a quest line. |
 | `me:Marks(key, def)` | Marks on Twinmap's map. |
+| `me:Notice(key, def)` | A line in the app's Attention. `me:Notice(key)` takes it away. |
 
 Everything that can fail gives back `nil` and a sentence that says why. Nothing raises an error.
 
@@ -69,6 +70,7 @@ Everything that can fail gives back `nil` and a sentence that says why. Nothing 
 | `build` | Must be there. Gives back the list of blocks. `{}`: nothing to show now. `nil`: leave what is there. It may be given arguments in a later version. |
 | `about` | One sentence for Add panel. |
 | `empty` | What to say when there is nothing to show. |
+| `act` | Called with a click of the player on a button or a box of the panel: [Buttons and boxes](#buttons-and-boxes). |
 
 `build` gives back a **new table every time**. Twinmap reads it over a few frames: a table you keep and change in the meantime may be read half old.
 
@@ -163,6 +165,67 @@ local chests = me:Marks("chests", {
 
 A mark is drawn with its picture in a lavender ring, with your addon's name beside its name; the player has the way there, Send to game, Add to route and Save, as for Twinmap's own. Close marks are drawn as one with how many. The first time, a set goes whole, about 40 bytes a mark: 500 take some ten seconds to come. Then only the marks that changed.
 
+### Buttons and boxes
+
+```lua
+local onlyHere = true
+local panel = me:Panel("farming", {
+  title = "Farming",
+  build = function()
+    return {
+      { type = "actions", items = {
+        { key = "new", label = "New session" },
+        { key = "here", label = "Count only this zone", check = true, on = onlyHere },
+      } },
+    }
+  end,
+  act = function(key, on)
+    if key == "new" then
+      if looted == 0 then return false, "Nothing to count yet" end
+      NewSession()
+    elseif key == "here" then
+      onlyHere = on
+    end
+  end,
+})
+```
+
+An `actions` block is a row of buttons and, under them, boxes. A click of the player in the app calls your panel's `act` with the `key` of what was clicked and, for a box, `on`: its new state.
+
+| An item | |
+|---|---|
+| **`key`** | What it is, the same at every build, different for each button and box of the panel. It comes back to `act`. |
+| **`label`** | Its words. |
+| `check` | `true`: a box, not a button. |
+| `on` | Of a box: `true` when it is ticked. |
+
+- `act` runs once for each click, at a frame of its own, and never during a fight: a click in a fight waits for its end, a minute at most, and is then not done. A `/reload` never runs a click twice.
+- The game reads what the app sends every 5 seconds (1.5 in a dungeon), so a click takes up to that long. The button says so, and cannot be pressed again until it has an answer.
+- Give back nothing when it went, or `false` and a short sentence when it did not: the player reads it under the button, as "New session: not done. My Farm says: Nothing to count yet".
+- After `act` the panel is built again by itself, so a box shows its new state: give `on` from your own data.
+- `act` is not called from a click in the game. What the game keeps for the player's own clicks (casting, using an item, targeting, buying, crafting) is blocked by the game, and the player is told that the game allows it only from its own buttons. Buttons are for your own data: start a session, clear a list, change what the panel shows.
+- A panel with no `act` shows no buttons, and `/twinmap api` says so.
+
+### Notices
+
+```lua
+me:Notice("queue", { text = "Crafting queue finished", tone = "good" })
+me:Notice("queue") -- taken away
+```
+
+A notice is one line in the app's Attention, with your addon's name, for something that wants the player now.
+
+| In `def` | |
+|---|---|
+| **`text`** | Its words. |
+| `tone` | As in a row of a list. |
+| `place` | `{ map = 1436, x = 0.5, y = 0.25 }`, as in a row of a list: the line has the way there, and a click shows it on the map. |
+
+- `me:Notice(key, def)` puts it up, or changes it; the same again costs nothing. `me:Notice(key)` takes it away. `key` as for a panel.
+- Up to 3 at once, and 6 new or changed in a minute: past that it is refused, and the ones up stay as they are.
+- The player can close one: it comes back when you change its text. They go at a `/reload`, so put them up again if they still hold. Nothing goes out during a fight.
+- An addon the player turned off in the app's Settings shows no notices.
+
 ## Blocks
 
 A block is a table with a `type`. In bold what must be there. `false` is the same as leaving a field out, so `tone = low and "bad"` is fine.
@@ -175,6 +238,7 @@ A block is a table with a `type`. In bold what must be there. `false` is the sam
 | `progress` | **`what`**: a value, **`progress`**: as in a row of a list, `note`, `tone` |
 | `list` | **`key`**, **`rows`** (below), `title`, `empty` |
 | `table` | **`key`**, **`columns`**: up to 8 of { **`title`** }, **`rows`**: { **`key`**, **`cells`**, `tone` }, `title`, `empty` |
+| `actions` | **`items`**: { **`key`**, **`label`**, `check`, `on` }, up to 12 in a panel. Only in a panel with `act`: [Buttons and boxes](#buttons-and-boxes). |
 
 - `title` of a list or a table: a heading above it, with how many rows it has. The player can fold it.
 - `empty`: what to say when it has no rows.
@@ -220,9 +284,10 @@ Texts are plain. The game's colour codes, textures and links are taken out (the 
 
 | | |
 |---|---|
-| A panel | 30 blocks, 200 rows a list or table, 24 KB |
+| A panel | 30 blocks, 200 rows a list or table, 12 buttons and boxes, 24 KB |
 | An addon | 8 panels, 8 feeds, 4 guides, 8 sets of marks |
 | Marks | 500 a map, 48 KB a set |
+| Notices | 3 of an addon at once, 6 new or changed in a minute, 100 characters |
 | A guide | 1000 steps, 30 lines a step, 10 steps in `live`'s `lines`, 1000 guides to choose from |
 | Texts | 60 characters a title, a label or the note of a stat, 200 a note or a text value, 600 a `text` block. In a guide: 200 the title of a guide or a step, `why`, a line or a label, 600 a step's note, 100 a chapter or a group, 300 an `id` |
 | `build` | Once a second at most, and 5 ms. Slower than that and it is called less often; after an error, 2, 4, 8 seconds later, up to a minute. |
@@ -246,11 +311,11 @@ Over a limit the panel is cut and says so, it does not disappear.
 ## What we ask
 
 - No advertising, no asking for donations, nothing the player has to pay for: the game's rules for addons say so.
-- Panels show. They never act for the player. A guide's commands run only after a click of the player, and never call protected functions: the game blocks them.
+- Panels show. They never act for the player on their own: a guide's commands and a panel's `act` run only after a click of the player, and never call protected functions: the game blocks them.
 - Say what is true: a title that begins with "Twinmap", in your `.toc` or given to `Register`, `Panel`, `Feed` or `Guide`, is refused. Your addon's name is shown beside every panel and guide of yours.
 - What you send stays on the player's devices. Twinmap never sends it to us or to anyone.
 
 ## More
 
 - [`api/twinmap.lua`](api/twinmap.lua): the API for the Lua language server. Add it to your workspace's library and your editor completes and checks it.
-- [`api/TwinmapForever_Example`](api/TwinmapForever_Example): a small addon with two panels, a feed, a guide and a set of marks that uses every part of `v1`. Copy the folder into `Interface\AddOns` and try it with `/twexample`.
+- [`api/TwinmapForever_Example`](api/TwinmapForever_Example): a small addon with two panels, a feed, a guide, a set of marks, a button, a box and a notice that uses every part of `v1`. Copy the folder into `Interface\AddOns` and try it with `/twexample`.

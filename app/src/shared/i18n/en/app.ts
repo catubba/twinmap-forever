@@ -208,6 +208,20 @@ export default {
     quest: 'Quest {id}',
     npc: 'NPC {id}',
     object: 'Object {id}',
+    // Under the buttons and boxes of a panel, what a click is doing: the game reads what the app sends every 5 seconds, and
+    // does nothing of it in a fight. {label}: the words of the button or the box, as the addon wrote them.
+    actSent: 'Sent. The game reads it within 5 seconds.',
+    actFightWait: 'Waiting for the fight to end.',
+    actDone: '{label}: done.',
+    // {why}: one of the lines below, or nothing.
+    actNotDone: '{label}: not done. {why}',
+    // {say}: the reason the addon gave, in its own words.
+    actSays: '{addon} says: {say}',
+    actError: '{addon} stopped with an error.',
+    actFight: 'The fight lasted over a minute.',
+    actGone: 'It is no longer in the panel.',
+    actProtected: 'The game allows that only from its own buttons.',
+    actNoAnswer: 'No answer from the game.',
   },
 
   // In a phone's browser, while the app on the computer is still being set up (App.svelte).

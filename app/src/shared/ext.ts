@@ -150,6 +150,13 @@ export interface Stat {
 }
 export type ListBlock = { type: 'list'; key: string; title?: string; empty?: string; rows: ListRow[]; of?: number }
 export type TableBlock = { type: 'table'; key: string; title?: string; empty?: string; columns: { title: string }[]; rows: TableRow[]; of?: number; ofColumns?: number }
+/** A button, or a box when check; on: the box is ticked. A click goes back to the addon (extClicks). */
+export interface ExtAction {
+  key: string
+  label: string
+  check?: true
+  on?: true
+}
 export type Block =
   | { type: 'heading'; text: string }
   | { type: 'text'; text: string; tone?: Tone }
@@ -157,6 +164,7 @@ export type Block =
   | { type: 'progress'; what: Value; progress: Progress; note?: string; tone?: Tone }
   | ListBlock
   | TableBlock
+  | { type: 'actions'; items: ExtAction[] }
 
 /** One line of live data, with no value while its addon has none to give. lines: what there is when the player asks for more, some with something at the right. */
 export interface Feed {
@@ -194,7 +202,7 @@ export interface ExtShown {
   marks?: ExtMark[]
 }
 
-const LIMITS = { blocks: 30, rows: 200, columns: 8, stats: 12, label: 60, note: 200, text: 600, key: 40, addons: 60, panels: 8, feeds: 60, guides: 4, lines: 30, said: 40, marks: 500, maps: 12, sets: 8 }
+const LIMITS = { actions: 12, notices: 3, notice: 100, blocks: 30, rows: 200, columns: 8, stats: 12, label: 60, note: 200, text: 600, key: 40, addons: 60, panels: 8, feeds: 60, guides: 4, lines: 30, said: 40, marks: 500, maps: 12, sets: 8 }
 
 type Read<T> = (v: unknown) => T | undefined
 const num: Read<number> = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -277,12 +285,14 @@ const BLOCKS: Record<Block['type'], Fields> = {
   progress: { 'what!': value, 'progress!': progress, note, tone },
   list: { 'key!': key, title: label, empty: note, 'rows!': listOf(LIMITS.rows, { 'key!': key, 'what!': value, count: num, value, note, progress, tone, done: yes, place: placeOf, group: label }), of: whole },
   table: { 'key!': key, title: label, empty: note, 'columns!': listOf(LIMITS.columns, { 'title!': label }), 'rows!': listOf(LIMITS.rows, { 'key!': key, 'cells!': cells, tone }), of: whole, ofColumns: whole },
+  actions: { 'items!': listOf(LIMITS.actions, { 'key!': key, 'label!': label, check: yes, on: yes }) },
 }
 
 /** A panel as it may be shown: what holds of it, and what is to be said of the rest. */
 export function shownOf(panel: ExtPanel): ExtShown {
   const blocks: Block[] = [], keys = new Set<string>()
   let missing = 0, parts = { shown: 0, of: 0 }, rows = { shown: 0, of: 0 }
+  const acts = new Set<string>() // one key, one thing to click, in the whole panel
   const cut = (of: unknown, shown: number, into: { shown: number; of: number }): void => {
     if (typeof of === 'number' && of > shown) (into.shown += shown), (into.of += of)
   }
@@ -302,6 +312,10 @@ export function shownOf(panel: ExtPanel): ExtShown {
     if (!held || (typeof held.key === 'string' && keys.has(held.key)) || blocks.length >= LIMITS.blocks) continue
     if (typeof held.key === 'string') keys.add(held.key)
     const block = { type: b.type, ...held } as Block
+    if (block.type === 'actions') {
+      block.items = block.items.filter((i) => !acts.has(i.key) && acts.size < LIMITS.actions && acts.add(i.key))
+      if (!block.items.length) continue
+    }
     blocks.push(block)
     if (block.type === 'list' || block.type === 'table') cut(block.of, block.rows.length, rows)
     if (block.type === 'table') cut(block.ofColumns, block.columns.length, parts)
@@ -442,6 +456,10 @@ export interface ExtTold {
   feedsOpen: boolean
   /** What panels and feeds show, by id. */
   panels: Record<string, ExtShown>
+  /** The lines of the addons in Attention. */
+  notices: ExtNotice[]
+  /** What became of the clicks on their buttons and boxes, by the click's t. */
+  acts: Record<number, ExtActed>
   /** On a phone: how many milliseconds its clock is ahead of the computer's. */
   ahead?: number
 }
@@ -451,4 +469,68 @@ export function keptPanels(before: ExtTold | null, next: ExtTold): ExtTold {
   if (!before) return next
   const same = (a: ExtShown | undefined, b: ExtShown): boolean => !!a && a.at === b.at && a.held === b.held
   return { ...next, panels: Object.fromEntries(Object.entries(next.panels).map(([id, p]) => [id, same(before.panels[id], p) ? before.panels[id]! : p])) }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Buttons and boxes of the panels, and the notices of the addons in Attention.
+
+/** A click on a button or a box of a panel: t a number new for each, id the panel, k the key, on the new state of a box. */
+export interface ExtClick {
+  t: number
+  id: string
+  k: string
+  on?: boolean
+}
+/** A click is sent again with the ones after it for this long: the game reads every 5 seconds, and two clicks within one read both come. */
+const CLICKS_KEPT = 60_000
+/** The part "act" of the way to the game: given a click and the time, the clicks of the last minute with it, the newest last. Its t is made new if it is not. */
+export function extClicks(): (click: ExtClick, now: number) => ExtClick[] {
+  let sent: ExtClick[] = []
+  return (click, now) => {
+    const last = sent.at(-1)?.t ?? 0
+    sent = [...sent.filter((c) => c.t > now - CLICKS_KEPT), { ...click, t: Math.max(click.t, last + 1) }].slice(-20)
+    return sent
+  }
+}
+
+/** What became of a click, as the addon says: w sent and waiting, f held by a fight, d done, x not done. why: fight (held too
+ * long), gone (not there to click any more), protected (a function the game keeps for its own buttons), error, no (the addon
+ * said no, and say its words). */
+export interface ExtActed {
+  s: 'w' | 'f' | 'd' | 'x'
+  why?: 'fight' | 'gone' | 'protected' | 'error' | 'no'
+  say?: string
+}
+const acted = one<ExtActed['s']>('w', 'f', 'd', 'x'), because = one<NonNullable<ExtActed['why']>>('fight', 'gone', 'protected', 'error', 'no')
+/** The section "acts": what became of the clicks of the last minute, by their t. */
+export function actsOf(section: unknown): Record<number, ExtActed> {
+  const out: Record<number, ExtActed> = {}
+  for (const r of list(table(section) ? section.all : undefined).slice(0, 40)) {
+    if (!table(r) || !Number.isInteger(r.t) || !acted(r.s)) continue
+    const why = because(r.why), say = note(r.say)
+    out[r.t as number] = { s: acted(r.s)!, ...(why && { why }), ...(why === 'no' && say && { say }) }
+  }
+  return out
+}
+
+/** A line of an addon in Attention. id: "Folder:key". */
+export interface ExtNotice {
+  id: string
+  text: string
+  tone?: Tone
+  place?: ExtPlace
+}
+const NOTICE = /^[^:/\\<>"|?*]{1,80}:[a-z0-9_-]{1,32}$/
+/** The section "notices": those up, LIMITS.notices of an addon at most. */
+export function noticesOf(section: unknown): ExtNotice[] {
+  const count = new Map<string, number>(), seen = new Set<string>()
+  return list(table(section) ? section.all : undefined).slice(0, LIMITS.addons * LIMITS.notices).flatMap((n): ExtNotice[] => {
+    const held = fieldsOf(n, { 'id!': (v) => (typeof v === 'string' && NOTICE.test(v) ? v : undefined), 'text!': said(LIMITS.notice), tone, place: placeOf })
+    if (!held || seen.has(held.id as string)) return []
+    const of = addonOf(held.id as string), n2 = (count.get(of) ?? 0) + 1
+    if (n2 > LIMITS.notices) return []
+    count.set(of, n2)
+    seen.add(held.id as string)
+    return [held as unknown as ExtNotice]
+  })
 }

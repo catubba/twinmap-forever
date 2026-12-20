@@ -1,5 +1,5 @@
--- Example for Twinmap: every part of TwinmapAPI.v1 in one small addon. Two panels and a feed of a farming session, a
--- guide of a profession, and marks on the map.
+-- Example for Twinmap: every part of TwinmapAPI.v1 in one small addon. Two panels and a feed of a farming session, with
+-- a button and a box, a guide of a profession, marks on the map, and a line in Attention when the bags are full.
 --
 -- Put this folder in Interface\AddOns, log in with the Twinmap app open, then in the app:
 -- Edit layout > Add panel > "Farming session" and "Pickpocketed"; the feed is in the Feeds panel, under Choose; the guide
@@ -44,9 +44,16 @@ local function Earned()
   return n
 end
 local function PerHour() return Earned() / math.max(GetTime() - started, 60) * 3600 end
+local questsOnly = false -- a box of the session panel
+
+local function Clear()
+  loot, order, kills, pockets, killed, bags.used = {}, {}, {}, {}, 0, 9
+  started, money = GetTime(), GetMoney()
+  me:Notice("bags") -- the bags are not full any more
+end
 
 ---------------------------------------------------------------------------
--- A panel with the six blocks
+-- A panel with the six blocks, and buttons
 ---------------------------------------------------------------------------
 
 local session = me:Panel("session", {
@@ -57,9 +64,10 @@ local session = me:Panel("session", {
     if #order == 0 and #kills == 0 then return {} end -- the app says empty
 
     local rows = {}
-    for i, id in ipairs(order) do
+    for _, id in ipairs(order) do
       local l = loot[id]
-      rows[i] = {
+      local i = #rows + 1
+      if l.quest or not questsOnly then rows[i] = {
         key = id, -- what the row is, never where it is
         what = { item = id, text = l.name },
         count = l.count,
@@ -69,8 +77,8 @@ local session = me:Panel("session", {
         done = l.quest and l.count >= l.need,
         note = l.quest and "Wolves near Goldshire",
         tone = l.worth == 0 and not l.quest and "dim",
-      }
-      if l.quest then rows[i].what = { quest = l.quest, text = "Wolves Across the Border" } end
+      } end
+      if rows[i] and l.quest then rows[i].what = { quest = l.quest, text = "Wolves Across the Border" } end
     end
 
     local cells = {}
@@ -96,10 +104,24 @@ local session = me:Panel("session", {
       } },
       { type = "progress", what = "Bags", progress = { bags.used, bags.all }, note = bags.all - bags.used .. " free",
         tone = bags.all - bags.used < 3 and "bad" },
+      { type = "actions", items = {
+        { key = "new", label = "New session" },
+        { key = "quests", label = "Only what quests want", check = true, on = questsOnly },
+      } },
       { type = "list", key = "loot", title = "Loot", rows = rows, empty = "Nothing dropped yet." },
       { type = "table", key = "kills", title = "Respawns",
         columns = { { title = "Mob" }, { title = "Where" }, { title = "Back in" } }, rows = cells },
     }
+  end,
+  -- A click on a button or a box in the app: once, at a frame of its own, never in a fight. Nothing back: done; false and
+  -- why: not done, and the player reads why under the button. The panel is built again after it.
+  act = function(key, on)
+    if key == "new" then
+      if #order == 0 and #kills == 0 then return false, "Nothing to clear yet" end
+      Clear()
+    elseif key == "quests" then
+      questsOnly = on
+    end
   end,
 })
 
@@ -234,6 +256,8 @@ local function Moved()
   if feed then feed:Changed() end
   if aid then aid:Changed() end
   if spots then spots:Changed() end
+  -- A line in the app's Attention while the bags are full; me:Notice(key) takes it away. The same again costs nothing.
+  if bags.used >= bags.all then me:Notice("bags", { text = "Bags full: sell or bank something", tone = "bad" }) else me:Notice("bags") end
 end
 
 ---------------------------------------------------------------------------
@@ -283,8 +307,8 @@ SlashCmdList.TWEXAMPLE = function(what)
   elseif what == "pick" then Pick()
   elseif what == "step" then onStep = onStep % #AID + 1
   elseif what == "clear" then
-    loot, order, kills, pockets, killed, bags.used, onStep = {}, {}, {}, {}, 0, 9, 1
-    started, money = GetTime(), GetMoney()
+    Clear()
+    onStep = 1
   else
     return print("/twexample loot, kill, pick, step or clear")
   end

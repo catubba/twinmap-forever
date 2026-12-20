@@ -135,9 +135,9 @@ test('the example addon offers two panels, a feed, a guide and marks, and its sl
   addon.run(30);
   const { shownOf, feedOf, marksOf } = await ext, app = addon.app.look();
   const session = shownOf(app.held['TwinmapForever_Example:session']).blocks;
-  assert.deepEqual(session.map((b) => b.type), ['heading', 'text', 'stats', 'progress', 'list', 'table']);
-  assert.equal(session[4].rows.reduce((n, r) => n + r.count, 0), 3, "three things looted");
-  assert.equal(session[5].rows.length, 2);
+  assert.deepEqual(session.map((b) => b.type), ['heading', 'text', 'stats', 'progress', 'actions', 'list', 'table']);
+  assert.equal(session[5].rows.reduce((n, r) => n + r.count, 0), 3, "three things looted");
+  assert.equal(session[6].rows.length, 2);
   assert.equal(shownOf(app.held['TwinmapForever_Example:pockets']).blocks[1].rows.length, 1);
   assert.equal(feedOf(app.held['TwinmapForever_Example:feed:gold-hour']).feed.value.per, 'hour');
   const { guideFrom } = await guide, aid = guideFrom(app.sections.guide, app.sections.guidelive, app.sections.guides);
@@ -149,4 +149,45 @@ test('the example addon offers two panels, a feed, a guide and marks, and its sl
   assert.deepEqual(spots.map((m) => [m.map, m.title]), [[1429, 'Kobold Vermin'], [1429, 'Defias Thug'], [1429, 'Young Wolf']]);
   assert.ok(spots.some((m) => / of the last kills$/.test(m.note ?? '')), 'the kills say on the marks');
   assert.doesNotMatch(addon.report(), /refused|^ {4}/m);
+});
+
+test('the example of buttons: a click on the box and on the button as the app sends them, and its lines in Attention', async () => {
+  const { shownOf, noticesOf, actsOf } = await ext;
+  const { addon } = await throughTheApp(addonCode('MyQueue', 'MyQueue', [path.join(EXAMPLES, 'v1', 'actions.lua')]));
+  const look = () => addon.app.look();
+  assert.deepEqual(noticesOf(look().sections.notices), [{ id: 'MyQueue:ready', text: 'Rough Sharpening Stone x5 is ready', tone: 'good' }]);
+  const rows = () => shownOf(look().held['MyQueue:queue']).blocks[0].rows.map((r) => r.key);
+  assert.deepEqual(rows(), ['2862', '2851']);
+  addon.lua('(...).receivers.act({ { t = 1, id = "MyQueue:queue", k = "hide", on = true } })');
+  addon.run(5);
+  assert.deepEqual(rows(), ['2851'], 'what is done hidden');
+  assert.deepEqual(shownOf(look().held['MyQueue:queue']).blocks[1].items[1], { key: 'hide', label: 'Hide what is done', check: true, on: true });
+  addon.lua('(...).receivers.act({ { t = 2, id = "MyQueue:queue", k = "clear" } })');
+  addon.run(5);
+  addon.lua('(...).receivers.act({ { t = 3, id = "MyQueue:queue", k = "clear" } })');
+  addon.run(5);
+  assert.deepEqual(actsOf(look().sections.acts), { 1: { s: 'd' }, 2: { s: 'd' }, 3: { s: 'x', why: 'no', say: 'Nothing is done yet' } });
+});
+
+test('the example addon: its button, its box and its line in Attention when the bags are full', async () => {
+  const toc = fs.readFileSync(path.join(EXAMPLE, 'TwinmapForever_Example.toc'), 'utf8');
+  const title = /^## Title: (.*)$/m.exec(toc)[1].trim();
+  const files = toc.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((f) => path.join(EXAMPLE, f.trim()));
+  const code = `GetFileIDFromPath = function() return 133730 end\n${addonCode('TwinmapForever_Example', title, files)}`;
+  const { addon } = await throughTheApp(code, 'GAME.class, GAME.money = "ROGUE", 4000');
+  const { shownOf, noticesOf, actsOf } = await ext;
+  const session = () => shownOf(addon.app.look().held['TwinmapForever_Example:session']).blocks;
+  const act = (t, k, on) => (addon.lua(`(...).receivers.act({ { t = ${t}, id = "TwinmapForever_Example:session", k = "${k}"${on === undefined ? '' : `, on = ${on}`} } })`), addon.run(5));
+  assert.deepEqual(session(), [], 'empty: no buttons either');
+  for (let i = 0; i < 7; i++) addon.slash('/twexample loot');
+  addon.run(30);
+  assert.deepEqual(session().find((b) => b.type === 'actions').items.map((i) => i.key), ['new', 'quests']);
+  assert.deepEqual(noticesOf(addon.app.look().sections.notices).map((n) => [n.id, n.tone]), [['TwinmapForever_Example:bags', 'bad']]);
+  act(1, 'quests', true);
+  assert.ok(session().find((b) => b.type === 'list').rows.every((r) => r.what.quest), 'only what quests want');
+  act(2, 'new');
+  assert.deepEqual(session(), [], 'a new session');
+  assert.deepEqual(noticesOf(addon.app.look().sections.notices), [], 'bags no longer full');
+  act(3, 'new');
+  assert.deepEqual(actsOf(addon.app.look().sections.acts)[3], { s: 'x', why: 'gone' }, 'an empty session has no button to press');
 });

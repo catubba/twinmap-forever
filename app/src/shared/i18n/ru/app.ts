@@ -144,6 +144,16 @@ export default {
     quest: 'Задание {id}',
     npc: 'NPC {id}',
     object: 'Объект {id}',
+    actSent: 'Отправлено. Игра прочтет это в течение 5 секунд.',
+    actFightWait: 'Ожидание конца боя.',
+    actDone: '{label}: выполнено.',
+    actNotDone: '{label}: не выполнено. {why}',
+    actSays: 'Аддон {addon} сообщает: {say}',
+    actError: 'Аддон {addon} остановлен из-за ошибки.',
+    actFight: 'Бой длился больше минуты.',
+    actGone: 'Этого больше нет в панели.',
+    actProtected: 'Игра разрешает это только через свои кнопки.',
+    actNoAnswer: 'Игра не ответила.',
   },
 
   elsewhere: {
