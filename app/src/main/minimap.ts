@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import type { Far, Position } from '../shared/game'
 import { inPiece, MIDDLE_YARDS, ROOM_PIXELS_PER_YARD as PIXELS_PER_YARD, roomPixels, type Interiors, type Piece } from '../shared/inside'
-import { facingOf, levelsOf, LIT, locate, noMinimap, READ_INSIDE, readsMinimap, SHARED, SURE, viewHolds, widthsOf, type Box, type Found, type Levels, type Mosaic } from '../shared/minimap'
+import { facingOf, levelsOf, LIT, locate, noMinimap, READ_INSIDE, readsMinimap, SHARED, SURE, viewHolds, widthsOf, type Alone, type Box, type Found, type Levels, type Mosaic } from '../shared/minimap'
 import { ROOM_LEFT } from '../shared/room-left'
 import { ROOM_VIEWS } from '../shared/room-views'
 import { pictureOfBlock } from '../shared/pixels'
@@ -18,6 +18,11 @@ const AROUND = 160 // yards of nothing kept around the rooms: the minimap sees t
 const MOST_GROUND = 36e6 // square yards of open ground kept as a picture: more is a whole land, not a dungeon
 // Rooms spread farther than this (Hyjal Summit's, over 21,600 by 21,900 yards) make no picture: 2 GB, a minute a look.
 const MOST_ROOMS = 150e6 // square yards; the largest dungeon after it, Nightmare Grove, takes 92 million
+// By dungeon, the room ("building.room") that is a shell around all the others, with the roots and the ground outside painted on it: under
+// a roof the game leaves it out of the minimap, so a picture with it under every room is unlike what the player sees. Measured on the
+// minimaps of the samples: lit in 3% of what only it covers in Razorfen Kraul, 10% in Razorfen Downs. No rule of shape tells one: in The
+// Hall of Thanes the room under all the others is the cave itself, lit in 96%.
+const SHELLS: Record<number, string> = { 47: '0.19', 129: '0.10' }
 
 /**
  * The rooms of a dungeon laid on one grey picture, a pixel a yard, each turned as its building stands.
@@ -37,7 +42,10 @@ export function mosaicOfPieces(pieces: Piece[], pictureOf: (file: number) => Uin
     if (!dxt) continue
     let w = Math.round(p.width * PIXELS_PER_YARD), h = Math.round(p.height * PIXELS_PER_YARD), across = PIXELS_PER_YARD, down = PIXELS_PER_YARD
     // A picture smaller than its piece (two rooms in some five thousand) covers it all the same: read at its own size, as the 2D map does.
-    if (dxt.length < Math.ceil(w / 4) * Math.ceil(h / 4) * 8) {
+    if (p.px) {
+      ;[w, h] = p.px
+      ;(across = w / p.width), (down = h / p.height)
+    } else if (dxt.length < Math.ceil(w / 4) * Math.ceil(h / 4) * 8) {
       w = Math.max(1, Math.round(Math.sqrt((dxt.length * 2 * p.width) / p.height)))
       h = Math.max(1, Math.round((dxt.length * 2) / w))
       ;(across = w / p.width), (down = h / p.height)
@@ -129,12 +137,19 @@ export function mosaicsOf(folder: string, id: number): Mosaic[] {
     }
     return pictures.get(picture)!
   }
-  const out: Mosaic[] = []
-  if (map.pieces.length) {
-    const top = Math.max(0, ...map.pieces.map((p) => p.level))
+  const out: Mosaic[] = [], pieces = (map.minimap ?? map.pieces).filter((p) => `${p.building}.${p.room}` !== SHELLS[id])
+  if (pieces.length) {
+    const top = Math.max(0, ...pieces.map((p) => p.level))
     for (let level = 0; level <= top; level++) {
-      const mosaic = mosaicOfPieces(map.pieces.filter((p) => p.level <= level), pictureOf, level === top)
+      const mosaic = mosaicOfPieces(pieces.filter((p) => p.level <= level), pictureOf, level === top)
       if (mosaic) out.push({ ...mosaic, level: top > 0 ? level : undefined })
+    }
+    const left = ROOM_LEFT[id], every = out.at(-1)
+    if (left && every?.owner) {
+      const own = new Map<string, Piece[]>(), rooms = new Map<string, Mosaic>()
+      for (const p of pieces) own.set(`${p.building}.${p.room}`, [...(own.get(`${p.building}.${p.room}`) ?? []), p])
+      for (const [name, list] of own) rooms.set(name, mosaicOfPieces(list, pictureOf)!)
+      every.alone = roomsAlone(rooms, left)
     }
   }
   if (map.ground) {
@@ -195,63 +210,61 @@ const MAPUTILS_MISS = 2
 const DUNGEON_NAV_MISS = 4
 const FAR_AGE = 1.5 // seconds since it was found, counted on from when it came
 
-/** A room from which the game leaves others out of the minimap (room-left.ts): its number on the picture, the box it lies in (pixels of the picture), the numbers of the rooms it is drawn with, and its own picture at each width tried. */
-interface Alone {
-  own: number
-  box: [number, number, number, number]
-  keep: Set<number>
-  levels: Map<number, Levels | null>
-}
+/**
+ * Whether the place from the flight masters is fresh and close enough to stand the arrow on, as the arrow takes it (without the
+ * player's setting): the samples of the participation programme send these first (samples.ts), and the server counts them apart.
+ */
+export const farFresh = (f: Far & { a: number }): boolean => f.a <= FAR_AGE && f.r <= (f.m ? MAPUTILS_MISS : f.n ? DUNGEON_NAV_MISS : FAR_MISS)
 
-/** The rooms of a picture that the game draws without some of the others, as the table of the dungeon says. */
-export function roomsAlone(m: Mosaic, left: Record<string, string> | undefined): Alone[] {
-  const { owner, rooms } = m, by = new Map<number, Alone>()
-  if (!owner || !rooms || !left) return []
-  for (const [from, out] of Object.entries(left)) {
-    const own = rooms.indexOf(from) + 1, gone = new Set(out.split(' '))
-    if (own) by.set(own, { own, box: [Infinity, Infinity, -Infinity, -Infinity], keep: new Set(rooms.flatMap((r, i) => (gone.has(r) ? [] : [i + 1]))), levels: new Map() })
-  }
-  for (let y = 0; y < m.height; y++) {
-    for (let x = 0; x < m.width; x++) {
-      const box = by.get(owner[y * m.width + x]!)?.box
-      if (box) (box[0] = Math.min(box[0], x)), (box[1] = Math.min(box[1], y)), (box[2] = Math.max(box[2], x)), (box[3] = Math.max(box[3], y))
+/**
+ * The rooms from which the game leaves others out of the minimap, each on a picture of its own: half a minimap wide around the
+ * room, with only the rooms drawn from there. The rooms are laid again one by one, not cut out of the picture with every room: where
+ * the one on top is left out, the one under it shows (the pool of The Temple of Atal'Hakkar under its round hall).
+ * rooms: each room on a picture of its own (mosaicOfPieces), in the order they are laid. left: the table of the dungeon (room-left.ts).
+ */
+export function roomsAlone(rooms: Map<string, Mosaic>, left: Record<string, string> | undefined): Alone[] {
+  return Object.entries(left ?? {}).flatMap(([from, out]) => {
+    const own = rooms.get(from)
+    if (!own) return []
+    const { u0, v0, width, height } = own, gone = new Set(out.split(' ')), grey = new Uint8Array(width * height)
+    for (const [name, room] of rooms) {
+      if (gone.has(name)) continue
+      const x1 = Math.min(width, room.u0 + room.width - u0), y1 = Math.min(height, room.v0 + room.height - v0)
+      for (let y = Math.max(0, room.v0 - v0); y < y1; y++) {
+        for (let x = Math.max(0, room.u0 - u0); x < x1; x++) {
+          const g = room.grey[(y + v0 - room.v0) * room.width + x + u0 - room.u0]!
+          if (g) grey[y * width + x] = g
+        }
+      }
     }
-  }
-  return [...by.values()].filter((a) => a.box[0] <= a.box[2])
+    return [{ own: own.grey, levels: levelsOf({ u0, v0, width, height, grey }) }]
+  })
 }
 
 /**
- * Where the minimap is on the pictures of the rooms drawn alone: each room on a picture of its own, as wide as the room
- * and half a minimap around it, without the rooms the game leaves out from there. A place counts only inside the room
- * the picture is of: the middle of the minimap is the character. near: only the rooms around that place.
+ * Where the minimap is on the pictures of the rooms drawn alone. A place counts only inside the room the picture is of: the middle of
+ * the minimap is the character. near: only the rooms around that place, reach yards around it. With it, as `elsewhere`, the likest place of another room more than
+ * ELSEWHERE yards off: in Scarlet Monastery the rooms of one wing are like the other's, 1,511 yards away.
  */
-export function locateAlone(m: Mosaic, alone: Alone[], box: Box, zoom: number, across: number, near?: { u: number; v: number }): Found | null {
-  let best: Found | null = null
-  for (const a of alone) {
-    if (near && (near.u < m.u0 + a.box[0] - IN_ROOM || near.u > m.u0 + a.box[2] + IN_ROOM || near.v < m.v0 + a.box[1] - IN_ROOM || near.v > m.v0 + a.box[3] + IN_ROOM)) continue
-    if (!a.levels.has(across)) {
-      const half = Math.ceil(across / 2) + 2, x0 = Math.max(0, a.box[0] - half), y0 = Math.max(0, a.box[1] - half)
-      const width = Math.min(m.width, a.box[2] + half) - x0, height = Math.min(m.height, a.box[3] + half) - y0, grey = new Uint8Array(width * height)
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          const i = (y + y0) * m.width + x + x0, o = m.owner![i]!
-          if (o === 0 || o === SHARED || a.keep.has(o)) grey[y * width + x] = m.grey[i]!
-        }
-      }
-      a.levels.set(across, width < across + 8 || height < across + 8 ? null : levelsOf({ u0: m.u0 + x0, v0: m.v0 + y0, width, height, grey }))
-    }
-    const levels = a.levels.get(across), at = levels ? locate(levels, box, zoom, near, across) : null
-    if (!at || (best && at.score <= best.score)) continue
+export function locateAlone(alone: Alone[], box: Box, zoom: number, across: number, near?: { u: number; v: number }, reach?: number): (Found & { elsewhere?: Found }) | null {
+  const inRooms: Found[] = []
+  if (across > 2 * AROUND) return null // as wide as in the open: those pictures are of what is seen under a roof
+  for (const { own, levels } of alone) {
+    const { u0, v0, width, height } = levels.mosaic, edge = AROUND - IN_ROOM - (reach ?? 0)
+    if (near && (near.u < u0 + edge || near.u > u0 + width - edge || near.v < v0 + edge || near.v > v0 + height - edge)) continue
+    const at = locate(levels, box, zoom, near, across, reach)
+    if (!at) continue
     let inside = false
     for (let dv = -IN_ROOM; dv <= IN_ROOM && !inside; dv++) {
       for (let du = -IN_ROOM; du <= IN_ROOM && !inside; du++) {
-        const x = Math.floor(at.u + du) - m.u0, y = Math.floor(at.v + dv) - m.v0
-        inside = x >= 0 && y >= 0 && x < m.width && y < m.height && m.owner![y * m.width + x] === a.own
+        const x = Math.floor(at.u + du) - u0, y = Math.floor(at.v + dv) - v0
+        inside = x >= 0 && y >= 0 && x < width && y < height && own[y * width + x] !== 0
       }
     }
-    if (inside) best = at
+    if (inside) inRooms.push(at)
   }
-  return best
+  const best = inRooms.sort((a, b) => b.score - a.score)[0], elsewhere = best && inRooms.find((f) => Math.hypot(f.u - best.u, f.v - best.v) > ELSEWHERE)
+  return best ? { ...best, ...(elsewhere ? { elsewhere } : {}) } : null
 }
 
 /** Where the character is inside, in yards of the dungeon's pieces, and which way it faces (degrees clockwise from north, when the arrow is seen). */
@@ -282,7 +295,7 @@ export interface InsideReport {
   widths?: number[]
   /** How like the minimap each picture is, 0 to 1, at the width that fits it best. */
   scores?: (number | null)[]
-  /** The picture taken, the width it was read at, and the level it tells. */
+  /** The picture taken, the width it was read at, and the level it tells. With no place taken, the picture and the width last looked at (the rooms drawn alone are the picture after the last). */
   picture?: number
   across?: number
   level?: number
@@ -294,8 +307,8 @@ export interface InsideReport {
   hid?: boolean
   /** The place found was let go: a room the game always draws from there is not on the minimap (viewHolds). */
   unlike?: boolean
-  /** The place the addon found from the flight masters at the same moment, when it sends one: for the samples of the participation programme. */
-  far?: Far
+  /** The place the addon found from the flight masters at the same moment, when it sends one, and its age in seconds as the app counts it: for the samples of the participation programme. */
+  far?: Far & { a: number }
 }
 
 /**
@@ -329,17 +342,14 @@ async function levelsMadeApart(folder: string, id: number): Promise<Levels[]> {
  * From some rooms the game draws that room and little else, and the picture of the level, with every room, is unlike
  * the minimap there: those rooms (room-left.ts) are looked through on pictures of their own, after the levels.
  * mosaics: the pictures made right there, for the tests; without it they are made on a thread of their own.
- * left: the rooms the game leaves out from each room of each dungeon, for the tests; without it the table of room-left.ts.
  *
  * Where the addon finds the place from the distances to the flight masters (inst.far) and it is fresh, the arrow stands
  * there, at its height, and the player's setting says it may (far). The minimap is read all the same, as if that place
  * were not there: it gives the facing, the level, the samples of the participation programme, and the place once that
  * one stops coming; its search then starts again from where the arrow was.
  */
-export function startInside(tilesFolder: () => string | null, mosaics?: (folder: string, id: number) => Mosaic[], left: Record<number, Record<string, string>> = ROOM_LEFT, far: () => boolean = () => true): { report: () => { report: InsideReport; seen: Box | null } | null; look: (pos: Position | undefined, cut: (x: number, y: number, size: number) => Box | null, now: number) => Inside | null } {
+export function startInside(tilesFolder: () => string | null, mosaics?: (folder: string, id: number) => Mosaic[], far: () => boolean = () => true): { report: () => { report: InsideReport; seen: Box | null } | null; look: (pos: Position | undefined, cut: (x: number, y: number, size: number) => Box | null, now: number) => Inside | null } {
   let dungeon = 0, floors: Levels[] = [], views: Record<string, string> | undefined
-  // The rooms drawn alone, on the picture with every room (floors[every]); made for the pictures in `aloneOf`.
-  let alone: Alone[] = [], every = -1, aloneOf: Levels[] | null = null
   let last: (Inside & { at: number; picture: number; across: number }) | null = null
   let lookedAt = 0, searchedAt = 0, lostTries = 0, took = 0
   // With no place known: where each picture at each width put the minimap when it was last looked through.
@@ -350,15 +360,18 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
   // The place from the flight masters: its value and when that came, the arrow it gave at the last look, and where it last
   // turned the arrow from.
   let farCame: { key: string; at: number } | null = null, byFar: Inside | null = null, turnedAt: { u: number; v: number; facing?: number } | null = null
-  const fromFar = (pos: Position | undefined, now: number): { u: number; v: number; z: number } | null => {
+  // The place from the flight masters with its age in seconds, whether the arrow may stand on it or not.
+  const farOf = (pos: Position | undefined, now: number): (Far & { a: number }) | null => {
     const f = pos?.inst?.far
-    const most = f?.m ? MAPUTILS_MISS : f?.n ? DUNGEON_NAV_MISS : FAR_MISS
-    if (!f || !far() || ![f.x, f.y, f.z, f.r].every(Number.isFinite) || f.r > most) return (farCame = null), null
+    if (!f || ![f.x, f.y, f.z, f.r].every(Number.isFinite)) return (farCame = null), null
     const key = `${f.x} ${f.y} ${f.z} ${f.r} ${f.a}`
     if (farCame?.key !== key) farCame = { key, at: now }
     // An older addon tells no age: its place is fresh only while it changes.
-    const age = (Number.isFinite(f.a) ? f.a! : 0) + (now - farCame.at) / 1000
-    return age <= FAR_AGE ? { u: MIDDLE_YARDS - f.y, v: MIDDLE_YARDS - f.x, z: f.z } : null
+    return { ...f, a: (Number.isFinite(f.a) ? f.a! : 0) + (now - farCame.at) / 1000 }
+  }
+  const fromFar = (pos: Position | undefined, now: number): { u: number; v: number; z: number } | null => {
+    const f = farOf(pos, now)
+    return f && far() && farFresh(f) ? { u: MIDDLE_YARDS - f.y, v: MIDDLE_YARDS - f.x, z: f.z } : null
   }
   // The minimap's search goes on from a place, as if it had found it there a moment ago.
   const followFrom = (at: Inside, pos: Position | undefined, now: number): boolean => {
@@ -421,15 +434,15 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     // The pictures still being made: nothing to look for, nor to say yet.
     if (!floors.length && made?.id === dungeon && !made.floors) return (report = null), null
     const widths = widthsOf(mini)
-    const far = pos.inst.far
-    const said = { dungeon, ...(pos?.inst?.kind === 'raid' ? { raid: true } : {}), pictures: floors.length, zoom: mini.zoom, size: mini.size, widths, lostFor: now - (foundAt || enteredAt), ...(mini.hid === true ? { hid: true } : {}), ...(far && [far.x, far.y, far.z, far.r].every(Number.isFinite) ? { far: { x: far.x, y: far.y, z: far.z, r: far.r } } : {}) }
+    const far = farOf(pos, now)
+    const said = { dungeon, ...(pos?.inst?.kind === 'raid' ? { raid: true } : {}), pictures: floors.length, zoom: mini.zoom, size: mini.size, widths, lostFor: now - (foundAt || enteredAt), ...(mini.hid === true ? { hid: true } : {}), ...(far ? { far: { x: far.x, y: far.y, z: far.z, r: far.r, a: far.a, ...(far.m ? { m: true } : far.n ? { n: true } : {}) } } : {}) }
+    // The picture and the width last looked at, for a report that tells no place.
+    let tried: { picture: number; across: number } | undefined
+    const notSure = (more: Partial<InsideReport> = {}): Inside | null => ((report = { ...said, why: 'not sure', ...tried, ...more }), fresh())
     // A place the app has no rooms of: the same report while the character stays in it, for the same reason as above.
     if (!floors.length) return (report?.why === 'no rooms' && report.dungeon === dungeon ? report : (report = { ...said, why: 'no rooms' })), null
-    if (aloneOf !== floors) {
-      aloneOf = floors
-      every = floors.findIndex((f) => f.mosaic.owner)
-      alone = every < 0 ? [] : roomsAlone(floors[every]!.mosaic, left[dungeon])
-    }
+    // The rooms drawn alone come with the picture with every room.
+    const every = floors.findIndex((f) => f.mosaic.alone?.length), alone = floors[every]?.mosaic.alone ?? []
     // The pictures looked through with no place known: one a level, the open ground, and the rooms drawn alone as one more.
     const pictures = floors.length + (alone.length ? 1 : 0)
     const known = last && now - last.at <= KEPT ? last : null
@@ -447,8 +460,28 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     let around: { u: number; v: number } | null = known, close = false
     if (!around && last) {
       const reach = Math.min(LOST_FAR, LOST_NEAR + (RUN * (now - last.at)) / 1000), across = widths.includes(last.across) ? last.across : widths[0]!
-      const there = locate(floors[last.picture]!, box, mini.zoom, last, across, reach)
+      tried = { picture: last.picture, across }
+      let there = locate(floors[last.picture]!, box, mini.zoom, last, across, reach)
+      // Out of a building or into one, the place is on another picture, at the other width: all of them around the same place, before the
+      // whole dungeon (in the streets of Dalaran a look through the open ground takes most of a second, and comes last). Only near it, as a
+      // door is: farther, other pictures have more places like it (Dalaran, 210 yards off), and each takes longer.
+      if (!(there && there.score >= ALONE)) {
+        const was = last
+        floors.forEach((f, i) => {
+          for (const width of widths) {
+            if (i === was.picture && width === across) continue
+            const other = locate(f, box, mini.zoom, was, width, LOST_NEAR)
+            if (other && other.score > (there?.score ?? -1)) there = other
+          }
+        })
+      }
       if (there && there.score >= ALONE) (around = there), (close = true)
+      else {
+        // In a room the game draws alone the picture of the level is unlike the minimap: its own, around the same place (the stairs of a
+        // tower in Shadowfang Keep). Not through the whole dungeon, where a room of another wing may be just as like it.
+        const room = locateAlone(alone, box, mini.zoom, across, last, reach)
+        if (room && room.score >= ALONE && room.score > (there?.score ?? 0)) (around = room), (close = true)
+      }
     }
     if (!around) {
       const turn = lostTries++ % (pictures * widths.length), rooms = floors.filter((f) => !f.mosaic.open).length
@@ -458,15 +491,19 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
       if (alone.length) first.push(floors.length)
       const wide = was && widths.includes(was.across) ? [was.across, ...widths.filter((w) => w !== was.across)] : widths
       const picture = first[turn % pictures]!, across = wide[Math.floor(turn / pictures)]!, started = performance.now()
-      const whole = picture < floors.length ? locate(floors[picture]!, box, mini.zoom, undefined, across) : locateAlone(floors[every]!.mosaic, alone, box, mini.zoom, across)
+      tried = { picture, across }
+      const whole = picture < floors.length ? locate(floors[picture]!, box, mini.zoom, undefined, across) : locateAlone(alone, box, mini.zoom, across)
       took = performance.now() - started
       round = round.filter((r) => !(r.picture === picture && r.across === across))
       // Looked through with nothing found counts as looked through: it puts the minimap nowhere.
       round.push({ picture, across, u: whole?.u ?? 0, v: whole?.v ?? 0, score: whole?.score ?? 0, at: now })
+      // A like room elsewhere is a rival too, as another picture would be.
+      const other = (whole as { elsewhere?: Found } | null)?.elsewhere
+      if (other) round.push({ picture, across, u: other.u, v: other.v, score: other.score, at: now })
       around = whole
     }
     if (!known) searchedAt = ended()
-    if (!around) return (report = { ...said, why: 'not sure' }), fresh()
+    if (!around) return notSure()
     // Every picture at every width, around that place.
     let found: Found | null = null, picture = -1, across = 0
     const scores: (number | null)[] = floors.map(() => null)
@@ -483,7 +520,7 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
         if (scores[i] === null || here.score > scores[i]!) scores[i] = Math.round(here.score * 1000) / 1000
         if (i === known?.picture && width === known.across) before = here
         // Alike on several: the last of them, which among the levels is the one with every room on show.
-        if (!found || here.score >= found.score) (found = here), (picture = i), (across = width)
+        if (!found || here.score >= found.score) (found = here), (picture = i), (across = width), (tried = { picture: i, across: width })
       }
     })
     // A room drawn alone around that place: its own picture, where the minimap is clearly more like it than like the
@@ -491,7 +528,7 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     let byRoom = false
     if (!steady) {
       for (const width of alone.length ? widths : []) {
-        const here = locateAlone(floors[every]!.mosaic, alone, box, mini.zoom, width, around)
+        const here = locateAlone(alone, box, mini.zoom, width, around)
         if (here && (!found || here.score > (found as Found).score + CLEARLY)) (found = here), (across = width), (byRoom = true)
       }
     }
@@ -503,7 +540,7 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
     }
     // The picture and the width of a moment ago stay unless another is clearly more like the minimap.
     if (known && before && found && (before as Found).score >= (found as Found).score - CLEARLY) (found = before), (picture = known.picture), (across = known.across)
-    if (!found || (found as Found).score < (known ? FOLLOW : ALONE)) return (report = { ...said, why: 'not sure', scores }), fresh()
+    if (!found || (found as Found).score < (known ? FOLLOW : ALONE)) return notSure({ scores })
     const place = found as Found
     if (!known && !close && place.score < AT_ONCE) {
       // Not like enough to be taken from one picture: every picture at every width must have been looked through, and
@@ -512,11 +549,11 @@ export function startInside(tilesFolder: () => string | null, mosaics?: (folder:
       // (RUN); looking through every picture on one minimap, on a thread of its own, would do without.
       const looked = round.filter((r) => r.picture < pictures && widths.includes(r.across))
       const rival = looked.some((r) => r.score > place.score - AHEAD && Math.hypot(r.u - place.u, r.v - place.v) > ELSEWHERE + (RUN * (now - r.at)) / 1000)
-      if (looked.length < pictures * widths.length || rival) return (report = { ...said, why: 'not sure', scores }), fresh()
+      if (looked.length < pictures * widths.length || rival) return notSure({ scores, picture, across })
     }
     // Found anew: the rooms the game surely draws from there must be on the minimap, or the place is of elsewhere.
     // Not for a room drawn alone: its own picture already has only what the game draws from it.
-    if (!known && !byRoom && viewHolds(floors[picture]!.mosaic, box, across, place, views) === false) return (report = { ...said, why: 'not sure', scores, unlike: true }), fresh()
+    if (!known && !byRoom && viewHolds(floors[picture]!.mosaic, box, across, place, views) === false) return notSure({ scores, picture, across, unlike: true })
     // Running, the way the place moved is the surest facing; standing, the arrow of the minimap
     // says it (the dots of a party over the arrow can hide its point: then the last facing stays).
     const du = known ? place.u - known.u : 0, dv = known ? place.v - known.v : 0

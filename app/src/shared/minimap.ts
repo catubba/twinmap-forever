@@ -27,6 +27,15 @@ export interface Mosaic {
   owner?: Uint16Array
   /** The rooms on the picture, as "building.room" (room-views.ts). */
   rooms?: string[]
+  /** On the picture with every room: the rooms from which the game draws only some of the others. */
+  alone?: Alone[]
+}
+
+/** A room from which the game leaves others out of the minimap (room-left.ts), on a picture of its own with only what it draws from there. */
+export interface Alone {
+  levels: Levels
+  /** A byte a pixel of that picture: not 0 where the room itself lies, under another or not. */
+  own: Float32Array | Uint8Array
 }
 
 /** In `Mosaic.owner`: a pixel two rooms cover, which tells nothing of either. */
@@ -95,6 +104,9 @@ const BAND = 9 // yards around what the minimap shows that still count: the wall
 // Of the round middle: less lit than this and the minimap shows nothing to look for, only the dots of the
 // party. The cove of the ship in Deadmines: at most 0.5%; a room, 8% and more.
 const SHOWN = 0.02
+// Of the pixels compared, the part that is surely of the map. A few white dots weigh more than a whole dark street: in Stratholme's, at the
+// true place, the minimaps are like the ground 0.77 as they are and 0.89 with the brightest 2% held down.
+const NOT_DOTS = 0.98
 
 const grey = (rgb: Uint8Array, i: number): number => rgb[i]! * 0.299 + rgb[i + 1]! * 0.587 + rgb[i + 2]! * 0.114
 
@@ -144,7 +156,17 @@ interface Template {
   power: number
 }
 
+// What was made of a minimap, while it is the one being looked for: a dungeon has up to some eighty pictures it is looked for in.
+const made = new WeakMap<Box, { shown: number; templates: Map<string, Template> }>()
+const madeOf = (box: Box): { shown: number; templates: Map<string, Template> } => made.get(box) ?? (made.set(box, { shown: shownPart(box), templates: new Map() }), made.get(box)!)
+
 function templateOf(box: Box, across: number, step: number, thin: number): Template {
+  const { templates } = madeOf(box), key = `${across} ${step} ${thin}`
+  if (!templates.has(key)) templates.set(key, newTemplate(box, across, step, thin))
+  return templates.get(key)!
+}
+
+function newTemplate(box: Box, across: number, step: number, thin: number): Template {
   const size = Math.round(across / step), per = box.size / size
   // Every pixel of the round middle first: its grey, and whether the minimap shows anything there.
   const greys = new Float32Array(size * size), counts = new Uint8Array(size * size), lit = new Uint8Array(size * size)
@@ -180,6 +202,9 @@ function templateOf(box: Box, across: number, step: number, thin: number): Templ
       sum += greys[y * size + x]!
     }
   }
+  // What is brighter than nearly all the rest is held down to it: the dots of a party, a clock, an icon, which no picture has.
+  const top = Float32Array.from(value).sort()[Math.floor(value.length * NOT_DOTS)]!
+  for (let i = 0; i < value.length; i++) if (value[i]! > top) (sum -= value[i]! - top), (value[i] = top)
   const mean = sum / value.length
   let power = 0
   for (let i = 0; i < value.length; i++) {
@@ -247,7 +272,7 @@ export interface Found {
  */
 export function locate(levels: Levels, box: Box, zoom: number, near?: { u: number; v: number }, width?: number, reach = NEAR): Found | null {
   const across = width ?? INDOOR_YARDS[zoom]
-  if (!across || box.size < 32 || shownPart(box) < SHOWN) return null
+  if (!across || box.size < 32 || madeOf(box).shown < SHOWN) return null
   const { u0, v0 } = levels.mosaic
   let at: { x: number; y: number; score: number } | null = null, yards = 0
   for (const level of levels.at) {
