@@ -88,12 +88,14 @@ contextBridge.exposeInMainWorld('twinmap', {
   // Who sells an item, who drops it, where it is found.
   itemSources: (item: number): Promise<ItemSources> => ipcRenderer.invoke('item-sources', item),
   // The panels of other addons, checked: told at load and at every change; those this window has in sight, for the game to
-  // send them, answered with what there is now (the window may have mounted after it was told); and an addon turned on or off.
+  // send them, answered with what there is now (the window may have mounted after it was told); an addon turned on or off, and a
+  // feed chosen or not.
   onExt: (listener: (told: ExtTold) => void) => {
     ipcRenderer.on('ext', (_event, told: ExtTold) => listener(told))
   },
   extSight: (ids: string[]): Promise<ExtTold> => ipcRenderer.invoke('ext-sight', ids),
   extTurn: (addon: string, on: boolean): Promise<void> => ipcRenderer.invoke('ext-turn', addon, on),
+  extChoose: (feed: string, on: boolean): Promise<void> => ipcRenderer.invoke('ext-choose', feed, on),
   onQuests: (listener: (status: QuestsStatus) => void) => {
     ipcRenderer.on('quests', (_event, status: QuestsStatus) => listener(status))
   },

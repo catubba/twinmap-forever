@@ -154,6 +154,19 @@ export default {
     again: 'Try again',
   },
 
+  // The panel of the single lines of live data of other addons (Feeds.svelte), the feeds, from TwinmapAPI.v1 and LibDataBroker.
+  feeds: {
+    // Its title: on its tab, in Add panel, in Settings. Short.
+    title: 'Feeds',
+    // A small button on its title: opens the list of every feed there is, each with a box.
+    choose: 'Choose',
+    // In the panel, with none chosen: a heading and a line under it. {choose}: the button (choose).
+    none: 'No feeds chosen',
+    noneLine: 'A feed is one line of live data from an addon: gold an hour, free bag slots. Press {choose}.',
+    // In the list of Choose, when no addon has one.
+    nobody: 'None of your addons has a feed now.',
+  },
+
   // The panels of other addons (Ext.svelte): what Twinmap says itself; the rest is their own words, as they send them.
   ext: {
     // The tab of the phone's page with the panels of other addons: short, read aloud and on hover where it is an icon alone.

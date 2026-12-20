@@ -169,7 +169,7 @@ export default {
   addons: {
     title: 'Addons con algo para Twinmap',
     error: 'Detenido por un error: en el juego, /twinmap api dice cuál.',
-    hint: 'Sus paneles están en {edit} > {add}. Lo que envían se queda en tus dispositivos. Un addon desactivado aquí no envía nada.',
+    hint: 'Sus paneles están en {edit} > {add}, y sus líneas de datos, en el panel {feeds}. Lo que envían se queda en tus dispositivos. Un addon desactivado aquí no envía nada.',
   },
 
   // Worded as settings.far in en/settings.ts. Maestro de vuelo as the game (GS MINIMAP_TRACKING_FLIGHTMASTER); planta as map.corner.levels.

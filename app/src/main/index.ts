@@ -48,7 +48,7 @@ import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
 import { startExt } from './ext'
-import { panelsIn } from '../shared/ext'
+import { hasFeeds, panelsIn } from '../shared/ext'
 import { updateFirst, updatesItself } from './update'
 import startWalkWorker from './walk-worker?nodeWorker'
 import { navFolder } from './nav'
@@ -780,7 +780,7 @@ function createWindow(): void {
     }
   })
   let setup = lookSetup()
-  let extOpen = panelsIn(settings.workspaces) // the panels of other addons in the workspaces
+  let extOpen = panelsIn(settings.workspaces), feedsOpen = hasFeeds(settings.workspaces) // the panels of other addons in the workspaces, and that of their feeds
   // The way back to the game: once the addon is there, the bank of font names and the slots go next
   // to it, by themselves and once. Where that fails (a folder that cannot be written) the map works all the same.
   let channel: Promise<unknown> | null = null
@@ -990,12 +990,13 @@ function createWindow(): void {
   // The panels of other addons (ext.ts): told to every screen when they change, and those in sight asked of the game.
   let extWay = false
   const ext = startExt({
-    kept: () => settings.addons ?? { off: [], known: [] },
+    kept: () => settings.addons ?? { off: [], feeds: [], known: [] },
     keep: (now) => {
       settings.addons = now
       writeSettings(settingsFile, settings)
     },
     open: () => extOpen,
+    feedsOpen: () => feedsOpen,
     tell: (told) => {
       if (!win.isDestroyed()) win.webContents.send('ext', told)
       lan?.tell('ext', told)
@@ -1012,6 +1013,7 @@ function createWindow(): void {
   })
   win.webContents.on('did-finish-load', () => win.webContents.send('ext', ext.told()))
   asks('ext-turn', (id: unknown, on: unknown): void => ext.turn(id, on))
+  asks('ext-choose', (id: unknown, on: unknown): void => ext.choose(id, on))
   calls['ext-sight'] = (ids: unknown): void => ext.sight(ids, Date.now(), true) // a phone
   ipcMain.handle('ext-sight', (_event, ids: unknown) => (ext.sight(ids, Date.now()), ext.told()))
   const readyChannel = (): void => {
@@ -1187,6 +1189,7 @@ function createWindow(): void {
     if (!spaces) return
     settings.workspaces = spaces
     extOpen = panelsIn(spaces)
+    feedsOpen = hasFeeds(spaces)
     writeSettings(settingsFile, settings)
   })
   ipcMain.handle('news-seen', () => {

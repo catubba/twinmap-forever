@@ -17,6 +17,7 @@ declare global {
       onExt: (listener: (told: import('../../shared/ext').ExtTold) => void) => void
       extSight: (ids: string[]) => Promise<import('../../shared/ext').ExtTold | null>
       extTurn: (addon: string, on: boolean) => Promise<void>
+      extChoose: (feed: string, on: boolean) => Promise<void>
       onKept: (listener: (kept: import('../../shared/kept').Kept) => void) => void
       keep: (key: import('../../shared/kept').KeptKey, value: unknown) => Promise<void>
       onSheets: (listener: (sheets: import('../../shared/sheet').Sheets) => void) => void

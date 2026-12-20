@@ -101,6 +101,14 @@ export default {
     again: 'Reintentar',
   },
 
+  feeds: {
+    title: 'Datos en directo',
+    choose: 'Elegir',
+    none: 'Ningún dato elegido',
+    noneLine: 'Cada línea muestra un dato en directo de un addon: oro por hora, espacio libre en las bolsas. Pulsa «{choose}».',
+    nobody: 'Ahora ninguno de tus addons tiene datos en directo.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'De tus addons',

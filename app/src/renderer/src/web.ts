@@ -83,6 +83,7 @@ else if (!inApp) {
       }),
     extSight: call('ext-sight', null),
     extTurn: call('ext-turn', undefined),
+    extChoose: call('ext-choose', undefined),
     onLink,
     onTiles: on('tiles'),
     onSetup: on('setup'),

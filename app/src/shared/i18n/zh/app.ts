@@ -102,6 +102,14 @@ export default {
     again: '重试',
   },
 
+  feeds: {
+    title: '实时数据',
+    choose: '选择',
+    none: '未选择实时数据',
+    noneLine: '实时数据是插件提供的一行动态信息，例如每小时金币、背包空位。请点击“{choose}”。',
+    nobody: '你的插件目前没有提供实时数据。',
+  },
+
   ext: {
     tab: '插件',
     fromAddons: '来自你的插件',

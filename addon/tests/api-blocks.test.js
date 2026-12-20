@@ -117,10 +117,10 @@ test('values the game hides are left out, wherever they are', async () => {
 
 test('a feed is one line, with up to twelve more', async () => {
   const addon = await load('V = { value = { money = 5 }, note = "n", tone = "good", lines = { "a", { seconds = 5 }, {} } }  f = me:Feed("f", { title = "F", read = function() return V end })');
-  assert.deepEqual(addon.build('A:feed:f'), [{ type: 'feed', value: { money: 5 }, note: 'n', tone: 'good', lines: ['a', { seconds: 5 }] }]);
+  assert.deepEqual(addon.build('A:feed:f'), [{ type: 'feed', value: { money: 5 }, note: 'n', tone: 'good' }, { type: 'lines', lines: ['a', { seconds: 5 }] }]);
   assert.match(addon.report(), /line 3 is not right, left out/);
   addon.lua('V = { value = 1, lines = {} } for i = 1, 20 do V.lines[i] = i end');
-  assert.equal(addon.build('A:feed:f')[0].lines.length, 12);
+  assert.equal(addon.build('A:feed:f')[1].lines.length, 12);
   addon.lua('V = {}');
   assert.equal(addon.lua('return BUILD("A:feed:f")'), null);
   assert.match(addon.report(), /value is missing/);

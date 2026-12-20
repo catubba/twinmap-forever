@@ -1,21 +1,4 @@
 <script lang="ts" module>
-  // What the game says of its items and the maps of its zones, made beside the map: read once for every panel, and asked
-  // again every few seconds while one is missing (the map still being made).
-  import { coins, ITEMS_FILE, QUALITY_TEXT, type ItemFacts } from '../../shared/items'
-  import type { GameMap } from '../../shared/maps'
-  import { TILES } from './web'
-  let items = $state.raw<ItemFacts>({}), maps = $state.raw<GameMap[]>([])
-  let asking = false
-  function askGame(): void {
-    if (asking) return
-    asking = true
-    const get = <T,>(file: string): Promise<T | null> => fetch(`${TILES}/${file}`).then((r) => (r.status === 200 ? (r.json() as Promise<T>) : null)).catch(() => null)
-    void Promise.all([get<ItemFacts>(ITEMS_FILE), get<GameMap[]>('maps.json')]).then(([facts, zones]) => {
-      if (facts) items = facts
-      if (zones) maps = zones
-      if (!facts || !zones) setTimeout(() => ((asking = false), askGame()), 5000)
-    })
-  }
   // The lists folded by their title, and on a phone the panels, from one run to the next.
   const folded = $state<Record<string, boolean>>((() => {
     try {
@@ -38,7 +21,6 @@
   // for every addon, in the player's theme and language. All of it was checked before it came here (shared/ext.ts), and
   // each text is put in as a text. The band says whose it is; a line under it says when the data is old and why, one at the
   // foot what is left out; with nothing to draw, why. Times are counted here, on the computer's clock.
-  import { className, CLASS_COLORS } from '../../shared/characters'
   import { addonOf, type Block, type ExtPlace, type ExtTold, type ListBlock, type ListRow, type Progress, type TableBlock, type Value } from '../../shared/ext'
   import type { Position } from '../../shared/game'
   import type { Point } from '../../shared/geo'
@@ -46,10 +28,10 @@
   import { span } from '../../shared/journey'
   import type { Continent } from '../../shared/maps'
   import { wayOf, whereIs } from '../../shared/now'
+  import ExtValue, { askNames, iconOf, itemOf, mapsNow, named, run } from './ExtValue.svelte'
   import { feet } from './feet.svelte'
   import Glyph from './Glyph.svelte'
   import { itemTip } from './item-tip.svelte'
-  import { askSpellFacts, spellFacts } from './spell-facts.svelte'
 
   // title: of the panel, known from before when its addon is not there. who: the name of the character in game. live: the
   // game is telling. seen: in sight, the clock runs. folds: on a phone, its title folds it. onplace: a place was pressed.
@@ -67,9 +49,7 @@
   } = $props()
 
   $effect(() => {
-    if (!ready) return
-    askGame()
-    askSpellFacts()
+    if (ready) askNames()
   })
 
   const addon = $derived(told.addons.find((a) => a.id === addonOf(id)))
@@ -114,37 +94,12 @@
     shown?.missing && t('app.ext.missing', { count: shown.missing }),
   ].filter(Boolean).join(' '))
 
-  // Under an hour the seconds run; over it they would only flicker in the corner of the eye.
-  function run(s: number): string {
-    const all = Math.max(0, Math.floor(s)), hours = Math.floor(all / 3600), minutes = Math.floor(all / 60) % 60
-    if (!hours) return `${minutes}:${String(all % 60).padStart(2, '0')}`
-    return minutes ? t('app.journey.hours', { hours, minutes }) : t('app.ext.hours', { hours })
-  }
   const left = (ends: number): string => run(Math.ceil(ends - at / 1000))
   const part = (p: Progress): number => Math.min(1, Math.max(0, Array.isArray(p) ? p[0] / p[1] : (at / 1000 - p.from) / (p.ends - p.from)))
 
-  // A recipe has the picture of what it makes, as in the Professions panel.
-  const itemOf = (v: Value | undefined): number => (typeof v !== 'object' ? 0 : 'item' in v ? v.item : 'spell' in v ? (spellFacts.facts?.makes[v.spell] ?? 0) : 0)
-  function iconOf(v: Value | undefined): string {
-    const item = itemOf(v), file = typeof v === 'object' && 'spell' in v ? spellFacts.facts?.spells[v.spell]?.[2] : 0
-    return item ? `${TILES}/items/${item}.png` : file ? `${TILES}/pictures/${file}.png` : ''
-  }
-  /** The name of a thing of the game, or of a place. */
-  function named(v: Value): string {
-    if (typeof v !== 'object') return String(v)
-    if ('item' in v) return items[v.item]?.[0] ?? v.text ?? t('items.unknownItem', { id: v.item })
-    if (v.text) return v.text
-    if ('spell' in v) return spellFacts.facts?.spells[v.spell]?.[0] ?? t('items.unknownSpell', { id: v.spell })
-    if ('class' in v) return className(v.class)
-    if ('place' in v) return maps.find((m) => m.id === v.place.map)?.name ?? t('app.map.unknownZone')
-    if ('quest' in v) return t('app.ext.quest', { id: v.quest })
-    if ('npc' in v) return t('app.ext.npc', { id: v.npc })
-    return 'object' in v ? t('app.ext.object', { id: v.object }) : ''
-  }
-
   // The places: where they lie on the world, how far and which way, as the rows of Now tell it.
-  const spotOf = (p: ExtPlace | undefined): { continent: Continent; at: Point } | null => (p ? whereIs(maps, p) : null)
-  const me = $derived(pos && !pos.inst ? whereIs(maps, pos) : null)
+  const spotOf = (p: ExtPlace | undefined): { continent: Continent; at: Point } | null => (p ? whereIs(mapsNow(), p) : null)
+  const me = $derived(pos && !pos.inst ? whereIs(mapsNow(), pos) : null)
   const spots = $derived((shown?.blocks ?? []).flatMap((b) => (b.type === 'list' ? b.rows.flatMap((r) => spotOf(r.place) ?? []) : [])))
   const NEAR = 24, REACH = 1200 // the nearest asked the way on foot to, and how many yards it is looked for, as in Now
   const walked = feet(() => {
@@ -186,27 +141,7 @@
   }
 </script>
 
-{#snippet money(copper: number)}
-  {@const all = coins(Math.abs(Math.round(copper)))}
-  {#if copper < 0 && all.length}-{/if}{#each all as [n, coin] (coin)}{num(n)}<i class="coin {coin}"></i>{:else}0<i class="coin c"></i>{/each}
-{/snippet}
-
-{#snippet val(v: Value)}
-  {#if typeof v === 'string'}{v}
-  {:else if typeof v === 'number'}{num(v)}
-  {:else if 'money' in v}{@render money(v.money)}
-  {:else if 'percent' in v}{num(v.percent / 100, { style: 'percent', maximumFractionDigits: 1 })}
-  {:else if 'seconds' in v}{run(Math.round(v.seconds))}
-  {:else if 'ends' in v}{left(v.ends)}
-  {:else if 'since' in v}{run(at / 1000 - v.since)}
-  {:else if 'rate' in v}{@render val(v.rate)} <span class="of">{t(`app.ext.per.${v.per}`)}</span>
-  {:else if 'item' in v}<span style:color={QUALITY_TEXT[items[v.item]?.[1] ?? 1]}>{named(v)}</span>
-  {:else if 'class' in v}<span style:color={CLASS_COLORS[v.class]}>{named(v)}</span>
-  {:else if 'place' in v}
-    {@const spot = spotOf(v.place)}
-    <svelte:element this={spot ? 'button' : 'span'} role={spot ? 'button' : undefined} class="spot" onclick={spot ? () => go(spot, v) : undefined}><Glyph name="pin" size={13} /> {named(v)} <span class="of">{Math.round(v.place.x)}, {Math.round(v.place.y)}</span></svelte:element>
-  {:else}{named(v)}{/if}
-{/snippet}
+{#snippet val(v: Value)}<ExtValue {v} {at} onplace={(spot, title) => onplace({ ...spot, title })} />{/snippet}
 
 {#snippet icon(v: Value | undefined)}
   {@const src = iconOf(v)}
@@ -574,9 +509,6 @@
   td .ico {
     margin-right: 8px;
   }
-  .coin:last-child {
-    margin-right: 0;
-  }
 
   /* A row of a list: what, its note under it (beside it where the panel is wide), what it is worth at the right. */
   .xr {
@@ -650,22 +582,6 @@
     gap: 8px;
     min-width: 72px;
     color: var(--text);
-  }
-  .spot {
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    color: inherit;
-  }
-  .spot > :global(svg) {
-    vertical-align: -2px;
-  }
-  button.spot {
-    cursor: pointer;
-  }
-  button.spot:hover {
-    text-decoration: underline;
   }
   .fill {
     position: absolute;
@@ -852,7 +768,7 @@
   .xr.dim .note {
     color: var(--text-off);
   }
-  tr.dim td .of {
+  tr.dim td :global(.of) {
     color: var(--text-off) !important;
   }
   .xr.dim .ico {

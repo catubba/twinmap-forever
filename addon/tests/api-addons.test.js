@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { load } = require('./api-world');
+const { LIBRARY, REAL } = require('./broker-world');
 
 // Each a panel of an addon of its own: what its build does, and what it is told.
 const WRONG = {
@@ -98,7 +99,7 @@ test('the five panels of the contract reach the app as they are, with nothing to
   assert.equal(app.held['MyFarm:session'].blocks[1].rows[2].count, 39);
 });
 
-test('with the five panels changing at every frame the position is no later than with none', async () => {
+test('with the five panels, or ten feeds of LibDataBroker, changing at every frame the position is no later than with none', async () => {
   const late = (addon, every) => {
     addon.lua(`local ns = ...; local tick = ns.Lane.Tick; ns.Lane.Tick = function(...) ${every} return tick(...) end`);
     addon.run(20);
@@ -119,6 +120,20 @@ test('with the five panels changing at every frame the position is no later than
   const none = await load(null, { start: false });
   none.fire('PLAYER_ENTERING_WORLD');
   const alone = late(none, ''), busy = late(await five(), 'for _, change in ipairs(CHANGE) do change() end');
-  if (process.env.SHOW) console.log({ alone, busy });
-  assert.ok(busy <= alone + 3, `${busy} frames with them, ${alone} without`);
+  // Those of broker-world.js and five more, each with a tooltip of thirty lines.
+  const bars = await load(null, { start: false });
+  bars.lua(`${LIBRARY}\n${REAL}
+    ALL = { BOOKS, COORDS, BAGNON, GOLD, QUESTIE }  N = 0
+    for i = 1, 5 do ALL[#ALL + 1] = LDB:NewDataObject("Bar " .. i, { text = i, OnTooltipShow = function(tt) for j = 1, 30 do tt:AddDoubleLine("line " .. j, N) end end }) end`);
+  bars.fire('PLAYER_ENTERING_WORLD');
+  bars.lua('for _, o in ipairs(ALL) do o.text = "0/1" end');
+  bars.run(8);
+  const ids = bars.app.look().sections.ext.addons.flatMap((a) => a.all.map((s) => s.id));
+  assert.equal(ids.length, 10);
+  bars.lua(`(...).receivers.ext({ open = { ${ids.map((id) => `["${id}"] = 1`).join(', ')} } })`);
+  const feeds = late(bars, 'N = N + 1 for _, o in ipairs(ALL) do o.text = N .. "/99" end');
+  for (const id of ids) assert.ok(Number.parseInt(bars.app.held[id].blocks[0].value) > 100, id);
+  if (process.env.SHOW) console.log({ alone, busy, feeds });
+  assert.ok(busy <= alone + 3, `${busy} frames with the panels, ${alone} without`);
+  assert.ok(feeds <= alone + 3, `${feeds} frames with the feeds, ${alone} without`);
 });
