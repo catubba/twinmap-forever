@@ -466,6 +466,12 @@ const STUB = `
   -- The slots the app wrote, loaded as the game does: once each, until the interface is reloaded.
   C_AddOns = {
     IsAddOnLoaded = function(name) return slots[name] == true end,
+    -- GAME.addons[folder] = the title in its .toc: the addons there are.
+    GetAddOnInfo = function(name)
+      local title = GAME.addons and GAME.addons[name]
+      if not title then return name, nil, nil, false, "MISSING" end
+      return name, title, "", true, ""
+    end,
     LoadAddOn = function(name)
       local source = not GAME.slotsOff and T_slotSource(name)
       if not source then return false, "MISSING" end

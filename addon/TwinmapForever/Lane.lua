@@ -183,6 +183,7 @@ local function Make(p)
   if not text then return end
   p.rev, p.sent, p.last, p.said = p.rev + 1, now, text, 1
   p.parts = ns.Cut(p.slot, text)
+  p.bytes, p.messages = (p.bytes or 0) + #text, (p.messages or 0) + 1 -- for /twinmap api
   if #p.parts == 0 then p.parts, p.sent, p.last = nil, nil, nil end -- an edge too short for any data
 end
 

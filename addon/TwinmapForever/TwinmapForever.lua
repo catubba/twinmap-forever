@@ -51,6 +51,8 @@ SlashCmdList["TWINMAP"] = function(msg)
     ns.db.paused = not ns.db.paused
     ns.Say(ns.db.paused and "command.paused" or "command.on")
     if ns.linkPaused then ns.Say("command.appPausedToo") end
+  elseif word == "api" then
+    ns.ApiReport()
   else
     print(ns.T("status.version", { version = ns.VERSION, protocol = ns.PROTOCOL }))
     if ns.linkPaused then print(ns.L["status.appPaused"]) end

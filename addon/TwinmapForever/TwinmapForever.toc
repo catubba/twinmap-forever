@@ -21,6 +21,7 @@ Locale_zhCN.lua
 TwinmapForever.lua
 Strip.lua
 Lane.lua
+Api.lua
 Sheet.lua
 Portrait.lua
 Questie.lua
