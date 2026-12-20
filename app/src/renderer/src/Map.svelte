@@ -1483,11 +1483,11 @@
       back2d()
     }
   }
-  // Straight to 2D, where the 3D view is looking.
-  function back2d(): void {
+  // Straight to 2D, where the 3D view is looking; stay: where the 2D map is, framed already on the dungeon gone into.
+  function back2d(stay = false): void {
     if (!terrain || !map) return
     tiedTo = ''
-    mapAsTheView()
+    if (!stay) mapAsTheView()
     // The 2D map turned as the view was looking.
     map.setBearing((((terrain.looking().azimuth * 180) / Math.PI) % 360 + 360) % 360)
     threeD = hidden2d = false
@@ -1529,7 +1529,7 @@
     untrack(() => {
       if (!threeD || !terrain) return
       const folder = worldShown()
-      if (!folder) return back2d()
+      if (!folder) return back2d(true)
       terrain.show(folder, !!inside)
       inside3dSet()
     })
@@ -1578,7 +1578,7 @@
     made.on('moveend', () => {
       if (!threeD || syncing || !terrain) return
       const folder = worldShown()
-      if (!folder) return back2d()
+      if (!folder) return back2d(true)
       terrain.show(folder, !!inside)
       // The 3D view keeps its own distance, unless the 2D map was zoomed (+ and -): it moved only to follow.
       const l = terrain.looking()
