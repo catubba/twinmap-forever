@@ -20,6 +20,9 @@ Locale_koKR.lua
 Locale_zhCN.lua
 TwinmapForever.lua
 Strip.lua
+Lane.lua
+Api.lua
+Broker.lua
 Sheet.lua
 Portrait.lua
 Questie.lua
