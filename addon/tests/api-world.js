@@ -7,8 +7,8 @@ const DIR = path.join(__dirname, '..', 'TwinmapForever');
 const ext = import('../../app/src/shared/ext.ts'); // Node runs it as it is
 
 // The game with ours loaded and an addon called A, "The A" in its .toc, loaded after it and before the login. theirs: its
-// code, with api and me; null for none. BUILD(id): what its panel or feed sends now, as it goes on the strip.
-async function load(theirs = '', { start = true } = {}) {
+// code, with api and me; null for none. before: Lua run after it, before the login. BUILD(id): what its panel or feed sends now, as it goes on the strip.
+async function load(theirs = '', { start = true, before = '' } = {}) {
   const addon = loadAddon(DIR);
   addon.lua(`local ns = ...
     GAME.addons = { A = "The |cffff0000A|r", B = "B", Plain = "", Fake = "Twinmap Bank", TwinmapForever = "Twinmap Forever" }
@@ -24,6 +24,7 @@ async function load(theirs = '', { start = true } = {}) {
     end
     function SAY(a, b) return ns.Json({ ok = a ~= nil and a ~= false, why = b }) end`);
   if (theirs !== null) addon.lua(`me = api.Register("A") ${theirs}`);
+  if (before) addon.lua(before); // other addons, loaded before the login as the game does
   addon.fire('PLAYER_LOGIN');
   if (start) {
     addon.fire('PLAYER_ENTERING_WORLD');

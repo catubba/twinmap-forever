@@ -1,0 +1,146 @@
+---@meta
+-- TwinmapAPI.v1 for the Lua language server: put this file in your workspace's library and your editor knows the API.
+-- The words are in docs/api.md.
+
+---@class TwinmapPlace
+---@field map integer the game's uiMapID
+---@field x number 0 to 1
+---@field y number 0 to 1
+
+---@class TwinmapTyped one of the fields but `text` and `per`, which says what the value is
+---@field text? string the name to show
+---@field item? integer
+---@field spell? integer
+---@field quest? integer
+---@field npc? integer
+---@field object? integer
+---@field money? number copper
+---@field percent? number 0 to 100
+---@field seconds? number a length of time
+---@field ends? number a time of GetTime(): counts down
+---@field since? number a time of GetTime(): counts up
+---@field rate? TwinmapValue with `per`
+---@field per? "second"|"minute"|"hour"|"day"
+---@field place? TwinmapPlace
+---@field class? string the game's word: "PRIEST"
+
+---@alias TwinmapValue string|number|TwinmapTyped
+---@alias TwinmapTone false|"good"|"warn"|"bad"|"dim"|"accent"
+---@alias TwinmapProgress number[]|{ from: number, ends: number } { done, total }, or two times of GetTime()
+
+---@class TwinmapRow
+---@field key string|integer what the row is, the same at every build
+---@field what TwinmapValue
+---@field count? number|false
+---@field value? TwinmapValue|false
+---@field progress? TwinmapProgress|false
+---@field note? string|false
+---@field tone? TwinmapTone
+---@field done? boolean true: ticked off
+---@field place? TwinmapPlace|false
+---@field group? string|false
+
+---@class TwinmapHeading
+---@field type "heading"
+---@field text string
+---@field fallback? TwinmapBlock
+
+---@class TwinmapText
+---@field type "text"
+---@field text string
+---@field tone? TwinmapTone
+---@field fallback? TwinmapBlock
+
+---@class TwinmapStats
+---@field type "stats"
+---@field items { label: string, value: TwinmapValue, note?: string|false, tone?: TwinmapTone }[] up to 12
+---@field fallback? TwinmapBlock
+
+---@class TwinmapBar
+---@field type "progress"
+---@field what TwinmapValue
+---@field progress TwinmapProgress
+---@field note? string|false
+---@field tone? TwinmapTone
+---@field fallback? TwinmapBlock
+
+---@class TwinmapList
+---@field type "list"
+---@field key string|integer
+---@field rows TwinmapRow[]
+---@field title? string
+---@field empty? string
+---@field fallback? TwinmapBlock
+
+---@class TwinmapTable
+---@field type "table"
+---@field key string|integer
+---@field columns { title: string }[]
+---@field rows { key: string|integer, cells: TwinmapValue[], tone?: TwinmapTone }[]
+---@field title? string
+---@field empty? string
+---@field fallback? TwinmapBlock
+
+---@alias TwinmapBlock TwinmapHeading|TwinmapText|TwinmapStats|TwinmapBar|TwinmapList|TwinmapTable
+
+---@class TwinmapSurface
+local Surface = {}
+---Your data moved. Costs nothing: call it as often as you like.
+function Surface:Changed() end
+---@param title string
+---@return true? done
+---@return string? why
+function Surface:SetTitle(title) end
+---@param on boolean false: not for this character
+---@param why? string shown where the player has it already
+function Surface:SetAvailable(on, why) end
+---@return boolean shown open on some screen, and the app listening
+function Surface:IsShown() end
+function Surface:Remove() end
+
+---@class TwinmapPanelDef
+---@field title string
+---@field build fun(...): TwinmapBlock[]|nil a new table every time. {}: nothing to show. nil: leave what is there.
+---@field about? string one sentence for Add panel
+---@field empty? string
+
+---@class TwinmapFeedDef
+---@field title string
+---@field about? string one sentence for the list of feeds
+---@field read fun(...): { value: TwinmapValue, note?: string|false, tone?: TwinmapTone, lines?: TwinmapValue[] }|nil
+
+---@class TwinmapProvider
+local Provider = {}
+---@param key string small letters, digits, - and _, 32 at most
+---@param def TwinmapPanelDef
+---@return TwinmapSurface? panel
+---@return string? why
+function Provider:Panel(key, def) end
+---@param key string
+---@param def TwinmapFeedDef
+---@return TwinmapSurface? feed
+---@return string? why
+function Provider:Feed(key, def) end
+
+---@class TwinmapV1
+---@field version integer goes up with every addition
+---@field experimental? table what we try out: may change or go at any update. Nothing in it today.
+local v1 = {}
+---@param id string the name of your addon's folder
+---@param info? { title?: string }
+---@return TwinmapProvider? me
+---@return string? why
+function v1.Register(id, info) end
+---@param feature string "panel", "feed"
+---@return boolean
+function v1.Has(feature) end
+---@return boolean connected the app is listening now
+function v1.IsConnected() end
+---@param event "link"
+---@param fn fun(connected: boolean)
+---@return fun()? stop
+---@return string? why
+function v1.On(event, fn) end
+
+---@type { v1: TwinmapV1 }?
+TwinmapAPI = nil
