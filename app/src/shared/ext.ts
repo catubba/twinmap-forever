@@ -1,6 +1,6 @@
 // The panels of other addons as they come on the strip (the addon's Lane.lua), and what the app asks of them.
 // A message has the panel whole or what changed since the one before; here they are put together again (withMessage).
-// Then the check, the one place where what another addon wrote is judged (shownOf, offersOf): the main process runs it
+// Then the check, the one place where what another addon wrote is judged (shownOf, feedOf, offersOf): the main process runs it
 // before anything goes to the window or to a phone. What does not hold is left out and the rest goes through; a text
 // stays a text. The addon's Api.lua has checked it all once: this is for what did not come from it, and for an addon newer
 // than this app. (The addon's tests run this file in Node as it is: it imports nothing.)
@@ -96,7 +96,8 @@ export interface ExtPlace {
   x: number
   y: number
 }
-/** A value: a text, a number, or what the number is; text: the name to show. */
+/** A value: a text, a number, or what the number is; text: the name to show. said: a text with pictures of the game in it,
+ * each the number of its file (the addon's Broker.lua). */
 export type Value =
   | string
   | number
@@ -114,6 +115,7 @@ export type Value =
       | { class: string }
       | { place: ExtPlace }
       | { rate: Value; per: Per }
+      | { said: (string | number)[] }
     ))
 export type Progress = [done: number, total: number] | { from: number; ends: number }
 export interface ListRow {
@@ -149,11 +151,21 @@ export type Block =
   | ListBlock
   | TableBlock
 
+/** One line of live data, with no value while its addon has none to give. lines: what there is when the player asks for more, some with something at the right. */
+export interface Feed {
+  value?: Value
+  note?: string
+  tone?: Tone
+  lines?: (Value | [Value, Value])[]
+}
+
 /** A panel checked, as the window and the phones get it. */
 export interface ExtShown {
   /** When it last changed, in milliseconds. */
   at: number
   blocks: Block[]
+  /** What a feed says: it has no blocks. */
+  feed?: Feed
   /** Parts of a type this app does not know, or the addon did not: a newer Twinmap shows them. */
   missing?: number
   /** Over a limit: so many rows (or other parts) are there of so many. */
@@ -162,7 +174,7 @@ export interface ExtShown {
   held?: true
 }
 
-const LIMITS = { blocks: 30, rows: 200, columns: 8, stats: 12, label: 60, note: 200, text: 600, key: 40, addons: 60, panels: 8 }
+const LIMITS = { blocks: 30, rows: 200, columns: 8, stats: 12, label: 60, note: 200, text: 600, key: 40, addons: 60, panels: 8, feeds: 60, lines: 30, said: 40 }
 
 type Read<T> = (v: unknown) => T | undefined
 const num: Read<number> = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -190,6 +202,10 @@ const KINDS: Record<string, (v: unknown, depth: number) => unknown> = {
   item: whole, spell: whole, quest: whole, npc: whole, object: whole,
   class: said(20), place: placeOf,
   rate: (v, depth) => (depth < 3 ? valueOf(v, depth + 1) : undefined),
+  said: (v) => {
+    const parts = list(v).slice(0, LIMITS.said).flatMap((x) => whole(x) ?? note(x) ?? [])
+    return parts.length ? parts : undefined
+  },
 }
 function valueOf(v: unknown, depth = 1): Value | undefined {
   if (typeof v === 'string') return note(v)
@@ -274,10 +290,22 @@ export function shownOf(panel: ExtPanel): ExtShown {
   return { at: panel.at, blocks, ...(missing && { missing }), ...(rows.of ? { cut: { what: 'rows', ...rows } } : parts.of ? { cut: { what: 'parts', ...parts } } : {}) }
 }
 
+/** A feed as it may be shown: its block, and the lines of the one after it. */
+export function feedOf(panel: ExtPanel): ExtShown {
+  const of = (type: string): ExtBlock | undefined => panel.blocks.find((b) => b.type === type)
+  const feed: Feed = fieldsOf(of('feed'), { value, note, tone }) ?? {}
+  const lines = list(of('lines')?.lines).slice(0, LIMITS.lines).flatMap((x): (Value | [Value, Value])[] => {
+    if (!Array.isArray(x)) return [valueOf(x) ?? []].flat() as Value[]
+    const [left, right] = [valueOf(x[0]), valueOf(x[1])]
+    return left !== undefined && right !== undefined ? [[left, right]] : []
+  })
+  return { at: panel.at, blocks: [], feed: { ...feed, ...(lines.length && { lines }) } }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // What the addons offer (the section "ext" of the strip), and the panels in the player's layout.
 
-/** A panel an addon offers. id: as the lane has it, "Folder:key". */
+/** A panel an addon offers, or a feed. id: as the lane has it, "Folder:key" and "Folder:feed:key". */
 export interface ExtOffer {
   id: string
   title: string
@@ -288,22 +316,29 @@ export interface ExtOffer {
   off?: string | true
   /** What its addon did wrong last, while it does. */
   err?: string
+  /** Of a feed: the player chose it, and its addon does not offer it now. */
+  away?: true
 }
 export interface ExtAddon {
   id: string
   title: string
   panels: ExtOffer[]
+  feeds: ExtOffer[]
 }
 
 /** The id of a panel of another addon, as the lane has it. (A feed's has a part more.) */
-const PANEL = /^[^:/\\<>"|?*]{1,80}:[a-z0-9_-]{1,32}$/
+const PANEL = /^[^:/\\<>"|?*]{1,80}:[a-z0-9_-]{1,32}$/, FEED = /^[^:/\\<>"|?*]{1,80}:feed:[a-z0-9_-]{1,32}$/
+export const isFeed = (id: string): boolean => FEED.test(id)
+/** Whether a feed was found in LibDataBroker (the addon's Broker.lua), from an addon that may know nothing of Twinmap: it is
+ * offered once its text lives, so not being offered does not say that its addon is not there. */
+export const isBroker = (id: string): boolean => id.includes(':feed:ldb-')
 /** In a workspace its id has this before: none of Twinmap's own panels is called so. */
 const IN_LAYOUT = 'ext:'
 export const layoutId = (id: string): string => IN_LAYOUT + id
 /** The panel of another addon a panel of a workspace is, or null when it is one of Twinmap's own. */
 export const extOf = (panel: string): string | null => (panel.startsWith(IN_LAYOUT) && PANEL.test(panel.slice(IN_LAYOUT.length)) ? panel.slice(IN_LAYOUT.length) : null)
-/** The folder of the addon a panel is of. */
-export const addonOf = (id: string): string => id.slice(0, id.lastIndexOf(':'))
+/** The folder of the addon a panel or a feed is of. */
+export const addonOf = (id: string): string => id.slice(0, id.indexOf(':'))
 
 /** What the addons running offer, from the section "ext"; null when it is not one. */
 export function offersOf(section: unknown): ExtAddon[] | null {
@@ -313,12 +348,12 @@ export function offersOf(section: unknown): ExtAddon[] | null {
     if (!table(a) || typeof a.id !== 'string' || !PANEL.test(`${a.id}:x`) || seen.has(a.id)) return []
     const id = a.id
     seen.add(id)
-    const panels = list(a.all).flatMap((p): ExtOffer[] => {
-      if (!table(p) || p.kind !== 'panel' || typeof p.id !== 'string' || !PANEL.test(p.id) || addonOf(p.id) !== id) return []
+    const offered = (kind: string, ours: RegExp, most: number): ExtOffer[] => list(a.all).flatMap((p): ExtOffer[] => {
+      if (!table(p) || p.kind !== kind || typeof p.id !== 'string' || !ours.test(p.id) || addonOf(p.id) !== id) return []
       const held = fieldsOf(p, { 'title!': label, about: note, empty: note, off: (v) => yes(v) ?? note(v), err: note })
       return held ? [{ id: p.id, ...held } as ExtOffer] : []
-    })
-    return [{ id, title: label(a.title) ?? id, panels: panels.slice(0, LIMITS.panels) }]
+    }).slice(0, most)
+    return [{ id, title: label(a.title) ?? id, panels: offered('panel', PANEL, LIMITS.panels), feeds: offered('feed', FEED, LIMITS.feeds) }]
   })
 }
 
@@ -327,17 +362,23 @@ export function panelsIn(workspaces: { spaces: { layout: unknown }[] } | undefin
   const all = (workspaces?.spaces ?? []).flatMap(({ layout }) => (table(layout) && table(layout.panels) ? Object.keys(layout.panels) : []))
   return [...new Set(all.flatMap((p) => extOf(p) ?? []))]
 }
+/** Whether a workspace has the panel Feeds. */
+export const hasFeeds = (workspaces: { spaces: { layout: unknown }[] } | undefined): boolean =>
+  (workspaces?.spaces ?? []).some(({ layout }) => table(layout) && table(layout.panels) && Object.hasOwn(layout.panels, 'feeds'))
 
-/** What the app keeps of the other addons between runs: those the player turned off, and the names of what they offered. */
+/** What the app keeps of the other addons between runs: those the player turned off, the feeds chosen, in their order, and the names of what they offered. */
 export interface ExtKept {
   off: string[]
+  feeds: string[]
   known: ExtAddon[]
 }
 export function extKeptOf(kept: unknown): ExtKept {
-  const { off, known } = table(kept) ? kept : {}
+  const { off, feeds, known } = table(kept) ? kept : {}
+  const as = (all: unknown, kind: string): unknown[] => list(all).map((p) => (table(p) ? { ...p, kind } : p))
   return {
     off: [...new Set(list(off).filter((id): id is string => typeof id === 'string' && PANEL.test(`${id}:x`)))],
-    known: offersOf({ addons: list(known).map((a) => (table(a) ? { ...a, all: list(a.panels).map((p) => (table(p) ? { ...p, kind: 'panel' } : p)) } : a)) }) ?? [],
+    feeds: [...new Set(list(feeds).filter((id): id is string => typeof id === 'string' && isFeed(id)))].slice(0, LIMITS.feeds),
+    known: offersOf({ addons: list(known).map((a) => (table(a) ? { ...a, all: [...as(a.panels, 'panel'), ...as(a.feeds, 'feed')] } : a)) }) ?? [],
   }
 }
 
@@ -351,7 +392,10 @@ export interface ExtTold {
   off: string[]
   /** The panels in the workspaces of the computer. */
   open: string[]
-  /** What they show, by id. */
+  /** The feeds the player chose, in the order they were, and whether a workspace of the computer has the panel of them. */
+  feeds: string[]
+  feedsOpen: boolean
+  /** What panels and feeds show, by id. */
   panels: Record<string, ExtShown>
   /** On a phone: how many milliseconds its clock is ahead of the computer's. */
   ahead?: number

@@ -93,7 +93,7 @@ test('the pages of the Web panel come back as saved, without an address it may n
 
 test('the other addons come back as kept: those turned off, and the names of their panels (M35)', () => {
   const file = join(mkdtempSync(join(tmpdir(), 'twinmap-addons-')), 'settings.json')
-  const addons = { off: ['MyBank'], known: [{ id: 'MyBank', title: 'My Bank', panels: [{ id: 'MyBank:stock', title: 'Stock' }] }] }
+  const addons = { off: ['MyBank'], feeds: ['MyFarm:feed:hourly'], known: [{ id: 'MyBank', title: 'My Bank', panels: [{ id: 'MyBank:stock', title: 'Stock' }], feeds: [] }] }
   writeSettings(file, { addons })
   expect(readSettings(file)).toEqual({ addons })
   writeFileSync(file, JSON.stringify({ addons: { off: ['../x'], known: 'no' } }))

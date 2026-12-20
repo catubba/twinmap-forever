@@ -100,6 +100,14 @@ export default {
     again: 'Erneut versuchen',
   },
 
+  feeds: {
+    title: 'Live-Daten',
+    choose: 'Auswählen',
+    none: 'Keine Live-Daten ausgewählt',
+    noneLine: 'Live-Daten sind einzelne Zeilen eines Addons, die sich laufend ändern: Gold pro Stunde, freie Taschenplätze. Klickt auf „{choose}“.',
+    nobody: 'Keines Eurer Addons liefert gerade Live-Daten.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'Aus Euren Addons',

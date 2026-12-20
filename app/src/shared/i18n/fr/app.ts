@@ -99,6 +99,14 @@ export default {
     again: 'Réessayer',
   },
 
+  feeds: {
+    title: 'Flux',
+    choose: 'Choisir',
+    none: 'Aucun flux choisi',
+    noneLine: 'Un flux est une ligne de données en direct d’un addon : l’or par heure, les emplacements libres des sacs. Appuyez sur « {choose} ».',
+    nobody: 'Aucun de vos addons n’a de flux pour le moment.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'De vos addons',

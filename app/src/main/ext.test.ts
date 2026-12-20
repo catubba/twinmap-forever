@@ -7,13 +7,14 @@ import { LINGER, startExt } from './ext'
 const offers = (...all: string[]): unknown => ({ v: 1, addons: all.map((id) => ({ id, title: `The ${id}`, all: [{ id: `${id}:p`, kind: 'panel', title: `Panel of ${id}` }] })) })
 
 // The game as the strip tells it, and main's side: told, every word to the screens; asked, every part "ext" to the game.
-function world(open: string[], kept: ExtKept = { off: [], known: [] }) {
+function world(open: string[], kept: ExtKept = { off: [], feeds: [], known: [] }, feedsOpen = false) {
   const game = createGame(), told: ExtTold[] = [], asked: Record<string, number>[] = [], w = { open, kept, kepts: 0, way: true, now: 0 }
   let id = 0
   const ext = startExt({
     kept: () => w.kept,
     keep: (to) => ((w.kept = to), w.kepts++),
     open: () => w.open,
+    feedsOpen: () => feedsOpen,
     tell: (it) => void told.push(it),
     ask: (part) => w.way && !!asked.push(part.open),
   })
@@ -123,7 +124,7 @@ test('an addon not running: known only a while after the interface started, kept
 })
 
 test('started again with the game closed: the names are there, and nothing is known of who runs', () => {
-  const g = world(['A:p'], { off: [], known: [{ id: 'A', title: 'The A', panels: [{ id: 'A:p', title: 'Panel of A' }] }] })
+  const g = world(['A:p'], { off: [], feeds: [], known: [{ id: 'A', title: 'The A', panels: [{ id: 'A:p', title: 'Panel of A' }], feeds: [] }] })
   g.at(60_000)
   expect(g.last()).toMatchObject({ known: false, panels: {}, addons: [{ id: 'A', title: 'The A' }] })
   expect(g.w.kepts).toBe(0)
@@ -154,4 +155,63 @@ test('a new name of a panel is kept when the app closes, not at every change', (
   expect(g.w.kepts).toBe(1)
   g.ext.flush()
   expect(g.w.kept.known[0]!.panels[0]!.title).toBe('Queue (3)')
+})
+
+// An addon with a panel and two feeds, one of them of LibDataBroker.
+const feeds = (id: string, ...more: unknown[]): unknown => ({ v: 1, addons: [{ id, title: `The ${id}`, all: [{ id: `${id}:p`, kind: 'panel', title: 'P' }, { id: `${id}:feed:gold`, kind: 'feed', title: 'Gold' }, { id: `${id}:feed:ldb-bags-00ab12`, kind: 'feed', title: 'Bags' }, ...more] }] })
+const feed = (id: string, r: number, value: unknown, lines?: unknown[]): unknown => ({ id, r, w: [{ type: 'feed', value }, ...(lines ? [{ type: 'lines', lines }] : [])] })
+
+test('feeds: none chosen at first; one chosen is told and kept, with its name, and asked of the game while in sight', () => {
+  const g = world([], undefined, true)
+  g.say('char', { level: 1, name: 'Castor' })
+  g.say('ext', feeds('A'))
+  g.say('ext_a', feed('A:feed:gold', 1, { rate: { money: 184500 }, per: 'hour' }, ['Best: Stratholme', ['Session', { money: 900 }], { nope: 1 }]))
+  g.at(100)
+  expect(g.last()).toMatchObject({ feeds: [], feedsOpen: true, addons: [{ feeds: [{ id: 'A:feed:gold', title: 'Gold' }, { id: 'A:feed:ldb-bags-00ab12' }] }] })
+  expect(g.last().panels).toEqual({})
+  g.ext.choose('A:feed:gold', true)
+  g.ext.choose('A:feed:nothing', true)
+  expect(g.last().feeds).toEqual(['A:feed:gold'])
+  expect(g.last().panels['A:feed:gold']).toEqual({ at: 3, blocks: [], feed: { value: { rate: { money: 184500 }, per: 'hour' }, lines: ['Best: Stratholme', ['Session', { money: 900 }]] } })
+  expect(g.w.kept).toMatchObject({ feeds: ['A:feed:gold'], known: [{ id: 'A', panels: [{ id: 'A:p' }], feeds: [{ id: 'A:feed:gold', title: 'Gold' }] }] })
+  g.ext.sight(['A:feed:gold'], 200)
+  expect(g.asked.at(-1)).toEqual({ 'A:feed:gold': 1 })
+  g.ext.choose('A:feed:gold', false)
+  expect(g.w.kept.feeds).toEqual([])
+})
+
+test('the list to choose from: every feed asked while it is open, and told as it comes; a feed not offered now stays chosen, said away', () => {
+  const g = world([])
+  g.say('ext', feeds('A'))
+  g.at(100)
+  g.ext.sight(['A:feed:gold', 'A:feed:ldb-bags-00ab12'], 100)
+  expect(g.asked.at(-1)).toEqual({ 'A:feed:gold': 1, 'A:feed:ldb-bags-00ab12': 2 })
+  g.say('ext_a', feed('A:feed:ldb-bags-00ab12', 1, { said: ['12', 237618, '<b>'] }))
+  g.at(200)
+  expect(g.last().panels['A:feed:ldb-bags-00ab12']!.feed).toEqual({ value: { said: ['12', 237618, '<b>'] } })
+  g.ext.choose('A:feed:ldb-bags-00ab12', true)
+  g.ext.sight([], 300)
+  g.say('ext', { v: 1, addons: [{ id: 'A', title: 'The A', all: [{ id: 'A:p', kind: 'panel', title: 'P' }] }] })
+  g.at(400)
+  expect(g.last().addons[0]!.feeds).toEqual([{ id: 'A:feed:ldb-bags-00ab12', title: 'Bags', away: true }])
+  expect(g.last().panels).toHaveProperty(['A:feed:ldb-bags-00ab12'])
+})
+
+test('an addon not running keeps the names of the feeds chosen of it; one turned off has none told', () => {
+  const g = world([])
+  g.say('char', { level: 1, name: 'Castor' })
+  g.say('ext', feeds('A'))
+  g.say('ext_a', feed('A:feed:gold', 1, 5))
+  g.at(100)
+  g.ext.choose('A:feed:gold', true)
+  g.ext.turn('A', false)
+  expect(g.last().panels).toEqual({})
+  g.ext.turn('A', true)
+  g.at(200_000)
+  g.login()
+  g.say('pos', { x: 1 })
+  g.at(220_000)
+  g.say('pos', { x: 2 })
+  g.at(220_100)
+  expect(g.last()).toMatchObject({ known: true, feeds: ['A:feed:gold'], addons: [{ id: 'A', panels: [{ id: 'A:p' }], feeds: [{ id: 'A:feed:gold', title: 'Gold' }] }] })
 })

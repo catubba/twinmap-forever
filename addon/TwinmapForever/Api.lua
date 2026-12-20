@@ -9,8 +9,10 @@
 --   a list cut short has of, how many it had ("200 of 312"), the columns of a table ofColumns;
 --   a last block { type = "cut", shown, of, skipped } when blocks were left out: shown of so many, and how many of them
 --   were of a type not known here;
---   a feed is one block: { type = "feed", value, note, tone, lines }.
+--   a feed is a block { type = "feed", value, note, tone }, and one more { type = "lines", lines } when it has them: the
+--   value moves more often than they do, and only the block that changed goes.
 -- A panel's id on the lane is "Folder:key", a feed's "Folder:feed:key". What there is to choose from is the section "ext".
+-- Broker.lua adds the feeds of LibDataBroker to it, from addons that know nothing of Twinmap.
 local _, ns = ...
 
 local Try, IsSecret, Num = ns.Try, ns.IsSecret, ns.Num
@@ -47,12 +49,14 @@ local function Characters(s, most)
 end
 
 -- A text as the app shows it: the game's colours, pictures and links taken out (of a link its words stay), no signs of
--- control but the line breaks where lines is true. Nothing when no text is left.
-local function Plain(s, most, lines)
+-- control but the line breaks where lines is true. Nothing when no text is left. picture: given what is between |T and |t,
+-- what to put there instead of nothing.
+local function Plain(s, most, lines, picture)
   if IsSecret(s) or type(s) ~= "string" then return end
   s = s:sub(1, 4000):gsub("%c", function(c) return c == "\n" and lines and c or " " end)
   if s:find("|", 1, true) then
     s = s:gsub("||", "\1")
+    if picture then s = s:gsub("|T(.-)|t", picture) end
     for _, code in ipairs(GONE) do s = s:gsub(code, "") end
     s = s:gsub("|H.-|h(.-)|h", "%1"):gsub("|n", lines and "\n" or " "):gsub("|[cCrRtTaAhHkK]?", ""):gsub("\1", "|")
   end
@@ -372,8 +376,10 @@ end
 local function ReadFeed(got)
   local c = NewReading()
   local held = Fields(got, FEED, c)
-  if held then held.type = "feed" end
-  return held and { held }, Problems(c)
+  if not held then return nil, Problems(c) end
+  local lines = held.lines
+  held.type, held.lines = "feed", nil
+  return { held, lines and #lines > 0 and { type = "lines", lines = lines } or nil }, Problems(c)
 end
 
 ---------------------------------------------------------------------------
@@ -438,6 +444,15 @@ end
 local providers = {} -- in the order they came: { id, title, all = { surfaces in order }, problem }
 local refused = {}   -- the last things refused with no addon to put them under, for /twinmap api
 
+-- A panel or a feed, on the lane. def: what it is called and the function that makes it, under the name calls. read: what
+-- checks what that gives.
+local function New(id, kind, key, def, calls, read, notes)
+  local s = { id = id .. (kind == "feed" and ":feed:" or ":") .. key, key = key, kind = kind, title = def.title, about = def.about, empty = def.empty,
+    make = def[calls], calls = calls, read = read, available = true, builds = 0, fails = 0, every = 1, notes = notes or {}, problems = {} }
+  s.lane = lane.Add(s.id, function() return Build(s) end)
+  return s
+end
+
 -- The answer to what cannot be: nil, and why. Kept for /twinmap api, with the addon when it is known.
 local function No(why, p)
   if p then p.problem = why
@@ -487,10 +502,7 @@ local function Surface(p, kind, most, shape, calls, read)
     local held, why, notes = ReadNow(def, shape)
     if not held then return No(kind .. " " .. key .. ": " .. why, p) end
 
-    local id = p.id .. (kind == "feed" and ":feed:" or ":") .. key
-    local s = { id = id, key = key, kind = kind, title = held.title, about = held.about, empty = held.empty, make = held[calls], calls = calls,
-      read = read, available = true, builds = 0, fails = 0, every = 1, notes = notes, problems = {} }
-    s.lane = lane.Add(id, function() return Build(s) end)
+    local s = New(p.id, kind, key, held, calls, read, notes)
     p.all[#p.all + 1] = s
 
     local out = {}
@@ -511,7 +523,7 @@ local function Surface(p, kind, most, shape, calls, read)
     function out.Remove()
       if s.gone then return end
       s.gone = true
-      lane.Remove(id)
+      lane.Remove(s.id)
       for i, other in ipairs(p.all) do if other == s then table.remove(p.all, i) break end end
     end
     return out
@@ -575,14 +587,65 @@ CreateFrame("Frame"):SetScript("OnUpdate", function(_, elapsed)
 end)
 
 ---------------------------------------------------------------------------
+-- The feeds Broker.lua finds: they go as the others do, under the addon they are of
+---------------------------------------------------------------------------
+
+local found = {} -- { owner, s }, by the id of the feed
+ns.ApiPlain, ns.ApiFinite, ns.ApiCall = Plain, Finite, Call
+
+-- A feed found. owner: { id, title }, the addon; make: gives its blocks, made by Broker.lua and not checked again. Nothing
+-- when its title passes for ours.
+function ns.ApiFound(owner, key, title, make)
+  if Ours(title) or Ours(owner.title) then return end
+  local s = New(owner.id, "feed", key, { title = title, text = make }, "text", function(blocks) return blocks, {} end)
+  found[#found + 1] = { owner = owner, s = s }
+  table.sort(found, function(a, b) return a.s.id < b.s.id end)
+  return s
+end
+function ns.ApiLost(s)
+  lane.Remove(s.id)
+  for i, f in ipairs(found) do if f.s == s then table.remove(found, i) break end end
+end
+-- Whether an addon has feeds of its own here: then those are the ones it means for Twinmap.
+function ns.ApiHasFeed(id)
+  for _, p in ipairs(providers) do
+    if p.id == id then
+      for _, s in ipairs(p.all) do if s.kind == "feed" then return true end end
+    end
+  end
+  return false
+end
+
+-- The addons with something for the app: those registered, in the order they came, then those with a feed found alone.
+local function Everyone()
+  local out, at = {}, {}
+  local function Of(id, title, problem)
+    if not at[id] then
+      at[id] = { id = id, title = title, problem = problem, all = {} }
+      out[#out + 1] = at[id]
+    end
+    return at[id].all
+  end
+  for _, p in ipairs(providers) do
+    local all = Of(p.id, p.title, p.problem)
+    for i, s in ipairs(p.all) do all[i] = s end
+  end
+  for _, f in ipairs(found) do
+    local all = Of(f.owner.id, f.owner.title)
+    all[#all + 1] = f.s
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
 -- What the addons offer, for the app; and /twinmap api, for who writes them
 ---------------------------------------------------------------------------
 
 -- off: why it is not for this character, or true; err: what its addon did wrong, while it does.
 ns.sections[#ns.sections + 1] = { name = "ext", period = 5, refresh = 60, build = function()
-  if #providers == 0 then return end
+  if #providers == 0 and #found == 0 then return end
   local addons = {}
-  for i, p in ipairs(providers) do
+  for i, p in ipairs(Everyone()) do
     local all = {}
     for j, s in ipairs(p.all) do
       all[j] = { id = s.id, kind = s.kind, title = s.title, about = s.about, empty = s.empty, off = s.off, err = s.err }
@@ -596,7 +659,7 @@ end }
 function ns.ApiReport()
   local function Line(text) print((text:gsub("|", "||"))) end -- nothing of theirs becomes a code of the chat
   Line(("TwinmapAPI.v1, version %d: %d addons, the app is %s."):format(v1.version, #providers, v1.IsConnected() and "listening" or "not listening"))
-  for _, p in ipairs(providers) do
+  for _, p in ipairs(Everyone()) do
     Line(p.title .. " (" .. p.id .. ")")
     if p.problem then Line("  refused: " .. p.problem) end
     for _, s in ipairs(p.all) do

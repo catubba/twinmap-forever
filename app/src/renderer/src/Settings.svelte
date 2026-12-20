@@ -85,7 +85,7 @@
     void window.twinmap.setDensity(density)
   }
 
-  const others = $derived((ext?.addons ?? []).filter((a) => a.panels.length))
+  const others = $derived((ext?.addons ?? []).filter((a) => a.panels.length || a.feeds.length))
 
   const parties = thirdParties(licences)
   // The licence of each, by its name where the text says it.
@@ -309,14 +309,14 @@
           <h3 class="sub">{t('settings.addons.title')}</h3>
           <dl class="found">
             {#each others as a (a.id)}
-              {@const err = a.panels.find((p) => p.err)?.err}
+              {@const err = [...a.panels, ...a.feeds].find((p) => p.err)?.err}
               <div>
                 <dt><label class="choice other"><input type="checkbox" class="check" checked={!ext?.off.includes(a.id)} onchange={(e) => void window.twinmap.extTurn(a.id, e.currentTarget.checked)} /><span>{a.title}{#if err}<small class="err" title={err}>{t('settings.addons.error')}</small>{/if}</span></label></dt>
-                <dd>{a.panels.map((p) => p.title).join(', ')}</dd>
+                <dd>{[...a.panels, ...a.feeds].map((p) => p.title).join(', ')}</dd>
               </div>
             {/each}
           </dl>
-          <p class="hint">{t('settings.addons.hint', { edit: t('app.layout.editKey'), add: t('app.layout.addPanel') })}</p>
+          <p class="hint">{t('settings.addons.hint', { edit: t('app.layout.editKey'), add: t('app.layout.addPanel'), feeds: t('app.feeds.title') })}</p>
         </div>
       {/if}
       <div class="setting">

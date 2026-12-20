@@ -86,7 +86,7 @@ export function readSettings(file: string): Settings {
       ...(themeOf(theme) !== DEFAULT_THEME ? { theme: themeOf(theme) } : {}),
       ...(accentOf(accent) !== 'theme' ? { accent: accentOf(accent) } : {}),
       ...(densityOf(density) === 'compact' ? { density: 'compact' as const } : {}),
-      ...(others.off.length || others.known.length ? { addons: others } : {}),
+      ...(others.off.length || others.feeds.length || others.known.length ? { addons: others } : {}),
     }
   } catch {
     return {}

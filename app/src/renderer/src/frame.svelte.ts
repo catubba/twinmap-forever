@@ -35,8 +35,8 @@ export type Space = { id: string; name?: string }
  * workspace has not (Add panel); whether it lays the map and Now side by side and nothing else, the shape the map's side
  * and Now over the map need; a count that goes up each time the open workspace is laid out or shows another tab, for what
  * must follow where a panel is (the page of the Web panel, M28); the panels of other addons by their id in the layout: in
- * any workspace, in the open one, and in sight there (not behind another tab). */
-export const frame = $state({ spaces: [] as Space[], open: 0, editing: false, missing: [] as string[], paired: true, laid: 0, ext: { all: [] as string[], here: [] as string[], seen: [] as string[] } })
+ * any workspace, in the open one, and in sight there (not behind another tab), and whether the panel of their feeds is. */
+export const frame = $state({ spaces: [] as Space[], open: 0, editing: false, missing: [] as string[], paired: true, laid: 0, ext: { all: [] as string[], here: [] as string[], seen: [] as string[], feeds: false } })
 
 /** Where the map stands beside the panel of Now (the M key, Settings > Appearance, the button on the panel), and whether
  * a workspace has them side by side as at first, where that choice holds. */
@@ -65,6 +65,7 @@ const TITLES: Record<string, () => string> = {
   shopping: () => t('items.shopping.title'),
   guide: () => t('app.guide.title'),
   web: () => t('app.top.web'),
+  feeds: () => t('app.feeds.title'),
 }
 // The titles of the panels of other addons, as each addon gives its own; of one not told since the app started, the title
 // its tab had when the layout was kept.
@@ -149,7 +150,9 @@ function paired(dock: Dock): boolean {
 
 // Panels offered only with something to show (M14: the Guide, with a guide addon in the game): while not, out of Add
 // panel and out of every workspace, those kept included.
-const off = new Set<string>()
+// Nor are the feeds of other addons (M35) a panel outside the app's window: on a phone they are in the section of the addons,
+// and the demo of the site has none.
+const off = new Set<string>(inApp ? [] : ['feeds'])
 
 /** A panel offered or not: taken out of every workspace when not; back in Add panel, and in its home, when it is. */
 export function offer(id: string, on: boolean): void {
@@ -173,7 +176,8 @@ function sight(): void {
   // One that stays keeps its place in the list: App.svelte makes their sections from it, and a section that changed place
   // there would be taken out of its panel.
   const all = ids(made.flatMap((m) => m.dock.panels)), was = untrack(() => frame.ext.all).filter((id) => all.includes(id))
-  const ext = { all: [...was, ...all.filter((id) => !was.includes(id))], here: ids(dock?.panels ?? []), seen: ids((dock?.groups ?? []).flatMap((g) => g.activePanel ?? [])) }
+  const front = (dock?.groups ?? []).flatMap((g) => g.activePanel ?? [])
+  const ext = { all: [...was, ...all.filter((id) => !was.includes(id))], here: ids(dock?.panels ?? []), seen: ids(front), feeds: front.some((p) => p.id === 'feeds') }
   untrack(() => {
     if (JSON.stringify(ext) !== JSON.stringify(frame.ext)) frame.ext = ext
   })

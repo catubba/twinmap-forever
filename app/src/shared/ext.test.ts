@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { extAsks, extKeptOf, extOf, keptPanels, layoutId, offersOf, panelsIn, shownOf, withMessage, type ExtPanel, type ExtTold } from './ext'
+import { addonOf, extAsks, extKeptOf, extOf, feedOf, hasFeeds, isBroker, keptPanels, layoutId, offersOf, panelsIn, shownOf, withMessage, type ExtPanel, type ExtTold } from './ext'
 import { createGame } from './game'
 import type { Block } from './strip'
 
@@ -126,9 +126,12 @@ test('what was cut says so, with how much there was', () => {
   expect(check({ type: 'list', key: 'l', rows: many.slice(0, 3), of: 3 })).not.toHaveProperty('cut')
 })
 
-test('what the addons offer: their panels, whose ids are theirs; a feed is not one', () => {
+test('what the addons offer: their panels and their feeds, whose ids are theirs', () => {
   const said = { v: 1, addons: [{ id: 'MyFarm', title: 'My Farm', all: [{ id: 'MyFarm:session', kind: 'panel', title: 'Farming', about: 'What', off: true, err: 'build failed' }, { id: 'MyFarm:feed:hourly', kind: 'feed', title: 'Gold' }, { id: 'Other:x', kind: 'panel', title: 'Not mine' }, { id: 'MyFarm:y', kind: 'panel' }] }, { id: 'MyFarm', title: 'again' }, { id: 'a:b', title: 'c' }, 4] }
-  expect(offersOf(said)).toEqual([{ id: 'MyFarm', title: 'My Farm', panels: [{ id: 'MyFarm:session', title: 'Farming', about: 'What', off: true, err: 'build failed' }] }])
+  expect(offersOf(said)).toEqual([{ id: 'MyFarm', title: 'My Farm', panels: [{ id: 'MyFarm:session', title: 'Farming', about: 'What', off: true, err: 'build failed' }], feeds: [{ id: 'MyFarm:feed:hourly', title: 'Gold' }] }])
+  const many = { addons: [{ id: 'LibDataBroker', title: 'LibDataBroker', all: Array.from({ length: 70 }, (_, i) => ({ id: `LibDataBroker:feed:ldb-x-${i}`, kind: 'feed', title: `${i}` })) }] }
+  expect(offersOf(many)![0]!.feeds).toHaveLength(60)
+  expect([addonOf('A:feed:b'), addonOf('A:b'), isBroker('A:feed:ldb-b-000001'), isBroker('A:feed:b')]).toEqual(['A', 'A', true, false])
   for (const odd of [undefined, null, 3, {}, { addons: {} }]) expect(offersOf(odd)).toBeNull()
 })
 
@@ -141,17 +144,35 @@ test('a panel of another addon in a workspace: its id there, and those in all of
 })
 
 test('what is kept of them between runs is read back, and nothing else', () => {
-  const kept = { off: ['MyBank'], known: [{ id: 'MyBank', title: 'My Bank', panels: [{ id: 'MyBank:stock', title: 'Stock' }] }] }
+  const kept = { off: ['MyBank'], feeds: ['MyFarm:feed:hourly'], known: [{ id: 'MyBank', title: 'My Bank', panels: [{ id: 'MyBank:stock', title: 'Stock' }], feeds: [] }, { id: 'MyFarm', title: 'My Farm', panels: [], feeds: [{ id: 'MyFarm:feed:hourly', title: 'Gold' }] }] }
   expect(extKeptOf(JSON.parse(JSON.stringify(kept)))).toEqual(kept)
-  expect(extKeptOf({ off: ['a/b', 3, 'A', 'A'], known: [3, { id: 'x:y' }] })).toEqual({ off: ['A'], known: [] })
-  expect(extKeptOf(undefined)).toEqual({ off: [], known: [] })
+  expect(extKeptOf({ off: ['a/b', 3, 'A', 'A'], feeds: ['A:p', 'A:feed:x', 'A:feed:x', 4], known: [3, { id: 'x:y' }] })).toEqual({ off: ['A'], feeds: ['A:feed:x'], known: [] })
+  expect(extKeptOf(undefined)).toEqual({ off: [], feeds: [], known: [] })
 })
 
 test('told again whole, a panel that has not changed is the same object', () => {
-  const told = (at: number, held?: true): ExtTold => ({ addons: [], known: true, off: [], open: [], panels: { a: { at: 1, blocks: [] }, b: { at, blocks: [], ...(held && { held }) } } })
+  const told = (at: number, held?: true): ExtTold => ({ addons: [], known: true, off: [], open: [], feeds: [], feedsOpen: false, panels: { a: { at: 1, blocks: [] }, b: { at, blocks: [], ...(held && { held }) } } })
   const before = told(1), next = keptPanels(before, told(2)), fight = keptPanels(next, told(2, true))
   expect(next.panels.a).toBe(before.panels.a)
   expect(next.panels.b).not.toBe(before.panels.b)
   expect([fight.panels.a === before.panels.a, fight.panels.b!.held]).toEqual([true, true])
   expect(keptPanels(null, next)).toBe(next)
+})
+
+test('a feed: its value, note and tone, and lines that are values or two of them; what does not hold is left out', () => {
+  const at = (blocks: unknown[]): ReturnType<typeof feedOf> => feedOf(withMessage({}, { id: 'A:feed:f', r: 1, w: blocks }, 5)['A:feed:f']!)
+  expect(at([{ type: 'feed', value: { money: 5 }, note: 'n', tone: 'good' }, { type: 'lines', lines: ['a', ['b', { seconds: 4 }], ['c'], [1, 2, 3], { odd: 1 }, null] }])).toEqual({ at: 5, blocks: [], feed: { value: { money: 5 }, note: 'n', tone: 'good', lines: ['a', ['b', { seconds: 4 }], [1, 2]] } })
+  expect(at([{ type: 'feed' }]).feed, 'no value now').toEqual({})
+  expect(at([{ type: 'feed', value: 1, tone: 'pink', colour: 'red' }, { type: 'lines', lines: Array(50).fill('x') }]).feed).toEqual({ value: 1, lines: Array(30).fill('x') })
+  expect(at([]).feed).toEqual({})
+  // A text with pictures of the game: words and the numbers of their files, no more than forty.
+  expect(at([{ type: 'feed', value: { said: ['12', 237618, '<img src=x>', 1.5, -3, {}, 'x'.repeat(300)] } }]).feed!.value).toEqual({ said: ['12', 237618, '<img src=x>', 'x'.repeat(200)] })
+  expect(at([{ type: 'feed', value: { said: Array(50).fill(1) } }]).feed!.value).toEqual({ said: Array(40).fill(1) })
+  expect(at([{ type: 'feed', value: { said: [] } }]).feed).toEqual({})
+})
+
+test('whether a workspace has the panel of the feeds', () => {
+  expect(hasFeeds({ spaces: [{ layout: { panels: { map: {} } } }, { layout: { panels: { feeds: {} } } }] })).toBe(true)
+  expect(hasFeeds({ spaces: [{ layout: { panels: { map: {} } } }, { layout: null }] })).toBe(false)
+  expect(hasFeeds(undefined)).toBe(false)
 })

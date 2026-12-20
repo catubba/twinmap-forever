@@ -43,6 +43,7 @@
   import Talents from './Talents.svelte'
   import Web from './Web.svelte'
   import Ext, { isFolded } from './Ext.svelte'
+  import Feeds from './Feeds.svelte'
   import { extOf, keptPanels, layoutId, type ExtTold } from '../../shared/ext'
   import Auction from './Auction.svelte'
   import { besideOf, homeOf, houseFrom, houseNumber, houseOf, type Alert, type Home, type House, type Listing, type PricesTold } from '../../shared/ah'
@@ -112,7 +113,8 @@
   }
   // The panels of other addons (M35, Ext.svelte): what they show, checked by the app; the titles of their tabs; and which are
   // in sight here, for the game to send those and no other. On a phone, which has the first workspaces only, they are a
-  // section of their own: those in the workspaces of the computer, one under the other.
+  // section of their own: those in the workspaces of the computer, one under the other, after the panel Feeds. A feed is
+  // asked of the game while the panel is in sight, and every one there is while the list to choose them from is open.
   let ext = $state.raw<ExtTold | null>(null)
   window.twinmap.onExt((told) => {
     ext = keptPanels(ext, told)
@@ -120,12 +122,16 @@
   const PHONE_SAYS = 15_000 // ms, under LINGER (main/ext.ts)
   const phone = !inApp && !demo
   let onAddons = $state(false)
-  const addonsShown = $derived(phone && onAddons && !!ext?.open.length)
+  const extHere = $derived(!!ext && (ext.open.length > 0 || ext.feedsOpen))
+  const addonsShown = $derived(phone && onAddons && extHere)
+  let choosing = $state(false), feedsFolded = $state(false)
+  const feedsSeen = $derived(phone ? addonsShown && !!ext?.feedsOpen && !feedsFolded : frame.ext.feeds)
+  const feedsWanted = $derived(choosing ? (ext?.addons ?? []).flatMap((a) => a.feeds.map((f) => f.id)) : feedsSeen ? (ext?.feeds ?? []) : [])
   $effect(() => {
     const titles = Object.fromEntries((ext?.addons ?? []).flatMap((a) => a.panels.map((p) => [layoutId(p.id), p.title])))
     untrack(() => nameExt(titles))
   })
-  const inSight = $derived((phone ? (addonsShown ? (ext?.open ?? []).filter((id) => !isFolded(id)) : []) : frame.ext.seen.flatMap((id) => extOf(id) ?? [])).join('\n'))
+  const inSight = $derived([...(phone ? (addonsShown ? (ext?.open ?? []).filter((id) => !isFolded(id)) : []) : frame.ext.seen.flatMap((id) => extOf(id) ?? [])), ...feedsWanted].join('\n'))
   $effect(() => {
     const ids = inSight ? inSight.split('\n') : []
     void window.twinmap.extSight(ids).then((told) => (ext ??= told))
@@ -462,7 +468,7 @@
 {/if}
 
 <!-- The top row is the window's title bar too: it drags the window, a double click maximizes it. -->
-<header class="top" class:editing={frame.editing} class:full={phone && !!ext?.open.length}>
+<header class="top" class:editing={frame.editing} class:full={phone && extHere}>
   {#if onSetup === false}
     <Picker known={characters} {shown} {now} onpick={(key) => (picked = key)} onforget={(key) => void window.twinmap.forgetSheet(key)} />
   {/if}
@@ -502,7 +508,7 @@
           <button class="unspace" title={t('app.layout.deleteSpace')} aria-label="{t('app.layout.deleteSpace')}: {name}" onclick={() => ((sure = adding = false), (deleting = space.id))}><Glyph name="close" size={12} /></button>
         {/if}
       {/each}
-      {#if phone && ext?.open.length}
+      {#if phone && extHere}
         <button class="tab" title={t('app.ext.tab')} aria-label={t('app.ext.tab')} aria-current={addonsShown ? 'page' : undefined} onclick={() => ((onSettings = false), (onAddons = true), edit(false))}><Glyph name="plug" size={18} /><span class="word">{t('app.ext.tab')}</span></button>
       {/if}
       {#if frame.editing}
@@ -608,6 +614,7 @@
 {/snippet}
 {#if addonsShown}
   <main class="addons" in:fade={screen}>
+    {#if ext!.feedsOpen}<Stops id="feeds"><Feeds told={ext!} who={char?.name && firstName(char.name)} {live} seen={feedsSeen} ready={mapReady} folds bind:folded={feedsFolded} bind:choosing onplace={(to) => ((onAddons = false), reach('map'), mapView?.goTo(to))} /></Stops>{/if}
     {#each ext!.open as id (id)}<Stops id="ext" title={titleOf(layoutId(id))}>{@render other(id, true)}</Stops>{/each}
   </main>
 {/if}
@@ -739,6 +746,7 @@
   <div class="sec" use:section={'professions'}><Stops id="professions"><Professions {sheets} {shown} ready={mapReady} onadd={shown ? addToList : undefined} /></Stops></div>
   <div class="sec" use:section={'spellbook'}><Stops id="spellbook"><Spellbook {sheets} {shown} ready={mapReady} /></Stops></div>
   <div class="sec" use:section={'web'}><Stops id="web"><Web kept={setup?.web} ready={!!setup} /></Stops></div>
+  <div class="sec" use:section={'feeds'}>{#if ext && inApp}<Stops id="feeds"><Feeds told={ext} who={char?.name && firstName(char.name)} {live} seen={feedsSeen} ready={mapReady} bind:choosing onplace={(to) => (reach('map'), mapView?.goTo(to))} /></Stops>{/if}</div>
   {#each frame.ext.all as panel (panel)}
     <div class="sec" use:section={panel}>{#if ext}<Stops id="ext" title={titleOf(panel)}>{@render other(extOf(panel)!, frame.ext.seen.includes(panel))}</Stops>{/if}</div>
   {/each}
@@ -1020,6 +1028,7 @@
   }
   .editbar {
     position: absolute;
+    z-index: 2100; /* its menu lies over the workspace, a map included */
     inset: 46px 0 auto;
     height: 40px;
     display: flex;
@@ -1075,12 +1084,12 @@
     top: calc(100% + 6px);
     left: 0;
     z-index: 2100;
+    max-height: calc(100vh - 100px); /* all the panels can be more than the window is high */
+    overflow-y: auto;
   }
   /* A panel of another addon: its name, and under it whose it is and what it is for. */
   .editbar .menu:has(.two) {
     width: 310px;
-    max-height: calc(100vh - 100px);
-    overflow-y: auto;
   }
   .menu .item.two {
     height: auto;

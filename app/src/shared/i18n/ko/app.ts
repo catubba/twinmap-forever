@@ -105,6 +105,14 @@ export default {
     again: '다시 시도',
   },
 
+  feeds: {
+    title: '실시간 정보',
+    choose: '선택',
+    none: '선택한 실시간 정보가 없습니다',
+    noneLine: '실시간 정보는 애드온이 보내는 한 줄짜리 데이터입니다. 예: 시간당 골드, 가방의 빈 칸. {choose} 버튼을 누르십시오.',
+    nobody: '지금은 실시간 정보를 제공하는 애드온이 없습니다.',
+  },
+
   ext: {
     tab: '애드온',
     fromAddons: '내 애드온',
