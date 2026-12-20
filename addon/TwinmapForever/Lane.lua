@@ -63,12 +63,26 @@ local function Line()
   end
 end
 
+-- The addons the player turned off in the app, by folder: { off = { folder, ... } } in the same part. Their panels are not
+-- asked for; their guides (Api.lua) are not followed.
+lane.off = {}
+local offSaid = ""
 ns.receivers.ext = function(value)
   asked = {}
   for id, number in pairs(type(value) == "table" and type(value.open) == "table" and value.open or {}) do
     if type(id) == "string" and ns.Num(number) then asked[id] = number end
   end
   Line()
+  local off, said = {}, {}
+  for _, id in ipairs(type(value) == "table" and type(value.off) == "table" and value.off or {}) do
+    if type(id) == "string" then off[id], said[#said + 1] = true, id end
+  end
+  table.sort(said)
+  said = table.concat(said, "\n")
+  if said ~= offSaid then
+    lane.off, offSaid = off, said
+    if ns.GuideChoose then ns.GuideChoose() end
+  end
 end
 
 -- A panel: id, and build, which gives back its list of blocks, or nothing to leave what is there. The rows of a block have

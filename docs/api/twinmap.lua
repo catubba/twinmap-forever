@@ -109,6 +109,53 @@ function Surface:Remove() end
 ---@field about? string one sentence for the list of feeds
 ---@field read fun(...): { value: TwinmapValue, note?: string|false, tone?: TwinmapTone, lines?: TwinmapValue[] }|nil
 
+---@alias TwinmapLineKind "accept"|"turnin"|"kill"|"collect"|"use"|"talk"|"train"|"vendor"|"go"|"hearth"|"note"
+
+---@class TwinmapGuideLine
+---@field text string
+---@field kind? TwinmapLineKind its sign; "note" when it is none of them
+---@field quest? integer
+---@field done? boolean
+---@field progress? number[] { have, need }
+
+---@class TwinmapGuideStep
+---@field title string
+---@field n? integer the number your window shows; else its place among the steps
+---@field note? string shown on the current step
+---@field why? string why it is not for now
+---@field chapter? string a heading where a chapter starts
+---@field level? number the level the step is for
+---@field lines? TwinmapGuideLine[] up to 30
+---@field place? TwinmapPlace where the step goes
+
+---@class TwinmapGuideOpen
+---@field id string what your addon knows the guide by, 300 characters at most
+---@field title? string
+---@field group? string
+---@field steps TwinmapGuideStep[]|any[] the steps; anything, with `step` in the def
+
+---@class TwinmapGuideLive
+---@field current? integer the n of the step on
+---@field states? ("done"|"skipped"|"current"|"next"|"later")[] one for each step, in the order of steps
+---@field lines? table<integer, { done?: boolean, progress?: number[] }[]> the lines as they stand now, by n, up to 10 steps
+---@field target? { map: integer, x: number, y: number, label?: string, kind?: TwinmapLineKind, quest?: integer } where your arrow points
+---@field id? string the guide it is about
+
+---@class TwinmapGuideDef
+---@field title string the guide's name in Settings
+---@field about? string
+---@field guide fun(): TwinmapGuideOpen|nil the guide the player follows now; nil: none of yours
+---@field live? fun(): TwinmapGuideLive|nil where the player stands now
+---@field step? fun(entry: any): TwinmapGuideStep|nil one step, for a long guide
+---@field guides? fun(): { id: string, title?: string, group?: string, levels?: number[] }[] the guides to choose from
+---@field commands? { prev?: fun(), next?: fun(), skip?: fun(), unskip?: fun(n: integer), complete?: fun(), goto?: fun(n: integer), guide?: fun(id: string) } called after a click of the player in the app
+
+---@class TwinmapGuide: TwinmapSurface
+local Guide = {}
+---nothing or "live": where the player stands moved; "guide": another guide, or its steps; "guides": the list to choose from.
+---@param what? "live"|"guide"|"guides"
+function Guide:Changed(what) end
+
 ---@class TwinmapProvider
 local Provider = {}
 ---@param key string small letters, digits, - and _, 32 at most
@@ -121,6 +168,11 @@ function Provider:Panel(key, def) end
 ---@return TwinmapSurface? feed
 ---@return string? why
 function Provider:Feed(key, def) end
+---@param key string
+---@param def TwinmapGuideDef
+---@return TwinmapGuide? guide
+---@return string? why
+function Provider:Guide(key, def) end
 
 ---@class TwinmapV1
 ---@field version integer goes up with every addition
@@ -131,7 +183,7 @@ local v1 = {}
 ---@return TwinmapProvider? me
 ---@return string? why
 function v1.Register(id, info) end
----@param feature string "panel", "feed"
+---@param feature string "panel", "feed", "guide"
 ---@return boolean
 function v1.Has(feature) end
 ---@return boolean connected the app is listening now

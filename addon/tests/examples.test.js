@@ -11,6 +11,7 @@ const DOCS = path.join(__dirname, '..', '..', 'docs', 'api');
 const EXAMPLES = path.join(DOCS, 'examples');
 const EXAMPLE = path.join(DOCS, 'TwinmapForever_Example');
 const ext = import('../../app/src/shared/ext.ts');
+const guide = import('../../app/src/shared/guide.ts');
 
 // An addon's files run as the game runs them, with its folder and a table of its own as ... .
 function addonCode(folder, title, files) {
@@ -24,15 +25,18 @@ function addonCode(folder, title, files) {
 }
 
 // Every surface the addon offers, opened, built, through the strip and the app's check, twice: as it comes and after a
-// change. Nothing may be refused or left out on the way. Gives the addon and what the app shows of each.
+// change. Nothing may be refused or left out on the way. Gives the addon and what the app shows of each. A guide is not
+// opened: it goes on the sections of the Guide panel, and the app reads it as it reads those of the guide addons.
 async function throughTheApp(code, game = '') {
   const { shownOf, feedOf, isFeed } = await ext;
+  const { guideFrom } = await guide;
   const addon = await load(null, { start: false, before: `${game}\n${code}` });
   addon.fire('PLAYER_ENTERING_WORLD');
   addon.run(6);
   const offered = addon.app.look().sections.ext.addons.flatMap((a) => a.all);
-  const open = offered.filter((s) => !s.off).map((s) => s.id);
-  assert.ok(open.length > 0, 'something is offered');
+  const guides = offered.filter((s) => s.kind === 'guide' && !s.off).map((s) => s.id);
+  const open = offered.filter((s) => !s.off && s.kind !== 'guide').map((s) => s.id);
+  assert.ok(open.length + guides.length > 0, 'something is offered');
   addon.lua(`(...).receivers.ext({ open = { ${open.map((id) => `[${JSON.stringify(id)}] = 1`).join(', ')} } })`);
   const shown = {};
   for (const round of ['first', 'after a change']) {
@@ -53,6 +57,14 @@ async function throughTheApp(code, game = '') {
         assert.deepEqual(blocks, held.blocks, `${id}: the app shows all of it (${round})`);
         shown[id] = blocks;
       }
+    }
+    if (guides.length) {
+      const { guide: sent, guidelive: live, guides: list } = app.sections;
+      const read = guideFrom(sent, live, list);
+      assert.equal(read?.kind, 'guide', `the guide is there (${round})`);
+      assert.equal(read.steps.length, sent.steps.length, `the app shows every step (${round})`);
+      if (live?.st) assert.equal(live.st.length, read.steps.length, `a state for every step (${round})`);
+      shown.guide = read;
     }
   }
   const report = addon.report();
@@ -80,7 +92,7 @@ test('the example of the six blocks draws the fallback in place of a type it doe
   assert.equal(blocks.at(-1).text, 'Drawn instead of a block of a later version.');
 });
 
-test('the example addon offers two panels and a feed, and its slash command moves them', async () => {
+test('the example addon offers two panels, a feed and a guide, and its slash command moves them', async () => {
   const toc = fs.readFileSync(path.join(EXAMPLE, 'TwinmapForever_Example.toc'), 'utf8');
   const title = /^## Title: (.*)$/m.exec(toc)[1].trim();
   const files = toc.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((f) => path.join(EXAMPLE, f.trim()));
@@ -92,13 +104,16 @@ test('the example addon offers two panels and a feed, and its slash command move
     ['TwinmapForever_Example:session', undefined],
     ['TwinmapForever_Example:pockets', 'Only rogues pick pockets.'],
     ['TwinmapForever_Example:feed:gold-hour', undefined],
+    ['TwinmapForever_Example:guide:first-aid', undefined],
   ]);
+  assert.equal(mage.shown.guide.title, 'First Aid 1-115');
+  assert.equal(mage.shown.guide.current, 1);
   assert.deepEqual(mage.shown['TwinmapForever_Example:session'], [], 'empty until something happens');
 
   const rogue = await throughTheApp(code, 'GAME.class, GAME.money = "ROGUE", 4000');
   assert.ok(rogue.offered.every((s) => !s.off));
   const { addon } = rogue;
-  for (const what of ['loot', 'loot', 'loot', 'kill', 'kill', 'pick']) addon.slash(`/twexample ${what}`);
+  for (const what of ['loot', 'loot', 'loot', 'kill', 'kill', 'pick', 'step']) addon.slash(`/twexample ${what}`);
   addon.lua('GAME.money = 9000');
   addon.fire('PLAYER_MONEY');
   addon.run(30);
@@ -109,5 +124,10 @@ test('the example addon offers two panels and a feed, and its slash command move
   assert.equal(session[5].rows.length, 2);
   assert.equal(shownOf(app.held['TwinmapForever_Example:pockets']).blocks[1].rows.length, 1);
   assert.equal(feedOf(app.held['TwinmapForever_Example:feed:gold-hour']).feed.value.per, 'hour');
+  const { guideFrom } = await guide, aid = guideFrom(app.sections.guide, app.sections.guidelive, app.sections.guides);
+  assert.deepEqual([aid.current, aid.done, aid.steps[1].lines[0].count?.[1]], [2, 1, 40], 'on the second step, the cloth counted');
+  addon.lua('(...).receivers.guidecmd({ t = 1, c = "goto", g = "first-aid-1-115", n = 4 })');
+  addon.run(3);
+  assert.equal(guideFrom(addon.app.look().sections.guide, addon.app.sections.guidelive).current, 4, "the Guide panel's click on a step");
   assert.doesNotMatch(addon.report(), /refused|^ {4}/m);
 });

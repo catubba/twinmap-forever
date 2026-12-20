@@ -1,8 +1,11 @@
--- Example for Twinmap: every part of TwinmapAPI.v1 in one small addon. Two panels and a feed of a farming session.
+-- Example for Twinmap: every part of TwinmapAPI.v1 in one small addon. Two panels and a feed of a farming session, and
+-- a guide of a profession.
 --
 -- Put this folder in Interface\AddOns, log in with the Twinmap app open, then in the app:
--- Edit layout > Add panel > "Farming session" and "Pickpocketed"; the feed is in the Feeds panel, under Choose.
--- The data is made up: /twexample loot, /twexample kill, /twexample pick and /twexample clear move it.
+-- Edit layout > Add panel > "Farming session" and "Pickpocketed"; the feed is in the Feeds panel, under Choose; the guide
+-- is in the Guide panel.
+-- The data and the places are made up: /twexample loot, /twexample kill, /twexample pick, /twexample step and
+-- /twexample clear move it.
 -- docs/api.md says what each part does.
 local folder = ...
 
@@ -149,11 +152,66 @@ local feed = api.Has("feed") and me:Feed("gold-hour", {
   end,
 })
 
+---------------------------------------------------------------------------
+-- A guide: the steps of a profession, in the Guide panel
+---------------------------------------------------------------------------
+
+local TRAINER = { map = 1429, x = 0.43, y = 0.66 }
+local AID = {
+  { title = "Learn First Aid", note = "From the first aid trainer.", place = TRAINER,
+    lines = { { kind = "train", text = "Apprentice First Aid" } } },
+  { title = "Linen Bandage to 40", chapter = "Apprentice", cloth = 40,
+    lines = { { kind = "collect", text = "Linen Cloth" }, { kind = "use", text = "Make Linen Bandages" } } },
+  { title = "Heavy Linen Bandage to 75", cloth = 60,
+    lines = { { kind = "collect", text = "Linen Cloth" }, { kind = "use", text = "Make Heavy Linen Bandages" } } },
+  { title = "Train Journeyman First Aid", chapter = "Journeyman", level = 10, place = TRAINER,
+    lines = { { kind = "train", text = "Journeyman First Aid" } } },
+  { title = "Wool Bandage to 115", lines = { { kind = "collect", text = "Wool Cloth" }, { kind = "use", text = "Make Wool Bandages" } } },
+}
+local onStep = 1
+local function Cloth() return loot[2589] and loot[2589].count or 0 end
+
+local aid
+local function Go(n)
+  onStep = math.max(1, math.min(#AID, n))
+  aid:Changed() -- the step moved
+end
+
+aid = api.Has("guide") and me:Guide("first-aid", {
+  title = "First Aid",
+  about = "First Aid from 1 to 115, step by step.",
+  -- The whole guide: read when it opens and when you say it changed, Changed("guide"). nil: the player follows none.
+  guide = function()
+    local steps = {}
+    for i, s in ipairs(AID) do
+      steps[i] = { title = s.title, note = s.note, chapter = s.chapter, level = s.level, place = s.place, lines = s.lines }
+    end
+    return { id = "first-aid-1-115", title = "First Aid 1-115", group = "Professions", steps = steps }
+  end,
+  -- Where the player stands: read when you say so, Changed().
+  live = function()
+    local states, lines, s = {}, {}, AID[onStep]
+    for i = 1, #AID do states[i] = i < onStep and "done" or i == onStep and "current" or "next" end
+    if s.cloth then -- the cloth counted from what dropped, as the lines of the step on stand
+      lines[onStep] = { { progress = { math.min(Cloth(), s.cloth), s.cloth }, done = Cloth() >= s.cloth }, {} }
+    end
+    return { current = onStep, states = states, lines = lines,
+      target = s.place and { map = s.place.map, x = s.place.x, y = s.place.y, label = "First aid trainer", kind = "train" } }
+  end,
+  -- The Guide panel's buttons and a click on a step: always the player's, a few seconds later.
+  commands = {
+    prev = function() Go(onStep - 1) end,
+    next = function() Go(onStep + 1) end,
+    ["goto"] = function(n) Go(n) end,
+  },
+})
+
 -- Whenever the data moves: Changed() costs nothing, Twinmap builds when the panel is open and there is room.
 local function Moved()
   session:Changed()
   picked:Changed()
   if feed then feed:Changed() end
+  if aid then aid:Changed() end
 end
 
 ---------------------------------------------------------------------------
@@ -201,11 +259,12 @@ SlashCmdList.TWEXAMPLE = function(what)
   if what == "loot" then Loot()
   elseif what == "kill" then Kill()
   elseif what == "pick" then Pick()
+  elseif what == "step" then onStep = onStep % #AID + 1
   elseif what == "clear" then
-    loot, order, kills, pockets, killed, bags.used = {}, {}, {}, {}, 0, 9
+    loot, order, kills, pockets, killed, bags.used, onStep = {}, {}, {}, {}, 0, 9, 1
     started, money = GetTime(), GetMoney()
   else
-    return print("/twexample loot, kill, pick or clear")
+    return print("/twexample loot, kill, pick, step or clear")
   end
   Moved()
 end

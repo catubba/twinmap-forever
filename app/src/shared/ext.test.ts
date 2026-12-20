@@ -176,3 +176,16 @@ test('whether a workspace has the panel of the feeds', () => {
   expect(hasFeeds({ spaces: [{ layout: { panels: { map: {} } } }, { layout: null }] })).toBe(false)
   expect(hasFeeds(undefined)).toBe(false)
 })
+
+test("an addon's guides are offered beside its panels and feeds and kept between runs; the addons turned off are told to the game", () => {
+  const said = { addons: [{ id: 'Herbs', title: 'Herbs', all: [{ id: 'Herbs:guide:main', kind: 'guide', title: 'Herbalism', err: 'guide failed: x' }, { id: 'Herbs:main', kind: 'guide', title: 'Not the id of a guide' }, { id: 'Other:guide:x', kind: 'guide', title: 'Not mine' }] }] }
+  expect(offersOf(said)).toEqual([{ id: 'Herbs', title: 'Herbs', panels: [], feeds: [], guides: [{ id: 'Herbs:guide:main', title: 'Herbalism', err: 'guide failed: x' }] }])
+  const kept = { off: ['Herbs'], feeds: [], known: [{ id: 'Herbs', title: 'Herbs', panels: [], feeds: [], guides: [{ id: 'Herbs:guide:main', title: 'Herbalism' }] }] }
+  expect(extKeptOf(JSON.parse(JSON.stringify(kept)))).toEqual(kept)
+  const ask = extAsks()
+  expect(ask([], {}, 0, [])).toBeNull()
+  expect(ask([], {}, 0, ['B', 'A'])).toEqual({ open: {}, off: ['A', 'B'] })
+  expect(ask([], {}, 1, ['A', 'B'])).toBeNull()
+  expect(ask(['x'], {}, 2, ['A', 'B'])).toEqual({ open: { x: 1 }, off: ['A', 'B'] })
+  expect(ask(['x'], {}, 3), 'all on again').toEqual({ open: { x: 1 } })
+})
