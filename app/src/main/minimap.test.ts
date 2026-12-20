@@ -2,11 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
-import { expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Far, Position } from '../shared/game'
 import { MIDDLE_YARDS, type Piece } from '../shared/inside'
 import { levelsOf, locate, noMinimap, viewHolds, widthsOf, type Box, type Mosaic } from '../shared/minimap'
 import { groundsOf, locateAlone, mosaicOfGround, mosaicOfPieces, mosaicsOf, roomsAlone, startInside } from './minimap'
+
+// The times here are told to look(), which adds how long it really took: on a slow computer a look would end after the next one is due.
+beforeEach(() => void vi.spyOn(performance, 'now').mockReturnValue(0))
+afterEach(() => void vi.restoreAllMocks())
 
 test('outside dungeons and raids the screen is never read', () => {
   const inside = startInside(() => 'C:\nowhere')
