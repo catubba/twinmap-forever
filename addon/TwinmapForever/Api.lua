@@ -31,7 +31,7 @@ local STEP = 20             -- rows read in one frame
 local TOLD = 20             -- different problems kept of one build
 
 local FEATURES = { panel = true, feed = true, guide = true, marks = true }
-local v1 = { version = 2 } -- 2: guides and marks. No v1.experimental: there is nothing on trial
+local v1 = { version = 1 } -- no v1.experimental: there is nothing on trial
 
 ---------------------------------------------------------------------------
 -- Texts
