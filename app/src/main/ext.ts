@@ -1,7 +1,7 @@
 // The panels of other addons (TwinmapAPI.v1), on the main process's side: what came off the strip is checked (shared/ext.ts)
 // and told to the window and the phones, which say which panels they have in sight; those are asked of the game, and no
 // other. So are the feeds, which the player chooses one by one. What an addon sends goes nowhere else: not in the record, not in what is sent for Help improve or the app's health.
-import { addonOf, extAsks, feedOf, isFeed, offersOf, shownOf, type ExtAddon, type ExtKept, type ExtPanel, type ExtShown, type ExtTold } from '../shared/ext'
+import { addonOf, extAsks, feedOf, isFeed, offersOf, shownOf, type ExtAddon, type ExtAsk, type ExtKept, type ExtPanel, type ExtShown, type ExtTold } from '../shared/ext'
 import type { GameState } from '../shared/game'
 
 // The addon tells what the others offer 5 s after its interface started, and nothing when there are none: heard for this
@@ -23,7 +23,7 @@ interface Host {
   feedsOpen: () => boolean
   tell: (told: ExtTold) => void
   /** Sends the part "ext" to the game; false while there is no way to it. */
-  ask: (part: { open: Record<string, number> }) => boolean
+  ask: (part: ExtAsk) => boolean
 }
 
 export interface Ext {
@@ -42,7 +42,7 @@ export interface Ext {
   flush: () => void
 }
 
-const ids = (all: ExtAddon[]): string => all.map((a) => `${a.id} ${[...a.panels, ...a.feeds].map((p) => p.id).sort().join(' ')}`).sort().join('\n')
+const ids = (all: ExtAddon[]): string => all.map((a) => `${a.id} ${[...a.panels, ...a.feeds, ...(a.guides ?? [])].map((p) => p.id).sort().join(' ')}`).sort().join('\n')
 
 export function startExt(host: Host): Ext {
   const { off: turned, feeds: chosen, known: before } = host.kept()
@@ -52,7 +52,7 @@ export function startExt(host: Host): Ext {
   let state: GameState | null = null, seen: unknown[] = []
   let inSight: string[] = []
   const until = new Map<string, number>()
-  let asks = extAsks(), waiting: { open: Record<string, number> } | null = null, askedAt = -Infinity
+  let asks = extAsks(), waiting: ExtAsk | null = null, askedAt = -Infinity
   // A panel is checked once for each time it comes.
   const checked = new WeakMap<ExtPanel, ExtShown>()
   let told: ExtTold = { addons: known, known: false, off, open: host.open(), feeds, feedsOpen: host.feedsOpen(), panels: {} }
@@ -65,7 +65,7 @@ export function startExt(host: Host): Ext {
   // What is kept of an addon: the names of its panels, and of its feeds those chosen, the ones it does not offer now too.
   const names = (a: ExtAddon): ExtAddon => {
     const name = ({ id, title }: { id: string; title: string }): { id: string; title: string } => ({ id, title })
-    return { id: a.id, title: a.title, panels: a.panels.map(name), feeds: [...a.feeds, ...away(a)].filter((f) => feeds.includes(f.id)).map(name) }
+    return { id: a.id, title: a.title, panels: a.panels.map(name), feeds: [...a.feeds, ...away(a)].filter((f) => feeds.includes(f.id)).map(name), ...(a.guides && { guides: a.guides.map(name) }) }
   }
   const away = (a: ExtAddon): ExtAddon['feeds'] => (known.find((k) => k.id === a.id)?.feeds ?? []).filter((f) => feeds.includes(f.id) && !a.feeds.some((now) => now.id === f.id))
 
@@ -103,7 +103,7 @@ export function startExt(host: Host): Ext {
     askedAt = now
     for (const [id, end] of until) if (end <= now) until.delete(id)
     const wanted = [...new Set([...inSight, ...until.keys()])].filter((id) => !off.includes(addonOf(id)))
-    waiting = asks(wanted, state?.ext ?? {}, now) ?? waiting
+    waiting = asks(wanted, state?.ext ?? {}, now, off) ?? waiting
     if (waiting && host.ask(waiting)) waiting = null
   }
 

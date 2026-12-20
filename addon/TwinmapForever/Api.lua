@@ -21,12 +21,13 @@ local lane = ns.Lane
 local LABEL, NOTE, TEXT, KEY = 60, 200, 600, 40        -- characters
 local BLOCKS, ROWS, COLUMNS, ITEMS, LINES = 30, 200, 8, 12, 12
 local BYTES = 24000                                    -- a panel
-local PANELS, FEEDS = 8, 8                             -- an addon
+local PANELS, FEEDS, GUIDES = 8, 8, 4                  -- an addon
+local STEPS, STEP_LINES, AHEAD, CHOICES, ID = 1000, 30, 10, 1000, 300 -- a guide: steps, lines a step, steps with lines in live(), guides to choose from, characters of an id
 local FAST, SLOWEST = 5, 60 -- milliseconds a second a build may take: one that takes more waits longer for the next, up to so many seconds
 local STEP = 20             -- rows read in one frame
 local TOLD = 20             -- different problems kept of one build
 
-local FEATURES = { panel = true, feed = true }
+local FEATURES = { panel = true, feed = true, guide = true }
 local v1 = { version = 1 } -- no v1.experimental: there is nothing on trial
 
 ---------------------------------------------------------------------------
@@ -315,6 +316,128 @@ local PANEL_DEF = Shape("title!", Title, "build!", Func, "about", Note, "empty",
 local FEED_DEF = Shape("title!", Title, "read!", Func, "about", Note)
 local INFO = Shape("title", Title)
 
+-- A guide (Guide.lua sends it, on sections of its own). An id is given back as it is with the commands: not made plain,
+-- only no signs of control.
+local function GuideId(v)
+  if Finite(v) then v = tostring(v) end
+  if IsSecret(v) or type(v) ~= "string" or v == "" or #v > ID or v:find("%c") then return end
+  return v
+end
+local function Pair(v)
+  if not Table(v) then return end
+  local a, b = Finite(v[1]), Finite(v[2])
+  if a and b then return { a, b } end
+end
+local function Unit(v)
+  v = Finite(v)
+  if v and v >= 0 and v <= 1 then return v end
+end
+local function Raw(v) if List(v) then return v end end
+local LINE_KIND = One("accept", "turnin", "kill", "collect", "use", "talk", "train", "vendor", "go", "hearth", "note")
+local STATES = { done = "d", skipped = "s", current = "c", next = "n", later = "x" }
+local GUIDE_LINE = Shape("text!", Note, "kind", LINE_KIND, "quest", Whole, "done", Yes, "progress", Pair)
+local GUIDE_STEP = Shape("title!", Note, "n", Whole, "note", Said(TEXT), "why", Note, "chapter", Said(100), "level", Finite,
+  "lines", Tables("lines", STEP_LINES, GUIDE_LINE), "place", Place)
+local GUIDE_HEAD = Shape("id!", GuideId, "title", Note, "group", Said(100), "steps!", Raw)
+local TARGET = Shape("map!", Whole, "x!", Unit, "y!", Unit, "label", Note, "kind", LINE_KIND, "quest", Whole)
+local NOW = Shape("done", Yes, "progress", Pair)
+local function States(v, c)
+  if not List(v) then return end
+  local out = {}
+  for i = 1, math.min(#v, STEPS) do
+    local word = v[i]
+    out[i] = not IsSecret(word) and STATES[word] or "n"
+    if out[i] == "n" and word ~= "next" then Say(c, "states: " .. i .. " is not a state, taken as next") end
+  end
+  return out
+end
+-- The lines of a few steps as they stand now, by the n of their step: { [n] = { { done, progress }, ... } }.
+local function Standing(v, c)
+  if not Table(v) then return end
+  local out, n = {}, 0
+  for step, lines in next, v do
+    n = n + 1
+    if n > AHEAD then Say(c, ("lines: of %d steps at most"):format(AHEAD)) break end
+    local row = { Whole(step) }
+    if not row[1] or not List(lines) then Say(c, "lines: " .. (Key(step) or "?") .. " is not right, left out")
+    else
+      for i = 1, math.min(#lines, STEP_LINES) do
+        local held = Fields(lines[i], NOW, c) or {}
+        local p = held.progress
+        row[i + 1] = p and { held.done and 1 or 0, p[1], p[2] } or { held.done and 1 or 0 }
+      end
+      out[#out + 1] = row
+    end
+  end
+  return out
+end
+local GUIDE_LIVE = Shape("id", GuideId, "current", Whole, "states", States, "lines", Standing,
+  "target", function(v, c) return Fields(v, TARGET, c) end)
+local CHOICE = Shape("id!", GuideId, "title", Note, "group", Said(100), "levels", Pair)
+local COMMANDS = Shape("prev", Func, "next", Func, "skip", Func, "unskip", Func, "complete", Func, "goto", Func, "guide", Func)
+local GUIDE_DEF = Shape("title!", Title, "guide!", Func, "step", Func, "live", Func, "guides", Func,
+  "commands", function(v, c)
+    c.path = "commands: "
+    local out = Fields(v, COMMANDS, c)
+    c.path = ""
+    return out
+  end, "about", Note)
+
+-- What a guide addon gives, read and made into what goes to the app (the sections of Guide.lua, as M14 made them): the
+-- same for an addon of the API and for Twinmap's own readers of the guide addons. Each gives nil and its problems when
+-- nothing holds. They never yield.
+local function Read(shape, v, at)
+  local c = NewReading()
+  c.at = at
+  local ok, held = pcall(Fields, v, shape, c)
+  if not ok then held = nil Say(c, "it cannot be read") end
+  return held, Problems(c)
+end
+local function Wire(line)
+  return { k = line.kind or "note", t = line.text, q = line.quest, d = line.done and 1 or nil, c = line.progress }
+end
+ns.GuideRead = {
+  -- The guide open: { id, title, group, steps = the list as given }.
+  head = function(v) return Read(GUIDE_HEAD, v) end,
+  -- A step, n by default its place among the steps.
+  step = function(v, place)
+    local held, problems = Read(GUIDE_STEP, v, "step " .. place)
+    if not held then return nil, problems end
+    local lines = held.lines and {}
+    for i, line in ipairs(held.lines or {}) do lines[i] = Wire(line) end
+    local at = held.place
+    return { n = held.n or place, title = held.title, note = held.note, why = held.why, ch = held.chapter, lv = held.level,
+      lines = lines, at = at and { m = at.map, x = at.x, y = at.y } }, problems
+  end,
+  -- Where the guide stands now. places: the place among those given of each step sent, in order, for the states.
+  live = function(v, places)
+    local held, problems = Read(GUIDE_LIVE, v, "live")
+    if not held then return nil, problems end
+    local out, st, t = { id = held.id, cur = held.current, ln = held.lines }, held.states, held.target
+    if st and places then
+      local letters = {}
+      for i, place in ipairs(places) do letters[i] = st[place] or "n" end
+      out.st = table.concat(letters)
+    end
+    if t then out.target = { m = t.map, x = t.x * 100, y = t.y * 100, label = t.label, k = t.kind, q = t.quest } end
+    return out, problems
+  end,
+  -- The guides to choose from.
+  list = function(v)
+    if not List(v) then return nil, { "guides gave no list" } end
+    local c, out = NewReading(), {}
+    for i = 1, math.min(#v, CHOICES) do
+      c.at = "guide " .. i
+      local ok, held = pcall(Fields, v[i], CHOICE, c)
+      if ok and held then
+        local levels = held.levels or {}
+        out[#out + 1] = { id = held.id, title = held.title or held.id, group = held.group, lo = levels[1], hi = levels[2] }
+      end
+    end
+    return out, Problems(c)
+  end,
+}
+
 -- A type added after the first version has since, the version of the app that draws it: an older app gets the fallback.
 local function Draws(shape)
   if not shape or not shape.since then return shape ~= nil end
@@ -486,47 +609,96 @@ local function AddOn(id)
   return true, Label(title)
 end
 
+-- A new panel, feed or guide of an addon: the def read, or nil and why.
+local function Fresh(p, kind, most, shape, key, def)
+  if IsSecret(key) or type(key) ~= "string" or #key > 32 or not key:find("^[a-z0-9_-]+$") then
+    return No("the key is small letters, digits, - and _, 32 at most", p)
+  end
+  local n = 0
+  for _, s in ipairs(p.all) do
+    if s.kind == kind then
+      n = n + 1
+      if s.key == key then return No("this addon has a " .. kind .. " called " .. key .. " already", p) end
+    end
+  end
+  if n >= most then return No(("an addon has %d %ss at most"):format(most, kind), p) end
+  local held, why, notes = ReadNow(def, shape)
+  if not held then return No(kind .. " " .. key .. ": " .. why, p) end
+  return held, notes
+end
+
+-- What every surface gives back. changed(what), shown() and gone() are the surface's own.
+local function Handle(p, s, changed, shown, gone)
+  local out = {}
+  function out.Changed(_, what) changed(what) end
+  function out.SetTitle(_, title)
+    local c = NewReading()
+    title = Title(title, c)
+    if not title then return No(s.kind .. " " .. s.key .. ": " .. (c.order[1] or "a title is a text"), p) end
+    s.title = title
+    return true
+  end
+  function out.SetAvailable(_, on, reason)
+    s.available = not IsSecret(on) and on and true or false
+    s.off = not s.available and (Note(reason) or true) or nil
+    changed("available")
+  end
+  function out.IsShown() return not s.gone and shown() and ns.AppRuns() == true end
+  function out.Remove()
+    if s.gone then return end
+    s.gone = true
+    gone()
+    for i, other in ipairs(p.all) do if other == s then table.remove(p.all, i) break end end
+  end
+  return out
+end
+
 local function Surface(p, kind, most, shape, calls, read)
   return function(_, key, def)
-    if IsSecret(key) or type(key) ~= "string" or #key > 32 or not key:find("^[a-z0-9_-]+$") then
-      return No("the key is small letters, digits, - and _, 32 at most", p)
-    end
-    local n = 0
-    for _, s in ipairs(p.all) do
-      if s.kind == kind then
-        n = n + 1
-        if s.key == key then return No("this addon has a " .. kind .. " called " .. key .. " already", p) end
-      end
-    end
-    if n >= most then return No(("an addon has %d %ss at most"):format(most, kind), p) end
-    local held, why, notes = ReadNow(def, shape)
-    if not held then return No(kind .. " " .. key .. ": " .. why, p) end
-
+    local held, notes = Fresh(p, kind, most, shape, key, def)
+    if not held then return nil, notes end
     local s = New(p.id, kind, key, held, calls, read, notes)
     p.all[#p.all + 1] = s
+    return Handle(p, s, function() lane.Changed(s.lane) end, function() return lane.IsOpen(s.lane) end, function() lane.Remove(s.id) end)
+  end
+end
 
-    local out = {}
-    function out.Changed() lane.Changed(s.lane) end
-    function out.SetTitle(_, title)
-      local c = NewReading()
-      title = Title(title, c)
-      if not title then return No(kind .. " " .. key .. ": " .. (c.order[1] or "a title is a text"), p) end
-      s.title = title
-      return true
+-- A guide goes to the Guide panel the way the guides of the addons Twinmap reads by itself go (Guide.lua): not on the
+-- lane, on sections of its own. The addon's functions are fenced in; the first error stays until guide() works again.
+local function GuideSurface(p)
+  return function(_, key, def)
+    local held, notes = Fresh(p, "guide", GUIDES, GUIDE_DEF, key, def)
+    if not held then return nil, notes end
+    local s = { id = p.id .. ":guide:" .. key, key = key, kind = "guide", title = held.title, about = held.about, available = true,
+      notes = notes, problems = {}, name = p.title, public = true }
+    local function Fenced(fn, name)
+      return fn and function(...)
+        local ok, got = Call(fn, ...)
+        if not ok then
+          s.err = s.err or name .. " failed: " .. got
+          return nil
+        end
+        if name == "guide" then s.err = nil end
+        return got
+      end
     end
-    function out.SetAvailable(_, on, reason)
-      s.available = not IsSecret(on) and on and true or false
-      s.off = not s.available and (Note(reason) or true) or nil
-      if s.available then lane.Changed(s.lane) end
+    s.guide, s.step, s.live, s.guides = Fenced(held.guide, "guide"), Fenced(held.step, "step"), Fenced(held.live, "live"), Fenced(held.guides, "guides")
+    if held.commands then
+      s.commands = {}
+      for c, fn in pairs(held.commands) do s.commands[c] = Fenced(fn, c) end
     end
-    function out.IsShown() return not s.gone and lane.IsOpen(s.lane) and ns.AppRuns() == true end
-    function out.Remove()
-      if s.gone then return end
-      s.gone = true
-      lane.Remove(s.id)
-      for i, other in ipairs(p.all) do if other == s then table.remove(p.all, i) break end end
-    end
-    return out
+    function s.present() return s.available and not s.gone and not lane.off[p.id] end
+    function s.watch(changed) s.changed = changed end
+    p.all[#p.all + 1] = s
+    ns.GuideAdd(s)
+    return Handle(p, s, function(what)
+      if what == nil or what == "live" or what == "guides" then
+        if s.changed then s.changed(what or "live") end
+      else -- another guide, or it is there or not now: which guide is followed is looked at again
+        if s.changed then s.changed("guide") end
+        ns.GuideChoose()
+      end
+    end, function() return ns.GuideFollowed(s) end, function() ns.GuideRemove(s) end)
   end
 end
 
@@ -551,6 +723,7 @@ function v1.Register(id, info)
   return {
     Panel = Surface(p, "panel", PANELS, PANEL_DEF, "build", ReadBlocks),
     Feed = Surface(p, "feed", FEEDS, FEED_DEF, "read", ReadFeed),
+    Guide = GuideSurface(p),
   }
 end
 
@@ -664,10 +837,15 @@ function ns.ApiReport()
     if p.problem then Line("  refused: " .. p.problem) end
     for _, s in ipairs(p.all) do
       local l = s.lane
-      Line(("  %s %s, \"%s\": %s, %d bytes in %d messages, built %d times, %.1f ms the last%s"):format(s.kind, s.key, s.title,
-        s.off and "not available" or lane.IsOpen(l) and "open" or "not open", l.bytes or 0, l.messages or 0, s.builds, s.took or 0,
-        s.every > 1 and (", now every %d s at most"):format(math.ceil(s.every)) or ""))
-      for _, notes in ipairs({ s.notes, s.problems }) do
+      if s.kind == "guide" then
+        Line(("  guide %s, \"%s\": %s%s"):format(s.key, s.title, s.off and "not available" or lane.off[p.id] and "turned off in the app"
+          or ns.GuideFollowed(s) and "followed" or "not followed", s.err and ", " .. s.err or ""))
+      else
+        Line(("  %s %s, \"%s\": %s, %d bytes in %d messages, built %d times, %.1f ms the last%s"):format(s.kind, s.key, s.title,
+          s.off and "not available" or lane.IsOpen(l) and "open" or "not open", l.bytes or 0, l.messages or 0, s.builds, s.took or 0,
+          s.every > 1 and (", now every %d s at most"):format(math.ceil(s.every)) or ""))
+      end
+      for _, notes in ipairs({ s.notes, s.problems, s.liveProblems }) do
         for _, what in ipairs(notes) do Line("    " .. what) end
       end
     end

@@ -50,12 +50,13 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | | |
 |---|---|
 | `api.version` | A number that goes up with every addition. |
-| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, and what later versions add. Better than comparing versions. |
+| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, and what later versions add. Better than comparing versions. |
 | `api.Register(id, info)` | Your addon, once. `id` is its folder's name, as the game knows it. `info` is optional: `title` (else the one of your `.toc`). |
 | `api.IsConnected()` | Whether the Twinmap app is listening now. You do not need it to use panels. |
 | `api.On("link", fn)` | Calls `fn(connected)` when that changes. Gives back a function that stops it. |
 | `me:Panel(key, def)` | A panel. `key`: small letters, digits, `-` and `_`, 32 at most. Never change it: the player's layout knows the panel by it. |
 | `me:Feed(key, def)` | One line of live data. |
+| `me:Guide(key, def)` | A guide in Twinmap's Guide panel: the steps of a profession, a route, a quest line. |
 
 Everything that can fail gives back `nil` and a sentence that says why. Nothing raises an error.
 
@@ -83,6 +84,52 @@ Everything that can fail gives back `nil` and a sentence that says why. Nothing 
 `def` has `title`, `read` and, if you like, `about`. `read` gives back a table: `value` (below), and if you like `note`, `tone` and `lines`, a list of up to 12 values shown when the player asks for more. `Changed()`, `SetTitle`, `SetAvailable`, `IsShown` and `Remove` as for a panel.
 
 The player picks the feeds to see in the Feeds panel, under Choose; until then a feed is not read. If your addon already has a LibDataBroker data source, Twinmap reads that one and you need nothing here. Once you register a feed of your own, your LibDataBroker objects are no longer offered: yours are the ones you mean for Twinmap.
+
+### A guide
+
+The Guide panel shows the guide the player follows, one at a time: its steps beside the map, the current one whole, and the places of the next ones on the map. Twinmap already reads the guides of Polestar, RestedXP, Guidelime and five more addons by itself, through this same surface. While the player follows a guide of yours, yours is the one shown.
+
+| In `def` | |
+|---|---|
+| `title` | Must be there. The guide's name in Settings. |
+| `guide` | Must be there. Gives back the guide the player follows now, or `nil` when they follow none of yours. |
+| `live` | Gives back where the player stands now. Without it no step is the current one. |
+| `step` | For a long guide: give `steps` as a list of anything, and `step(entry)` gives back each step. Twinmap reads a few steps a frame. |
+| `guides` | The guides to choose from, for the menu at the top of the panel. Shown only with `commands.guide`. |
+| `commands` | What the panel's buttons do: `prev`, `next`, `skip`, `unskip(n)`, `complete`, `goto(n)` (a click on a step), `guide(id)` (a guide picked in the menu). Only those you give are shown. |
+| `about` | One sentence for Settings. |
+
+`guide` gives back `{ id, title, group, steps }`: **`id`**, what your addon knows the guide by, up to 300 characters; `title` and `group` ("Professions"), shown at the top; **`steps`**, the list of steps. A step:
+
+| | |
+|---|---|
+| **`title`** | What to do. |
+| `n` | The number your window shows. Else its place in the list. Different for each step. |
+| `note` | A line under it, shown on the current step. |
+| `why` | Why it is not for now: "From level 10." |
+| `chapter` | A heading above the step where a chapter starts. |
+| `level` | The level the step is for. |
+| `lines` | Up to 30 of { **`text`**, `kind`, `quest`, `done`, `progress` }. `kind` gives the line its sign: `"accept"`, `"turnin"`, `"kill"`, `"collect"`, `"use"`, `"talk"`, `"train"`, `"vendor"`, `"go"`, `"hearth"` or `"note"`. `progress`: `{ 3, 20 }`. |
+| `place` | Where the step goes, as in a row of a list. The map shows it. |
+
+`live` gives back `{ current, states, lines, target, id }`, all of them optional:
+
+| | |
+|---|---|
+| `current` | The `n` of the step the player is on. |
+| `states` | One for each step, in the order of `steps`: `"done"`, `"skipped"`, `"current"`, `"next"` or `"later"` (not for now). |
+| `lines` | The lines of a few steps as they stand now, by `n`: `{ [12] = { { done = true }, { progress = { 3, 20 } } } }`, one for each line of the step. Up to 10 steps: the current one and the next. |
+| `target` | Where your arrow points: `{ map, x, y }` as a `place`, and `label`, `kind`, `quest`. |
+| `id` | The guide it is about, when it may be another than the one `guide` gave last. |
+
+| Then | |
+|---|---|
+| `guide:Changed()` | The player moved: `live` is read again within half a second. |
+| `guide:Changed("guide")` | Another guide, or its steps changed: all of it is read again. `"guides"`: the list to choose from. |
+| `guide:SetTitle(text)`, `guide:SetAvailable(on, why)`, `guide:Remove()` | As for a panel. A guide not available is not followed. |
+| `guide:IsShown()` | Whether it is the guide the panel follows, with the app listening. |
+
+Without a word from you, `live` is read again every 15 seconds and `guide` every 5 minutes. A command is called once, at a frame of its own, a few seconds after the player's click in the app (the game reads what the app says every 5 seconds); nothing else calls it. Call `Changed()` once the step has moved. The player can turn your addon off in Settings: then its guide is not followed.
 
 ## Blocks
 
@@ -142,8 +189,9 @@ Texts are plain. The game's colour codes, textures and links are taken out (the 
 | | |
 |---|---|
 | A panel | 30 blocks, 200 rows a list or table, 24 KB |
-| An addon | 8 panels, 8 feeds |
-| Texts | 60 characters a title, a label or the note of a stat, 200 a note or a text value, 600 a `text` block |
+| An addon | 8 panels, 8 feeds, 4 guides |
+| A guide | 1000 steps, 30 lines a step, 10 steps in `live`'s `lines`, 1000 guides to choose from |
+| Texts | 60 characters a title, a label or the note of a stat, 200 a note or a text value, 600 a `text` block. In a guide: 200 the title of a guide or a step, `why`, a line or a label, 600 a step's note, 100 a chapter or a group, 300 an `id` |
 | `build` | Once a second at most, and 5 ms. Slower than that and it is called less often; after an error, 2, 4, 8 seconds later, up to a minute. |
 
 Over a limit the panel is cut and says so, it does not disappear.
@@ -165,11 +213,11 @@ Over a limit the panel is cut and says so, it does not disappear.
 ## What we ask
 
 - No advertising, no asking for donations, nothing the player has to pay for: the game's rules for addons say so.
-- Panels show. They never act for the player.
-- Say what is true: a title that begins with "Twinmap", in your `.toc` or given to `Register`, `Panel` or `Feed`, is refused. Your addon's name is shown beside every panel of yours.
+- Panels show. They never act for the player. A guide's commands run only after a click of the player, and never call protected functions: the game blocks them.
+- Say what is true: a title that begins with "Twinmap", in your `.toc` or given to `Register`, `Panel`, `Feed` or `Guide`, is refused. Your addon's name is shown beside every panel and guide of yours.
 - What you send stays on the player's devices. Twinmap never sends it to us or to anyone.
 
 ## More
 
 - [`api/twinmap.lua`](api/twinmap.lua): the API for the Lua language server. Add it to your workspace's library and your editor completes and checks it.
-- [`api/TwinmapForever_Example`](api/TwinmapForever_Example): a small addon with two panels and a feed that uses every part of `v1`. Copy the folder into `Interface\AddOns` and try it with `/twexample`.
+- [`api/TwinmapForever_Example`](api/TwinmapForever_Example): a small addon with two panels, a feed and a guide that uses every part of `v1`. Copy the folder into `Interface\AddOns` and try it with `/twexample`.
