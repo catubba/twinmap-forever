@@ -47,6 +47,8 @@ import { groundAsked } from './ground'
 import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
+import { startExt } from './ext'
+import { panelsIn } from '../shared/ext'
 import { updateFirst, updatesItself } from './update'
 import startWalkWorker from './walk-worker?nodeWorker'
 import { navFolder } from './nav'
@@ -738,6 +740,7 @@ function createWindow(): void {
     lan.tell('portraits', portraitsTold())
     lan.tell('prices', prices.told())
     lan.tell('alerts', alerts.all())
+    lan.tell('ext', ext.told())
     void lanUrl()
   }
   ipcMain.handle('set-lan', (_event, on: unknown) => {
@@ -777,6 +780,7 @@ function createWindow(): void {
     }
   })
   let setup = lookSetup()
+  let extOpen = panelsIn(settings.workspaces) // the panels of other addons in the workspaces
   // The way back to the game: once the addon is there, the bank of font names and the slots go next
   // to it, by themselves and once. Where that fails (a folder that cannot be written) the map works all the same.
   let channel: Promise<unknown> | null = null
@@ -983,6 +987,33 @@ function createWindow(): void {
       // the way to the game is not there yet: they go once it is
     }
   }
+  // The panels of other addons (ext.ts): told to every screen when they change, and those in sight asked of the game.
+  let extWay = false
+  const ext = startExt({
+    kept: () => settings.addons ?? { off: [], known: [] },
+    keep: (now) => {
+      settings.addons = now
+      writeSettings(settingsFile, settings)
+    },
+    open: () => extOpen,
+    tell: (told) => {
+      if (!win.isDestroyed()) win.webContents.send('ext', told)
+      lan?.tell('ext', told)
+    },
+    ask: (part) => {
+      if (!extWay || !gameFolder || !addonHearsFonts(gameFolder)) return false
+      try {
+        send(addonsFolder(gameFolder), { ext: part }, true)
+        return true
+      } catch {
+        return false // asked again
+      }
+    },
+  })
+  win.webContents.on('did-finish-load', () => win.webContents.send('ext', ext.told()))
+  asks('ext-turn', (id: unknown, on: unknown): void => ext.turn(id, on))
+  calls['ext-sight'] = (ids: unknown): void => ext.sight(ids, Date.now(), true) // a phone
+  ipcMain.handle('ext-sight', (_event, ids: unknown) => (ext.sight(ids, Date.now()), ext.told()))
   const readyChannel = (): void => {
     if (!gameFolder || setup.addon === null || channel) return
     const addons = addonsFolder(gameFolder)
@@ -995,13 +1026,16 @@ function createWindow(): void {
     // are thirty folders nothing loads: taken away, with the game closed, since a game that started
     // with an older addon may still load one.
     const fonts = addonHearsFonts(gameFolder)
+    extWay = false
     if (fonts && findGameWindow() === null) {
       const gone = removeSlots(addons)
       if (gone) record.say(`took away ${gone} slot folders the addon no longer needs`)
     }
     channel = installChannel(addons, !fonts)
-      // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay.
-      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false } : {}) }, addonHearsFonts(gameFolder!)))
+      // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay. So are the panels of
+      // other addons it had open.
+      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false } : {}) }, addonHearsFonts(gameFolder!)))
+      .then(() => (ext.again(), (extWay = true)))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
       .catch(() => {})
   }
@@ -1152,6 +1186,7 @@ function createWindow(): void {
     const spaces = workspacesOf(kept)
     if (!spaces) return
     settings.workspaces = spaces
+    extOpen = panelsIn(spaces)
     writeSettings(settingsFile, settings)
   })
   ipcMain.handle('news-seen', () => {
@@ -1310,6 +1345,7 @@ function createWindow(): void {
     if (sections.kills !== killsSeen) bosses.kills((killsSeen = sections.kills), now)
     if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))
     lookPortrait(snapshot.state, now)
+    ext.look(snapshot.state, now)
     if (lan !== lanSeen) {
       // the phones' map just turned on: what they need before any change
       lanSeen = lan
@@ -1423,6 +1459,7 @@ function createWindow(): void {
 
   win.on('closed', () => {
     clearInterval(show)
+    ext.flush()
     clearInterval(tellHere)
     clearInterval(log)
     clearInterval(look)

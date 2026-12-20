@@ -216,6 +216,9 @@ window.twinmap = {
     tell('kept', kept)
     return Promise.resolve()
   },
+  onExt: () => {}, // no other addon in the recording
+  extSight: () => Promise.resolve(null),
+  extTurn: nothing,
   onSheets: on('sheets'),
   forgetSheet: nothing,
   onPortraits: on('portraits'),
