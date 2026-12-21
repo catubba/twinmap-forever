@@ -442,7 +442,7 @@ const ICONS_A_QUEST = 40
  */
 // ponytail: an objective of the game is matched to QuestieDB's by its kind and its place among
 // those of that kind, and the places of a target are thinned by distance, not gathered as Questie
-// does. Kill credits and spells have no icon. Take Questie's own matching if these show wrong.
+// does. Spells have no icon. Take Questie's own matching if these show wrong.
 const OBJECTIVE_KINDS: Record<number, ObjectiveKind> = { 1: 'slay', 2: 'object', 3: 'loot' } // by the game's kind of objective
 export function shownFromLog(db: Questie, log: GameQuest[]): QuestieShown {
   type Who = ['Npc' | 'Object', number]
@@ -466,20 +466,21 @@ export function shownFromLog(db: Questie, log: GameQuest[]): QuestieShown {
       icons.turnin.push(...spots)
     } else {
       const groups = db.get('Quest', quest.id, QUEST.objectives)
-      const entry = (kind: number, nth: number): number | undefined => numbers([at(list(at(groups, kind))[nth], 1)])[0]
+      // What each objective of a kind asks for, any of its numbers. A kill credit (the fifth group) is a creature to the game, after the others.
+      const asks = (kind: number): number[][] => [...list(at(groups, kind)).map((row) => numbers([at(row, 1)])), ...(kind === 1 ? list(at(groups, 5)).map((row) => numbers(at(row, 1))) : [])]
       const of = (kind: number, id: number): Who[] =>
         kind === 1 ? [['Npc', id]] : kind === 2 ? [['Object', id]] : [...numbers(db.get('Item', id, ITEM.npcDrops)).map((npc): Who => ['Npc', npc]), ...numbers(db.get('Item', id, ITEM.objectDrops)).map((object): Who => ['Object', object])]
       const seen = [0, 0, 0, 0]
       for (const objective of quest.objectives) {
         if (objective.kind < 1 || objective.kind > 3) continue
-        const id = entry(objective.kind, seen[objective.kind]!++)
-        if (id === undefined || objective.done) continue
-        const who = of(objective.kind, id)
+        const ids = asks(objective.kind)[seen[objective.kind]!++]
+        if (!ids || objective.done) continue
+        const who = ids.flatMap((id) => of(objective.kind, id))
         for (const [kind, target] of who) asked.set(`${kind}:${target}`, OBJECTIVE_KINDS[objective.kind]!)
         targets.push(...who)
       }
       // The game told no objective QuestieDB knows: everything the quest asks for is shown.
-      if (!quest.objectives.some((o) => o.kind >= 1 && o.kind <= 3)) for (const kind of [1, 2, 3]) for (const row of list(at(groups, kind))) for (const id of numbers([at(row, 1)])) targets.push(...of(kind, id))
+      if (!quest.objectives.some((o) => o.kind >= 1 && o.kind <= 3)) for (const kind of [1, 2, 3]) for (const id of asks(kind).flat()) targets.push(...of(kind, id))
       stand(targets)
       // A place to go to, for a quest that asks for nothing else.
       for (const [area, places] of keyed(at(db.get('Quest', quest.id, QUEST.triggerEnd), 2))) {
