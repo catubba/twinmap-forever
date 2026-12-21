@@ -13,7 +13,7 @@ import { resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../sha
 import { t, type Key } from '../shared/i18n'
 import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
 import { CATCHES, FISH, POOL_GROUPS, POOLS, type PoolGroup } from '../shared/fishing'
-import { NPC_PLACES } from '../shared/npc-places'
+import { NPC_ALSO, NPC_PLACES } from '../shared/npc-places'
 import { NPC_SELLS } from '../shared/npc-sells'
 import { QUEST_STEPS } from '../shared/quest-steps'
 import { professionWords } from '../shared/trainers'
@@ -112,23 +112,24 @@ const TRANSLATED: Record<Kind, Record<number, number>> = { Quest: { [QUEST.name]
 /**
  * Opens the QuestieDB in a game folder; null when the player has none, or it is not one this app can read. The names of
  * quests, NPCs, objects and items come in the game's language (locale, its textLocale) where QuestieDB has them in it.
- * An NPC in standing (npc-places.ts) stands there alone, in that zone: no other spawn, no path.
+ * An NPC in standing (npc-places.ts) stands there alone, in that zone: no other spawn, no path. One in also stands
+ * there too, after QuestieDB's own places; none of these where the caller gives a standing of its own.
  */
-export function openQuestie(gameFolder: string, locale = gameLocale(gameFolder) ?? 'enUS', standing: typeof NPC_PLACES = NPC_PLACES): Questie | null {
+export function openQuestie(gameFolder: string, locale = gameLocale(gameFolder) ?? 'enUS', standing: typeof NPC_PLACES = NPC_PLACES, also: typeof NPC_ALSO = standing === NPC_PLACES ? NPC_ALSO : {}): Questie | null {
   let text: string
   try {
     text = readFileSync(questieFile(gameFolder), 'utf8')
   } catch {
     return null
   }
-  return questieOf(text, locale, standing, (file) => readFileSync(join(gameFolder, '_forever_', 'Interface', 'AddOns', 'QuestieDB', ...file), 'utf8'))
+  return questieOf(text, locale, standing, (file) => readFileSync(join(gameFolder, '_forever_', 'Interface', 'AddOns', 'QuestieDB', ...file), 'utf8'), also)
 }
 
 /**
  * The same, from the text of QuestieDB's file as it is read: the live demo of the site (M31-F5) reads it in a browser.
  * beside: a file QuestieDB keeps beside its data (the XP of the quests), by its path in its folder; none without.
  */
-export function questieOf(text: string, locale = 'enUS', standing: typeof NPC_PLACES = NPC_PLACES, beside?: (file: string[]) => string): Questie | null {
+export function questieOf(text: string, locale = 'enUS', standing: typeof NPC_PLACES = NPC_PLACES, beside?: (file: string[]) => string, also: typeof NPC_ALSO = standing === NPC_PLACES ? NPC_ALSO : {}): Questie | null {
   const store = new Map<string, string>()
   const ids: Questie['ids'] = { Quest: [], Npc: [], Object: [], Item: [] }
   for (const m of text.matchAll(/^## X-(Quest|Npc|Object|Item)-(.+?): ?(.*)$/gm)) {
@@ -211,6 +212,7 @@ export function questieOf(text: string, locale = 'enUS', standing: typeof NPC_PL
       const first = spot(at(list(paths)[0], 1))
       if (first) out[zone] = [first]
     }
+    for (const [zone, x, y] of (kind === 'Npc' && also[id]) || []) (out[zone] ??= []).push([x, y])
     return out
   }
 
