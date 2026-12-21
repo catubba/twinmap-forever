@@ -518,6 +518,20 @@ test.skipIf(!real)('quests, NPCs, objects and items are named in the language of
   expect(russian.get('Npc', 448, NPC.spawns)).toEqual(english.get('Npc', 448, NPC.spawns))
 }, 120_000)
 
+test('a kill credit is a creature objective, after those of its own: any of its creatures counts', () => {
+  const db = openQuestie(game([
+    ...LINES,
+    `## X-Quest-21-S: ${b64({ [QUEST.name]: 'Wardens and Rats' })}`,
+    `## X-Quest-21-${QUEST.objectives}: ${b64({ 1: [[103, null, 0]], 5: [[[102, 101], 102, null, 1]] })}`,
+  ]))!
+  const targets = (o: number[]): string[] => shownFromLog(db, logFrom({ log: [{ id: 21, done: false, o }] })!).active[0]!.targets
+  expect(targets([1, 0, 1, 0])).toEqual(['m_103', 'm_102', 'm_101'])
+  expect(targets([1, 1, 1, 0]), 'the creature done').toEqual(['m_102', 'm_101'])
+  expect(targets([1, 0, 1, 1]), 'the credit done').toEqual(['m_103'])
+  expect(targets([]), 'no objectives told').toEqual(['m_103', 'm_102', 'm_101'])
+  expect(placed(db, 'quest', 21)).toBe(true)
+})
+
 test("what the addon's log need not send: a creature, an object or a quest QuestieDB has with a place", () => {
   const db = openQuestie(game([...LINES, `## X-Quest-11-S: ${b64({ [QUEST.name]: 'Cull the Rats' })}`, `## X-Quest-11-${QUEST.objectives}: ${b64([[[102]]])}`]))!
   expect(['npc 101', 'npc 103', 'npc 104', 'object 900', 'object 901'].map((k) => placed(db, k.split(' ')[0]!, +k.split(' ')[1]!))).toEqual([true, true, false, true, false])
