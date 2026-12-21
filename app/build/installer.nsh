@@ -49,8 +49,9 @@ Var pid
   FunctionEnd
 
   ; What is on the page now, once for each page. 1020 is the frame around the name of the folder, white on this ground:
-  ; left out. 1016 is the list of every file written or taken away, a white box the theme does not reach, and 1027 the
-  ; button that opens it: left out too, the line over the bar says what is being done. 1019 is the name itself, 1004 the bar.
+  ; left out. 1016 is the list of every file written or taken away, a white box the theme does not reach: NSIS shows it again
+  ; however it is hidden, so it is made the size of nothing, and of the ground's colours should it come back. 1027 is the
+  ; button that opens it. The line over the bar says what is being done. 1019 is the name itself, 1004 the bar.
   Function ${UN}dressPage
     Push $0
     Push $1
@@ -68,9 +69,14 @@ Var pid
         SetCtlColors $1 ${IVORY} ${GROUND}
         System::Call 'user32::GetDlgCtrlID(p r1) i .r2'
         ${if} $2 = 1020
-        ${orIf} $2 = 1016
         ${orIf} $2 = 1027
           ShowWindow $1 ${SW_HIDE}
+        ${elseIf} $2 = 1016
+          ShowWindow $1 ${SW_HIDE}
+          System::Call 'user32::SetWindowPos(p r1, p 0, i 0, i 0, i 0, i 0, i 0x16)' ; no size, not moved, not raised
+          SendMessage $1 0x1001 0 0x0C1117 ; LVM_SETBKCOLOR, as 0xBBGGRR
+          SendMessage $1 0x1026 0 0x0C1117 ; LVM_SETTEXTBKCOLOR
+          SendMessage $1 0x1024 0 0xD9EAF3 ; LVM_SETTEXTCOLOR
         ${elseIf} $2 = 1004
           System::Call 'uxtheme::SetWindowTheme(p r1, w " ", w " ")' ; the theme's bar is green, whatever it is told
           SendMessage $1 0x0409 0 0xA4CBEA
