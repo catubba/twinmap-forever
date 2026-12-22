@@ -1,13 +1,17 @@
-// The live demo's search and ways on foot (M31-F5): the app's own code (main/questie.ts, main/walk.ts, shared/plan.ts),
+// The live demo's search and ways on foot (M31-F5), and the prices of the visitor's own auction house (M32-F7): the app's
+// own code (main/questie.ts, main/walk.ts, shared/plan.ts, main/prices.ts),
 // in a worker of the browser instead of the app's threads. What each needs lies beside the page and is fetched the first
 // time it is asked for: QuestieDB for the search and who sells an item, the grid of Shortest Path Forever of a continent
 // for a way on foot, the flights and ships (tiles/travel.json) for a journey. Asked { id, call, args }, it answers
-// { id, answer }, or { id, none: true } when it has nothing to answer with.
+// { id, answer }, or { id, none: true } when it has nothing to answer with. The prices come by themselves as well, once a
+// house is asked for and then with every new listing: { prices }, what the app tells its window (PricesTold).
 // The readers of the app reach for Node's Buffer when they are called (never as they load): it is there by then.
 import { Buffer } from './demo-node'
 ;(globalThis as { Buffer?: unknown }).Buffer = Buffer
 import { doerIndex, itemSources, questieOf, search, searchIndex, type Questie } from '../../main/questie'
 import { walker, type Tracker, type Walker } from '../../main/walk'
+import { startPrices } from '../../main/prices'
+import { setLang } from '../../shared/i18n'
 import { navFrom } from '../../shared/nav-data'
 import { plan, planAskFrom, type Where } from '../../shared/plan'
 import { unitsOfWorld, worldOfUnits } from '../../shared/geo'
@@ -35,6 +39,11 @@ const finder = (continent: number): Promise<Walker | null> => {
 }
 const trackers = new Map<number, Tracker>()
 let travel: Promise<Travel | null> | null = null
+
+// The prices, made at the first house asked for: until then nothing is asked of prices.twinmap.app. No price stays in the
+// browser (design notes, M32-F1), its own cache of the network included: kept in this worker while the page is open.
+let prices: ReturnType<typeof startPrices> | null = null
+const pricesOf = (): ReturnType<typeof startPrices> => (prices ??= startPrices('', (told) => self.postMessage({ prices: told }), undefined, undefined, (url, init) => fetch(url, { ...init, cache: 'no-store' })))
 
 async function answer(call: string, args: unknown[]): Promise<unknown> {
   if (call === 'search') {
@@ -78,6 +87,15 @@ async function answer(call: string, args: unknown[]): Promise<unknown> {
       return walk ? { yards: walk.yards, points: walk.points.map(([x, y], i): Where => [a[0], x, y, walk.heights[i]!]) } : null
     })
   }
+  // A house (region, number, the language what goes wrong is said in), or null for none: nothing more is asked then.
+  if (call === 'ah-house') {
+    setLang(args[2])
+    if (args[0] !== null || prices) pricesOf().want(args[0], args[1])
+    return null
+  }
+  if (call === 'ah-again') return (prices?.again(), null)
+  if (call === 'ah-history') return prices ? prices.history(args[0], args[1]) : undefined
+  if (call === 'ah-day-lows') return prices ? prices.dayLows() : undefined
   return undefined
 }
 

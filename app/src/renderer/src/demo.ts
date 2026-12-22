@@ -9,6 +9,7 @@ import type { TilesStatus } from '../../shared/tiles-status'
 import type { QuestsStatus } from '../../shared/quests'
 import type { Sheets } from '../../shared/sheet'
 import type { PortraitsTold } from '../../shared/portrait'
+import type { PricesTold } from '../../shared/ah'
 import type { Character as Char } from '../../shared/game'
 import type { SpellFacts } from '../../shared/spells'
 import type { TalentFacts } from '../../shared/talents'
@@ -19,6 +20,8 @@ import { keep, keptFrom, type Kept } from '../../shared/kept'
 import { accentOf, densityOf, themeOf, type Look } from '../../shared/themes'
 import { langFor, planned, t, type Key } from '../../shared/i18n'
 import { sheetFrom, type Character } from './demo-character'
+import { startAuction } from './demo-auction'
+import { demoAh } from './demo-ah'
 import Visitor from './Visitor.svelte'
 import { visitor } from './own-character.svelte'
 import './demo.css'
@@ -150,6 +153,8 @@ function play(): void {
   while (next < steps.length && steps[next]!.t <= into) {
     const step = steps[next++]!
     for (const [name, value] of Object.entries(step.sections)) ((sections[name] = value), (updatedAt[name] = now))
+    // Castor is not a real character: no region and no ruleset, so no auction house and no price of Blizzard's (M32-F1).
+    if (step.sections.char) sections.char = { ...(step.sections.char as Char), region: undefined, rs: undefined }
     if (step.inside !== undefined) inside = step.inside
     for (const [channel, told] of Object.entries(step.told ?? {})) tell(channel, told)
   }
@@ -208,10 +213,6 @@ const needsApp = <T>(answer: T) => (): Promise<T> => {
   note('app.demo.needsApp')
   return Promise.resolve(answer)
 }
-const noPrices = <T>(answer: T) => (): Promise<T> => {
-  if (!visitor.own) note('app.demo.noPrices')
-  return Promise.resolve(answer)
-}
 const nothing = (): Promise<void> => Promise.resolve()
 // A question the page asked while the recording was made gets the app's answer of then. Any other goes to the app's own
 // search and ways on foot, run in a worker of this browser (demo-worker.ts, M31-F5), which fetches what it needs the
@@ -222,7 +223,8 @@ const waiting = new Map<number, (out: { answer?: unknown; none?: true }) => void
 const work = (call: string, args: unknown[]): Promise<{ answer?: unknown; none?: true }> => {
   if (!worker) {
     worker = new Worker(new URL('./demo-worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = (e: MessageEvent<{ id: number; answer?: unknown; none?: true }>) => {
+    worker.onmessage = (e: MessageEvent<{ id: number; answer?: unknown; none?: true; prices?: PricesTold }>) => {
+      if (e.data.prices) return auction.prices(e.data.prices)
       waiting.get(e.data.id)?.(e.data)
       waiting.delete(e.data.id)
     }
@@ -233,6 +235,9 @@ const work = (call: string, args: unknown[]): Promise<{ answer?: unknown; none?:
     worker!.postMessage({ id, call, args })
   })
 }
+// The auction house of the visitor's own character (M32-F7).
+const auction = startAuction(work, tell, () => note('app.demo.toGame'))
+demoAh.write = () => (visitor.open = true)
 const SAYS = new Set(['search', 'item-sources', 'plan']) // asked by the visitor, not by the map as it moves
 const recalled =
   <T>(call: string, none: T) =>
@@ -272,14 +277,8 @@ window.twinmap = {
   itemSources: recalled('item-sources', { sold: [], drops: [], found: [] }),
   onPrices: on('prices'),
   onPricesBeside: () => {},
-  ahHouse: noPrices(undefined),
-  ahAgain: noPrices(undefined),
-  ahHistory: () => Promise.resolve({}),
-  ahDayLows: () => Promise.resolve(null),
+  ...auction.calls,
   onAlerts: on('alerts'),
-  ahAlert: noPrices(undefined),
-  ahUnalert: nothing,
-  ahUndercut: () => Promise.resolve(false),
   onUpdate: () => {},
   chooseGameFolder: needsApp(null),
   openCurseForge: needsApp(undefined),

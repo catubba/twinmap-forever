@@ -4,18 +4,18 @@ import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { fileURLToPath } from 'node:url'
 
-// The app's search and ways on foot run in the demo's worker (renderer/src/demo-worker.ts): what they take from Node is
+// The app's search, ways on foot and prices run in the demo's worker (renderer/src/demo-worker.ts): what they take from Node is
 // given by renderer/src/demo-node.ts.
 const node = fileURLToPath(new URL('src/renderer/src/demo-node.ts', import.meta.url))
-const NODE = ['fs', 'path', 'zlib', 'os', 'child_process', 'worker_threads']
+const NODE = ['fs', 'path', 'zlib', 'os', 'child_process', 'worker_threads', 'crypto']
 
-// Where the page may ask and take pictures from, beyond its own folder: our server and Blizzard's pictures, for the
-// visitor's own character (M32). The app's page asks nobody (index.html).
+// Where the page may ask and take pictures from, beyond its own folder: our server, the prices of its
+// auction house and Blizzard's pictures, for the visitor's own character (M32). The app's page asks nobody (index.html).
 const server = process.env.VITE_CHARACTERS ?? 'https://api.twinmap.app/character'
 const reach = {
   name: 'demo-reach',
   transformIndexHtml: (html: string) =>
-    html.replace("img-src 'self'", "img-src 'self' https://render.worldofwarcraft.com").replace("connect-src 'self'", `connect-src 'self' ${new URL(server).origin}`),
+    html.replace("img-src 'self'", "img-src 'self' https://render.worldofwarcraft.com").replace("connect-src 'self'", `connect-src 'self' ${new URL(server).origin} https://prices.twinmap.app`),
 }
 
 export default defineConfig({

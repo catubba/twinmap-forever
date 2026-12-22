@@ -76,6 +76,8 @@ crons = []
 #   npx wrangler@4 r2 bucket create twinmap-prices
 #   npx wrangler@4 r2 bucket domain add twinmap-prices --domain prices.twinmap.app --zone-id <zone of twinmap.app> --min-tls 1.2
 #   npx wrangler@4 r2 bucket lifecycle add twinmap-prices days prices/ --expire-days 8
+#   npx wrangler@4 r2 bucket cors set twinmap-prices --file prices/cors.json
+# (the live demo on twinmap.app reads them from its page; the cache keeps the answers of before for up to five minutes)
 # and a Cache Rule on twinmap.app: hostname prices.twinmap.app, eligible for cache, edge TTL from the file's
 # Cache-Control. The Action writes with an R2 token limited to that bucket (secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY).
 
