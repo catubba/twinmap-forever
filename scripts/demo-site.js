@@ -1,5 +1,6 @@
 // Gathers the live demo of the site (M31) into site/demo/, before node scripts/deploy-site.js: the app's page built for a
-// browser (npm run build:demo in app/), the recorded session (demo.json, made by the maintainer's recording script), the
+// browser (npm run build:demo in app/), the recorded sessions (made by the maintainer's recording script: demo.json is
+// Castor's, beside it those for the visitor's own character and what is the same in all of them, demo-fixed.json), the
 // QuestieDB the search reads, the walking grids the app ships, and what the server answers for a file of the map it does
 // not have. site/demo/ is never in the repository. The map itself is not copied here: it goes up apart, once, with
 // node scripts/deploy-site.js --demo-tiles <the app's folder of tiles of one build>.
@@ -15,6 +16,13 @@ if (!recording || !game || !fs.existsSync(recording)) {
   console.error('usage: node scripts/demo-site.js <demo.json> <game folder>')
   process.exit(1)
 }
+// The names of app/src/renderer/src/demo-run.ts.
+const beside = ['fixed', 'horde-20', 'alliance-40', 'horde-40', 'alliance-60', 'horde-60'].map((name) => path.join(path.dirname(recording), `demo-${name}.json`))
+const absent = beside.filter((file) => !fs.existsSync(file))
+if (absent.length) {
+  console.error(`not there: ${absent.join(', ')}`)
+  process.exit(1)
+}
 const questie = path.join(game, '_forever_', 'Interface', 'AddOns', 'QuestieDB', 'QuestieDB_Forever.toc')
 if (!fs.existsSync(questie)) {
   console.error(`no QuestieDB at ${questie}`)
@@ -25,6 +33,7 @@ execSync('npm run build:demo', { cwd: path.join(ROOT, 'app'), stdio: 'inherit' }
 fs.rmSync(OUT, { recursive: true, force: true })
 fs.cpSync(path.join(ROOT, 'app', 'out', 'demo'), OUT, { recursive: true })
 fs.copyFileSync(recording, path.join(OUT, 'demo.json'))
+for (const file of beside) fs.copyFileSync(file, path.join(OUT, path.basename(file)))
 // As text, so that the server sends it compressed: 17 MB become under 8.
 fs.copyFileSync(questie, path.join(OUT, 'questie.txt'))
 fs.cpSync(path.join(ROOT, 'app', 'resources', 'nav'), path.join(OUT, 'nav'), { recursive: true })

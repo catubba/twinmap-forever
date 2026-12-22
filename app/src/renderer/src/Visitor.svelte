@@ -16,7 +16,7 @@
   import { visitor } from './own-character.svelte'
 
   // onshow: the character that came; onback: Castor again. Both by demo.ts, which plays the recording.
-  let { onshow, onback }: { onshow: (told: Character) => Promise<void>; onback: () => void } = $props()
+  let { onshow, onback }: { onshow: (told: Character, signal: AbortSignal) => Promise<void>; onback: () => void } = $props()
 
   const REGIONS = ['EU', 'US'] as const
   type Asked = { name: string; region: (typeof REGIONS)[number] }
@@ -55,7 +55,7 @@
       const r = await fetch(SERVER, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ region: asked.region.toLowerCase(), name: asked.name }), credentials: 'omit', signal: mine.signal })
       told = (await r.json()) as typeof told
       status = r.status
-      if (status === 200 && asking === mine) await onshow(told!)
+      if (status === 200 && asking === mine) await onshow(told!, mine.signal)
     } catch {
       status = 0 // no answer, or not one that can be read
     }
