@@ -94,6 +94,8 @@ export interface FixedPin {
   caught?: [item: number, name: string, count: number][]
   /** A trainer inside a dungeon (dungeon-trainers.ts): its map and its place there. It has no place on a zone (area 0). */
   inside?: InsidePlace
+  /** What a trainer teaches: a key of TRAINER_KINDS (trainers.ts). Missing for the few nothing tells. */
+  trains?: string
 }
 
 /**
