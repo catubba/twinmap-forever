@@ -24,7 +24,7 @@
   import { AUCTION } from '../../shared/workspaces'
   import { auctionsAt, myAuctions, standing } from '../../shared/ah-auctions'
   import { demo, TILES } from './web'
-  import { demoAh, DEMO_TEXT } from './demo-ah'
+  import { demoAh } from './demo-ah'
   import { around, clock, day, langTag, num, t, type Key } from '../../shared/i18n'
   import { frame, section } from './frame.svelte'
   import { chosen as clicked } from './item-tip.svelte'
@@ -885,7 +885,7 @@
 
 {#snippet auctionsPart()}
   {#if demo}
-    <div class="main"><div class="tell"><h2>{DEMO_TEXT.onlyApp}</h2><p>{DEMO_TEXT.auctions}</p></div></div>
+    <div class="main"><div class="tell"><h2>{t('app.visitor.onlyApp')}</h2><p>{t('auction.demo.auctions')}</p></div></div>
   {:else}
   <div class="main">
     <div class="tot">
@@ -980,9 +980,9 @@
   <div class="body">
     {#if demo && !house}
       <div class="tell">
-        <h2>{DEMO_TEXT.noPrices}</h2>
-        <p>{DEMO_TEXT.noPricesWhy}</p>
-        <button class="btn" onclick={() => demoAh.write()}>{DEMO_TEXT.write}</button>
+        <h2>{t('auction.demo.noPrices')}</h2>
+        <p>{t('auction.demo.noPricesWhy')}</p>
+        <button class="btn" onclick={() => demoAh.write()}>{t('auction.demo.write')}</button>
       </div>
     {:else if choosing || !house}
       <div class="center">

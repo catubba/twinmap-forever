@@ -507,4 +507,11 @@ export default {
     zoomed: 'Von {from} bis {to}: Doppelklick oder ⟲ zeigt alles.',
     peaks: { one: '{count} Preis weit über den anderen steht oben (▲): zeigt darauf, um ihn zu lesen.', other: '{count} Preise weit über den anderen stehen oben (▲): zeigt darauf, um sie zu lesen.' },
   },
+
+  demo: {
+    noPrices: 'Keine Preise für Castor',
+    noPricesWhy: 'Castor ist kein echter Charakter und hat daher kein Auktionshaus. Gebt den Namen Eures Charakters ein, um die Preise seines Auktionshauses zu sehen.',
+    write: 'Euren Charakter eingeben',
+    auctions: 'Blizzard gibt nicht weiter, welche Auktionen ein Charakter eingestellt hat. In der App kommt das aus Eurem Spiel.',
+  },
 }

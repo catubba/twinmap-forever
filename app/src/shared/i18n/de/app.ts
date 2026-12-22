@@ -370,7 +370,6 @@ export default {
 
   demo: {
     toGame: 'In der App geht dies an Euer Spiel. In der Demo gibt es kein Spiel, das es erreichen könnte.',
-    noPrices: 'Die Demo hat keine Preise des Auktionshauses. In der App kommen sie jede Stunde, für den Realm Eures Charakters.',
     feedback: 'In der Demo wird nichts gesendet. Nutzt Feedback in der App oder schreibt an dev@twinmap.app.',
     needsApp: 'Nicht in der Demo: Dafür braucht es die App und Euer Spiel.',
     getTwinmap: 'Holt Euch Twinmap',

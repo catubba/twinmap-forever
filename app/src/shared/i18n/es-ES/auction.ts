@@ -507,4 +507,11 @@ export default {
     zoomed: 'De {from} a {to}: haz doble clic o ⟲ para verlo todo.',
     peaks: { one: '{count} precio muy por encima del resto está arriba (▲): señálalo para leerlo.', many: '{count} de precios muy por encima del resto están arriba (▲): señálalos para leerlos.', other: '{count} precios muy por encima del resto están arriba (▲): señálalos para leerlos.' },
   },
+
+  demo: {
+    noPrices: 'No hay precios para Castor',
+    noPricesWhy: 'Castor no es un personaje real, así que no tiene casa de subastas. Escribe el nombre de tu personaje para ver los precios de la suya.',
+    write: 'Escribir tu personaje',
+    auctions: 'Blizzard no comparte las subastas que tiene un personaje. En la aplicación, esto viene de tu juego.',
+  },
 }

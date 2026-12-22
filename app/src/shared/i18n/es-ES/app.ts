@@ -373,7 +373,6 @@ export default {
 
   demo: {
     toGame: 'En la aplicación, esto va a tu juego. En la demo no hay ningún juego al que llegar.',
-    noPrices: 'La demo no tiene precios de la casa de subastas. En la aplicación llegan cada hora, para el reino de tu personaje.',
     feedback: 'En la demo no se envía nada. Usa Comentarios en la aplicación o escribe a dev@twinmap.app.',
     needsApp: 'No está en la demo: necesita la aplicación y tu juego.',
     getTwinmap: 'Consigue Twinmap',

@@ -537,8 +537,6 @@ export default {
   demo: {
     // When the page would send something to the game: a pin, a route, a step of a guide.
     toGame: 'In the app this goes to your game. In the demo there is no game to reach.',
-    // When the Auction House would ask for prices.
-    noPrices: "The demo has no auction house prices. In the app they come every hour, for your character's realm.",
     // When Feedback would send. "Feedback" is the name of the button at the top (top.feedback).
     feedback: 'In the demo nothing is sent. Use Feedback in the app, or write to dev@twinmap.app.',
     // Anything else that needs the app on a computer or the game (the game folder, the map on the home network).

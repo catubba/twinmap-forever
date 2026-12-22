@@ -375,7 +375,6 @@ export default {
 
   demo: {
     toGame: '在应用中，这会发送到你的游戏。演示中没有可以发送的游戏。',
-    noPrices: '演示中没有拍卖行价格。在应用中，价格每小时更新一次，对应你角色所在的服务器。',
     feedback: '演示中不会发送任何内容。请在应用中使用“反馈”，或发送邮件至 dev@twinmap.app。',
     needsApp: '演示中不可用：需要应用和你的游戏。',
     getTwinmap: '获取 Twinmap',
