@@ -10,7 +10,7 @@ import { demoAh } from './demo-ah'
 const KEPT = 'demo-alerts'
 const NOBODY = '-' // an alert is somebody's (alertFrom): kept as this
 
-/** work: asks the worker. tell: a channel of window.twinmap. toGame: said when a met alert would go to the game. */
+/** work: asks the worker. tell: a channel of window.twinmap. toGame: said when a met alert would go to the game; none set here does. */
 export function startAuction(work: (call: string, args: unknown[]) => Promise<{ answer?: unknown; none?: true }>, tell: (channel: 'prices' | 'alerts', told: unknown) => void, toGame: () => void) {
   let house: House | null = null, who: string | null = null
   let asked = '' // the house the worker keeps up to date, none before the first
@@ -59,7 +59,7 @@ export function startAuction(work: (call: string, args: unknown[]) => Promise<{ 
       ahAgain: () => ask<void>('ah-again', [], undefined),
       ahHistory: (keys: string[], days: number) => ask<Record<string, History>>('ah-history', [keys, days], {}),
       ahDayLows: () => ask<DayLows | null>('ah-day-lows', [], null),
-      ahAlert: (alert: object) => Promise.resolve(alerts.set({ ...alert, who: NOBODY }, listing)),
+      ahAlert: (alert: object) => Promise.resolve(alerts.set({ ...alert, who: NOBODY, game: false }, listing)),
       ahUnalert: (t: number) => Promise.resolve(alerts.remove(t)),
       ahUndercut: () => Promise.resolve(false),
     },

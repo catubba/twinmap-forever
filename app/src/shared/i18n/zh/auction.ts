@@ -517,5 +517,6 @@ export default {
     noPricesWhy: 'Castor不是真实角色，因此没有拍卖行。输入你自己角色的名字，即可查看其所在拍卖行的价格。',
     write: '输入你的角色',
     auctions: 'Blizzard不公开角色正在拍卖的物品。在应用中，这些信息来自你的游戏。',
+    checked: '此页面打开期间每小时检查一次。',
   },
 }

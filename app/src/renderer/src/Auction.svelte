@@ -798,14 +798,14 @@
             <div class="dim">{t('auction.page.appearsNote')}</div>
           {/if}
           <label class="opt"><input type="checkbox" bind:checked={alertKind} /> {t('auction.page.kindOnly', { kind: k.suffix || t('auction.page.plain') })}</label>
-          <label class="opt"><input type="checkbox" bind:checked={alertGame} /> {t('auction.page.inGame')}</label>
+          {#if !demo}<label class="opt"><input type="checkbox" bind:checked={alertGame} /> {t('auction.page.inGame')}</label>{/if}
           {#if alertSet === k.key}
             {@const [setBefore, setAfter] = around('auction.page.alertSet', 'see')}
             <div>{setBefore}<button class="link" onclick={() => ((view = 'alerts'), (from = null))}>{t('auction.page.seeAlerts')}</button>{setAfter}</div>
           {:else}
             <div><button class="btn" disabled={!who || !alertPriceOk} onclick={() => setAlert(it, k)}>{t('auction.page.setAlert')}</button></div>
           {/if}
-          <div class="note">{who ? t('auction.page.checked') : t('auction.page.playFirst')}</div>
+          <div class="note">{who ? t(demo ? 'auction.demo.checked' : 'auction.page.checked') : t('auction.page.playFirst')}</div>
         </div>
         {@render findIt(it.name, it.id)}
       </div>

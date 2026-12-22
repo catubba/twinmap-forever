@@ -513,5 +513,6 @@ export default {
     noPricesWhy: 'Castor no es un personaje real, así que no tiene casa de subastas. Escribe el nombre de tu personaje para ver los precios de la suya.',
     write: 'Escribir tu personaje',
     auctions: 'Blizzard no comparte las subastas que tiene un personaje. En la aplicación, esto viene de tu juego.',
+    checked: 'Se comprueba cada hora mientras esta página está abierta.',
   },
 }

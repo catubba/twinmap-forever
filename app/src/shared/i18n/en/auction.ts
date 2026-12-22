@@ -740,5 +740,7 @@ export default {
     write: 'Write your character',
     // My auctions with the visitor's own character, under the title app.visitor.onlyApp.
     auctions: 'Blizzard does not share the auctions a character has up. In the app this comes from your game.',
+    // Under the button auction.page.setAlert, in place of auction.page.checked: the demo is a page of the browser.
+    checked: 'Checked every hour while this page is open.',
   },
 }

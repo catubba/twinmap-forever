@@ -509,5 +509,6 @@ export default {
     noPricesWhy: 'Castor n’est pas un vrai personnage : il n’a donc pas d’hôtel des ventes. Écrivez le nom de votre personnage pour voir les prix du sien.',
     write: 'Écrire votre personnage',
     auctions: 'Blizzard ne partage pas les enchères d’un personnage. Dans l’application, elles viennent de votre jeu.',
+    checked: 'Vérification toutes les heures tant que cette page est ouverte.',
   },
 }
