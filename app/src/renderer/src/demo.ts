@@ -2,15 +2,25 @@
 // of the demo only (npm run build:demo). It puts on the window what the preload script puts in the app: a recorded session
 // plays in a loop from demo.json beside the page, what the visitor changes (language, look, My pins, the route) stays in
 // this browser, nothing is sent anywhere, and what needs the app or the game says so in a note (texts approved in M31-F2).
+// The visitor may write the name of a character of their own (M32, Visitor.svelte): it takes the place of the recording's.
 import type { LinkSnapshot } from '../../shared/link'
 import type { SetupStatus } from '../../shared/setup'
 import type { TilesStatus } from '../../shared/tiles-status'
 import type { QuestsStatus } from '../../shared/quests'
 import type { Sheets } from '../../shared/sheet'
 import type { PortraitsTold } from '../../shared/portrait'
+import type { Character as Char } from '../../shared/game'
+import type { SpellFacts } from '../../shared/spells'
+import type { TalentFacts } from '../../shared/talents'
+import { mount } from 'svelte'
+import { firstName, knownOf } from '../../shared/characters'
+import { shoppingFrom } from '../../shared/shopping'
 import { keep, keptFrom, type Kept } from '../../shared/kept'
 import { accentOf, densityOf, themeOf, type Look } from '../../shared/themes'
 import { langFor, planned, t, type Key } from '../../shared/i18n'
+import { sheetFrom, type Character } from './demo-character'
+import Visitor from './Visitor.svelte'
+import { visitor } from './own-character.svelte'
 import './demo.css'
 
 /** One moment of the recording: the sections the addon sent then, at so many milliseconds from the start, and what the
@@ -104,16 +114,16 @@ const on =
   }
 
 // A note over the page, at the foot: what the demo cannot do and why, with the way to the app where it helps. One at a
-// time; it goes by itself.
+// time; it goes by itself. Never the way to the app beside a real character's data: Blizzard's terms (M32-F1).
 let noteTimer = 0
-function note(key: Key, getIt = true): void {
+function note(key: Key, getIt = true, values: Record<string, string> = {}): void {
   document.querySelector('.demo-note')?.remove()
   const box = document.createElement('p')
   box.className = 'demo-note'
   box.popover = 'manual' // over a modal that is open, as Settings is
   box.setAttribute('role', 'status')
-  box.append(t(key))
-  if (getIt) {
+  box.append(t(key, values))
+  if (getIt && !visitor.own) {
     const link = document.createElement('a')
     link.href = site
     link.target = '_top'
@@ -133,6 +143,7 @@ const length = Math.max(recorded.length ?? 0, (steps.at(-1)?.t ?? 0) + TICK)
 const startedAt = Date.now()
 let round = -1, next = 0, reads = 0, seq = 0
 let sections: Record<string, unknown> = {}, updatedAt: Record<string, number> = {}, inside: LinkSnapshot['inside'] = null
+let ownChar: Char | null = null // the visitor's own character, in place of the recording's
 function play(): void {
   const now = Date.now(), elapsed = now - startedAt, thisRound = Math.floor(elapsed / length), into = elapsed % length
   if (thisRound !== round) ((round = thisRound), (next = 0), (sections = {}), (updatedAt = {}))
@@ -148,8 +159,37 @@ function play(): void {
   if (sections.inbox === undefined || (sections.inbox as { seq?: number }).seq !== seq) updatedAt.inbox = now
   sections.inbox = { id: 'demo', seq, left: 30 }
   reads++
-  const snapshot: LinkSnapshot = { game: 'open', state: { sections: { ...sections }, updatedAt: { ...updatedAt }, protocol: null, blocks: reads, lost: 0, corrupt: 0 }, seconds: Math.round(elapsed / 1000), reads, cpu: 0, inside }
+  const snapshot: LinkSnapshot = { game: 'open', state: { sections: { ...sections, ...(ownChar && { char: ownChar }) }, updatedAt: { ...updatedAt }, protocol: null, blocks: reads, lost: 0, corrupt: 0 }, seconds: Math.round(elapsed / 1000), reads, cpu: 0, inside }
   tell('link', snapshot)
+}
+
+// The visitor's own character (Visitor.svelte): its section char and its sheet take the place of the recording's, and it
+// stays in this page's memory. The talents and the recipes are found by name in the files the panels read (demo-character.ts).
+const file = <T>(name: string): Promise<T | null> =>
+  fetch(new URL(`tiles/${name}`, document.baseURI))
+    .then((r) => (r.ok ? (r.json() as Promise<T>) : null))
+    .catch(() => null)
+function charNow(char: Char | null): void {
+  ownChar = char
+  updatedAt.char = Date.now() // the page takes a section anew only when it was updated since
+  play()
+}
+async function show(told: Character): Promise<void> {
+  const [talents, spells] = await Promise.all([file<TalentFacts>('talents.json'), file<SpellFacts>('spells.json')])
+  const { char, sheet, tips, missing } = sheetFrom(told, talents, spells, Date.now())
+  const key = told.char.name, sheets: Sheets = { [key]: sheet }, { line, color } = knownOf(sheets, key)[0]!
+  visitor.own = { key, first: firstName(key), region: told.char.region, line, color, portrait: told.portrait?.full, missing, quests: told.quests, done: told.done }
+  tell('sheets', sheets)
+  tell('tips', tips)
+  charNow(char)
+  note('app.visitor.arrived', false, { name: key, first: firstName(key) })
+}
+function backToCastor(): void {
+  visitor.own = null
+  tell('sheets', recorded.sheets ?? {})
+  tell('tips', {})
+  document.querySelector('.demo-note')?.remove()
+  charNow(null)
 }
 
 const tellLook = (changed: Partial<Look>): Promise<void> => {
@@ -169,7 +209,7 @@ const needsApp = <T>(answer: T) => (): Promise<T> => {
   return Promise.resolve(answer)
 }
 const noPrices = <T>(answer: T) => (): Promise<T> => {
-  note('app.demo.noPrices')
+  if (!visitor.own) note('app.demo.noPrices')
   return Promise.resolve(answer)
 }
 const nothing = (): Promise<void> => Promise.resolve()
@@ -212,7 +252,9 @@ window.twinmap = {
   onKept: on('kept'),
   keep: (key, value) => {
     kept = keep(kept, key, value)
-    localStorage.setItem(KEPT, JSON.stringify(kept))
+    // A shopping list is kept under its character's name: only the recording's are kept, never the visitor's own.
+    const lists = Object.entries(shoppingFrom(JSON.stringify(kept.shopping ?? null))).filter(([who]) => who in (recorded.sheets ?? {}))
+    localStorage.setItem(KEPT, JSON.stringify({ ...kept, ...(kept.shopping !== undefined && { shopping: Object.fromEntries(lists) }) }))
     tell('kept', kept)
     return Promise.resolve()
   },
@@ -245,7 +287,12 @@ window.twinmap = {
   sendFeedback: () => Promise.resolve(t('app.demo.feedback')),
   readLog: () => Promise.resolve(''),
   retryTiles: nothing,
-  drawn: () => {},
+  // The page is there and speaks its language: the box of the visitor's own character over it.
+  drawn: () => {
+    if (visitor.here) return
+    visitor.here = true
+    mount(Visitor, { target: document.body, props: { onshow: show, onback: backToCastor } })
+  },
   setOnTop: nothing,
   setZoom: nothing,
   setWorkspaces: nothing,
