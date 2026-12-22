@@ -7,6 +7,7 @@ import type { LinkSnapshot } from '../../shared/link'
 import type { SetupStatus } from '../../shared/setup'
 import type { TilesStatus } from '../../shared/tiles-status'
 import type { QuestsStatus } from '../../shared/quests'
+import type { Told } from '../../main/own-quests'
 import type { Sheets } from '../../shared/sheet'
 import type { PortraitsTold } from '../../shared/portrait'
 import type { PricesTold } from '../../shared/ah'
@@ -177,11 +178,23 @@ function play(): void {
 }
 
 // The quests of the session on show, its log and its "!": every word of them passes here, so this is the one place where
-// the visitor's own take theirs. tellQuests() with nothing tells the last ones again.
+// the visitor's own take theirs (M32-F5): none until the worker has found them, never the session's in their place.
+// tellQuests() with nothing tells the last ones again.
 let runQuests: QuestsStatus = { questie: null, pins: [] }
+let ownQuests: QuestsStatus | null = null
 function tellQuests(ofRun = runQuests): void {
   runQuests = ofRun
-  tell('quests', { ...ofRun, ...(fixed && { fixed }) } satisfies QuestsStatus)
+  const own = visitor.own && { pins: ownQuests?.pins ?? [], log: ownQuests?.log ?? [] }
+  tell('quests', { ...ofRun, ...own, ...(fixed && { fixed }) } satisfies QuestsStatus)
+}
+// Asked of the worker, which fetches QuestieDB the first time: seconds on a phone. An answer for a character left meanwhile
+// is dropped.
+async function findQuests({ char, pieces, quests, done }: Character): Promise<void> {
+  const own = visitor.own
+  const { answer } = await work('quests', [{ level: char.level, side: char.side, race: pieces.who.race, class: pieces.who.class, skills: pieces.skills, quests, done } satisfies Told])
+  if (!answer || visitor.own !== own) return
+  ownQuests = answer as QuestsStatus
+  tellQuests()
 }
 
 // The session on show, from its start: Castor's, or the one of the visitor's own character. The map follows the arrow to
@@ -213,12 +226,15 @@ async function show(told: Character, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted() // Castor meanwhile, or another name
   const { char, sheet, tips, missing } = sheetFrom(told, talents, spells, Date.now())
   const key = told.char.name, sheets: Sheets = { [key]: sheet }, { line, color } = knownOf(sheets, key)[0]!
-  visitor.own = { key, first: firstName(key), region: told.char.region, line, color, portrait: told.portrait?.full, missing, quests: told.quests, done: told.done }
+  visitor.own = { key, first: firstName(key), region: told.char.region, line, color, portrait: told.portrait?.full, missing }
+  ownQuests = null
+  void findQuests(told)
   tell('sheets', sheets)
   tell('tips', tips)
   // A session that did not come: Castor's, never one of the other side.
   if (session) playRun(run, session)
   else if (visitor.run && run !== visitor.run) playRun(null, recorded)
+  else tellQuests() // the same session goes on, with another log
   charNow(char)
   note('app.visitor.arrived', false, { name: key, first: firstName(key) })
 }
@@ -228,6 +244,7 @@ function backToCastor(): void {
   tell('tips', {})
   document.querySelector('.demo-note')?.remove()
   if (visitor.run) playRun(null, recorded)
+  else tellQuests()
   charNow(null)
 }
 
