@@ -27,4 +27,6 @@ export const visitor = $state<{
   open: boolean
   /** The character on show, null while it is Castor of the recording. */
   own: Own | null
-}>({ here: false, open: false, own: null })
+  /** The recorded session on show (demo-run.ts), null for Castor's: a new one begins in another zone, and the map goes there. */
+  run: string | null
+}>({ here: false, open: false, own: null, run: null })

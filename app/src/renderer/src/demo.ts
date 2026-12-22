@@ -20,6 +20,7 @@ import { keep, keptFrom, type Kept } from '../../shared/kept'
 import { accentOf, densityOf, themeOf, type Look } from '../../shared/themes'
 import { langFor, planned, t, type Key } from '../../shared/i18n'
 import { sheetFrom, type Character } from './demo-character'
+import { runFor, type Run } from './demo-run'
 import { startAuction } from './demo-auction'
 import { demoAh } from './demo-ah'
 import Visitor from './Visitor.svelte'
@@ -40,7 +41,8 @@ interface Answer {
   args: unknown[]
   answer: unknown
 }
-/** What lies beside the page (M31-F4 writes it): the map as the app made it, the character's sheets, and the recording. */
+/** What lies beside the page (M31-F4 writes it): the map as the app made it, the character's sheets, and the recording.
+ *  Of the sessions for the visitor's own character (demo-run.ts) only the quests, the steps and the answers are used. */
 interface Recorded {
   tiles?: TilesStatus
   setup?: Partial<SetupStatus>
@@ -53,6 +55,7 @@ interface Recorded {
 }
 
 const TICK = 250 // ms between snapshots, as the app sends them while the game draws
+const RUN_LATE = 10_000 // ms a session is waited for, while the box says it is asking
 const KEPT = 'demo-kept', LOOK = 'demo-look', LANG = 'demo-lang', FAR = 'demo-far'
 const site = new URL('../', document.baseURI).href // the site's first page, where Get Twinmap leads
 
@@ -80,9 +83,13 @@ const stored = read<Partial<Look>>(LOOK) ?? {}
 let look: Look = { theme: themeOf(stored.theme), accent: accentOf(stored.accent), density: densityOf(stored.density) }
 let kept: Kept = keptFrom(read(KEPT))
 
-const recorded: Recorded = await fetch(new URL('demo.json', document.baseURI))
-  .then((r) => (r.ok ? (r.json() as Promise<Recorded>) : {}))
-  .catch(() => ({}))
+const beside = <T>(name: string, signal?: AbortSignal): Promise<T | null> =>
+  fetch(new URL(name, document.baseURI), { signal })
+    .then((r) => (r.ok ? (r.json() as Promise<T>) : null))
+    .catch(() => null)
+// The services, ore and herbs of the whole world are the same in every session: in a file of their own.
+const [castor, fixed] = await Promise.all([beside<Recorded>('demo.json'), beside<NonNullable<QuestsStatus['fixed']>>('demo-fixed.json')])
+const recorded: Recorded = castor ?? {}
 
 const setup = (): SetupStatus => ({
   gameFolder: null,
@@ -141,9 +148,7 @@ function note(key: Key, getIt = true, values: Record<string, string> = {}): void
 
 // The recording, in a loop: each step's sections over those before it, the position told as fresh at every snapshot (as
 // the addon sends it again and again while the game draws).
-const steps = recorded.steps ?? []
-const length = Math.max(recorded.length ?? 0, (steps.at(-1)?.t ?? 0) + TICK)
-const startedAt = Date.now()
+let steps: Step[] = [], length = TICK, startedAt = Date.now()
 let round = -1, next = 0, reads = 0, seq = 0
 let sections: Record<string, unknown> = {}, updatedAt: Record<string, number> = {}, inside: LinkSnapshot['inside'] = null
 let ownChar: Char | null = null // the visitor's own character, in place of the recording's
@@ -155,8 +160,11 @@ function play(): void {
     for (const [name, value] of Object.entries(step.sections)) ((sections[name] = value), (updatedAt[name] = now))
     // Castor is not a real character: no region and no ruleset, so no auction house and no price of Blizzard's (M32-F1).
     if (step.sections.char) sections.char = { ...(step.sections.char as Char), region: undefined, rs: undefined }
-    if (step.inside !== undefined) inside = step.inside
-    for (const [channel, told] of Object.entries(step.told ?? {})) tell(channel, told)
+    // The game of the recording had no minimap, and the page would ask the visitor to update the addon.
+    if (step.inside !== undefined) inside = step.inside?.why === 'no minimap told' ? null : step.inside
+    for (const [channel, told] of Object.entries(step.told ?? {}))
+      if (channel === 'quests') tellQuests(told as QuestsStatus)
+      else tell(channel, told)
   }
   if (!('pos' in sections)) return
   updatedAt.pos = now
@@ -168,24 +176,49 @@ function play(): void {
   tell('link', snapshot)
 }
 
+// The quests of the session on show, its log and its "!": every word of them passes here, so this is the one place where
+// the visitor's own take theirs. tellQuests() with nothing tells the last ones again.
+let runQuests: QuestsStatus = { questie: null, pins: [] }
+function tellQuests(ofRun = runQuests): void {
+  runQuests = ofRun
+  tell('quests', { ...ofRun, ...(fixed && { fixed }) } satisfies QuestsStatus)
+}
+
+// The session on show, from its start: Castor's, or the one of the visitor's own character. The map follows the arrow to
+// where it begins, wherever the visitor had dragged it (visitor.run, Map.svelte).
+let answered = new Map<string, unknown>()
+function playRun(run: Run | null, session: Recorded): void {
+  steps = session.steps ?? []
+  length = Math.max(session.length ?? 0, (steps.at(-1)?.t ?? 0) + TICK)
+  answered = new Map((session.answers ?? []).map((a) => [`${a.call}${JSON.stringify(a.args)}`, a.answer]))
+  ;((startedAt = Date.now()), (round = -1), (inside = null))
+  visitor.run = run
+  tellQuests(session.quests ?? { questie: null, pins: [] })
+}
+
 // The visitor's own character (Visitor.svelte): its section char and its sheet take the place of the recording's, and it
 // stays in this page's memory. The talents and the recipes are found by name in the files the panels read (demo-character.ts).
-const file = <T>(name: string): Promise<T | null> =>
-  fetch(new URL(`tiles/${name}`, document.baseURI))
-    .then((r) => (r.ok ? (r.json() as Promise<T>) : null))
-    .catch(() => null)
 function charNow(char: Char | null): void {
   ownChar = char
   updatedAt.char = Date.now() // the page takes a section anew only when it was updated since
   play()
 }
-async function show(told: Character): Promise<void> {
-  const [talents, spells] = await Promise.all([file<TalentFacts>('talents.json'), file<SpellFacts>('spells.json')])
+async function show(told: Character, signal: AbortSignal): Promise<void> {
+  const run = runFor(told.char)
+  const [talents, spells, session] = await Promise.all([
+    beside<TalentFacts>('tiles/talents.json'),
+    beside<SpellFacts>('tiles/spells.json'),
+    run && run !== visitor.run ? beside<Recorded>(`demo-${run}.json`, AbortSignal.timeout(RUN_LATE)) : null,
+  ])
+  signal.throwIfAborted() // Castor meanwhile, or another name
   const { char, sheet, tips, missing } = sheetFrom(told, talents, spells, Date.now())
   const key = told.char.name, sheets: Sheets = { [key]: sheet }, { line, color } = knownOf(sheets, key)[0]!
   visitor.own = { key, first: firstName(key), region: told.char.region, line, color, portrait: told.portrait?.full, missing, quests: told.quests, done: told.done }
   tell('sheets', sheets)
   tell('tips', tips)
+  // A session that did not come: Castor's, never one of the other side.
+  if (session) playRun(run, session)
+  else if (visitor.run && run !== visitor.run) playRun(null, recorded)
   charNow(char)
   note('app.visitor.arrived', false, { name: key, first: firstName(key) })
 }
@@ -194,6 +227,7 @@ function backToCastor(): void {
   tell('sheets', recorded.sheets ?? {})
   tell('tips', {})
   document.querySelector('.demo-note')?.remove()
+  if (visitor.run) playRun(null, recorded)
   charNow(null)
 }
 
@@ -217,7 +251,6 @@ const nothing = (): Promise<void> => Promise.resolve()
 // A question the page asked while the recording was made gets the app's answer of then. Any other goes to the app's own
 // search and ways on foot, run in a worker of this browser (demo-worker.ts, M31-F5), which fetches what it needs the
 // first time; what it cannot answer gets the empty answer, and a search or a journey the note that the app is needed.
-const answered = new Map((recorded.answers ?? []).map((a) => [`${a.call}${JSON.stringify(a.args)}`, a.answer]))
 let worker: Worker | null = null, asked = 0
 const waiting = new Map<number, (out: { answer?: unknown; none?: true }) => void>()
 const work = (call: string, args: unknown[]): Promise<{ answer?: unknown; none?: true }> => {
@@ -342,9 +375,9 @@ tell('tiles', recorded.tiles ?? ({ state: 'looking' } satisfies TilesStatus))
 tell('kept', kept)
 tell('sheets', recorded.sheets ?? {})
 tell('portraits', { taken: {}, retake: null } satisfies PortraitsTold)
-tell('quests', recorded.quests ?? ({ questie: null, pins: [] } satisfies QuestsStatus))
 tell('tips', {})
 tell('prices', { region: null, house: null, listing: null, checked: null, error: null })
 tell('alerts', [])
+playRun(null, recorded)
 play()
 setInterval(play, TICK)
