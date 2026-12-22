@@ -9,11 +9,20 @@ import { fileURLToPath } from 'node:url'
 const node = fileURLToPath(new URL('src/renderer/src/demo-node.ts', import.meta.url))
 const NODE = ['fs', 'path', 'zlib', 'os', 'child_process', 'worker_threads']
 
+// Where the page may ask and take pictures from, beyond its own folder: our server and Blizzard's pictures, for the
+// visitor's own character (M32). The app's page asks nobody (index.html).
+const server = process.env.VITE_CHARACTERS ?? 'https://api.twinmap.app/character'
+const reach = {
+  name: 'demo-reach',
+  transformIndexHtml: (html: string) =>
+    html.replace("img-src 'self'", "img-src 'self' https://render.worldofwarcraft.com").replace("connect-src 'self'", `connect-src 'self' ${new URL(server).origin}`),
+}
+
 export default defineConfig({
   root: 'src/renderer',
   base: './',
   mode: 'demo',
-  plugins: [svelte()],
+  plugins: [svelte(), reach],
   resolve: { alias: NODE.flatMap((name) => [{ find: `node:${name}`, replacement: node }, { find: name, replacement: node }]).map((a) => ({ ...a, find: new RegExp(`^${a.find}$`) })) },
   worker: { format: 'es' },
   build: {

@@ -295,7 +295,7 @@
   $effect(() => {
     if (!liveHouse || JSON.stringify(liveHouse) === JSON.stringify(seenHouse)) return
     seenHouse = liveHouse
-    localStorage.setItem('ahSeen', JSON.stringify(liveHouse))
+    if (!demo) localStorage.setItem('ahSeen', JSON.stringify(liveHouse)) // the demo keeps nothing of a visitor's character
   })
   const house = $derived(chosenHouse ?? seenHouse)
   // The houses beside it (M26-F3): Blackwater, and the other side's when the player asks for it, kept for this window.
@@ -342,7 +342,7 @@
     const name = live ? char?.name : undefined, home = homeOf(char)
     if (!name || !home || JSON.stringify(homes[name]) === JSON.stringify(home)) return
     homes = { ...homes, [name]: home }
-    localStorage.setItem('ahHomes', JSON.stringify(homes))
+    if (!demo) localStorage.setItem('ahHomes', JSON.stringify(homes))
   })
   // The vendor or trainer whose label is open on the map: its panel tops the side panel until closed.
   let npc = $state.raw<FixedPin | null>(null)
