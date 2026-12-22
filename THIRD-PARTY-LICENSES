@@ -957,7 +957,7 @@ app plans when Shortest Path Forever is not in the game, adapted from its
 Routing/Planner.lua (app/src/shared/plan.ts), with the timetables of the ships,
 the zeppelins, the Deeprun Tram and the lifts, the portals and passages and the
 islands of its Data/Routes.lua, Data/Transports.lua, Data/Portals.lua and
-Data/Taxi.lua of version 1.48.1 (app/src/shared/transit.ts); and the speed of a
+Data/Taxi.lua of version 1.59.5 (app/src/shared/transit.ts); and the speed of a
 flight, fitted on the durations InFlight (MIT) measured, as its Data/Taxi.lua
 has them: one number, no data of InFlight is kept. And in the addon: how a point
 past the edge of the game's map is placed from the map's corners
@@ -969,7 +969,8 @@ Shortest Path Forever is licensed under the GNU General Public License, version
 
 The walking grid is data its author derived from the terrain of the game client
 with the tools of TrinityCore (GPL-2.0-or-later), which vendor Recast/Detour
-(zlib licence) and CascLib (MIT). The game's own files are Blizzard
+(zlib licence) and CascLib (MIT). Its road edges also follow the trails players
+recorded with Polestar (GPL-3.0-or-later), used there with permission. The game's own files are Blizzard
 Entertainment's, and its End User License Agreement applies to them.
 
 ================================================================================
