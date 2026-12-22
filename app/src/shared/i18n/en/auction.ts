@@ -742,5 +742,7 @@ export default {
     auctions: 'Blizzard does not share the auctions a character has up. In the app this comes from your game.',
     // Under the button auction.page.setAlert, in place of auction.page.checked: the demo is a page of the browser.
     checked: 'Checked every hour while this page is open.',
+    // Under the list of alerts, in place of auction.alerts.note. "Now" and "Attention" are the tab Now and its part Attention.
+    alertsNote: 'Alerts are checked each hour when new prices arrive, only while this page is open. A met alert shows here and in Now under Attention.',
   },
 }

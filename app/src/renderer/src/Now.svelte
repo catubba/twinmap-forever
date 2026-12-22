@@ -381,6 +381,8 @@
     <p class="block-empty said"><b>{t('app.now.quests')}</b> {t('app.now.noQuestieDb')} <button class="btn" onclick={() => window.twinmap.openCurseForge('questie')}>{t('app.map.getAddon')}</button></p>
   {:else if visitor.own?.missing.includes('quests')}
     <p class="block-empty said"><b>{t('app.now.quests')}</b> {t('app.visitor.missing')}</p>
+  {:else if visitor.own && !visitor.own.quests}
+    <p class="block-empty"><b>{t('app.now.quests')}</b></p>
   {:else}
     <p class="block-empty"><b>{t('app.now.quests')}</b> {t('app.now.emptyQuests')}</p>
   {/if}

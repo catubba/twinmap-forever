@@ -928,25 +928,25 @@
   {#if house && listing}
       <div class="main">
         <table class="list" use:columns={'ah-alerts'}>
-          <thead><tr><th>{t('auction.alerts.item')}</th><th>{t('auction.alerts.whenLowest')}</th><th>{t('auction.alerts.now')}</th><th>{t('auction.alerts.state')}</th><th>{t('auction.alerts.inGame')}</th><th></th></tr></thead>
+          <thead><tr><th>{t('auction.alerts.item')}</th><th>{t('auction.alerts.whenLowest')}</th><th>{t('auction.alerts.now')}</th><th>{t('auction.alerts.state')}</th>{#if !demo}<th>{t('auction.alerts.inGame')}</th>{/if}<th></th></tr></thead>
           <tbody>
             {#each here as a, i (a.t)}
               {@const f = facts[a.item]}
               {@const lowest = alertLowest(a, listing)}
-              {#if a.who !== here[i - 1]?.who}<tr class="who"><td colspan="6" style:color={colorOf(a.who)}>{a.who}</td></tr>{/if}
+              {#if a.who !== here[i - 1]?.who}<tr class="who"><td colspan={demo ? 5 : 6} style:color={colorOf(a.who)}>{a.who}</td></tr>{/if}
               <tr data-alert={a.t} data-met={a.met ?? ''} class:item={lowest !== undefined} onclick={(e) => lowest !== undefined && !(e.target as Element).closest('button') && pick(a.item, a.key ?? items.find((it) => it.id === a.item)?.kinds[0]?.key ?? '', 'alerts')}>
                 <td><span class="nm">{@render icon(a.item)}<span class="n" style:color={QUALITY_COLORS[f?.[1] ?? 1]}>{a.name}</span>{#if a.key === null}<span class="more">{t('auction.alerts.anyKind')}</span>{/if}</span></td>
                 <td>{#if a.when === 'appears'}{t('auction.when.appears')}{:else}{@const [before, after] = around(`auction.alerts.${a.when}`, 'price')}{before}{@render money(a.price)}{after}{/if}</td>
                 <td>{#if lowest !== undefined}{@render money(lowest)}{:else}<span class="off">{t('auction.alerts.notOnSale')}</span>{/if}</td>
                 <td>{#if a.met}{@const time = clock(Date.parse(a.met))}{@const [before, after] = around('auction.alerts.metAt', 'price', { time })}<span class="met">● {#if a.at !== null}{before}{@render money(a.at)}{after}{:else}{t('auction.alerts.met', { time })}{/if}</span>{:else}<span class="dim">{t('auction.alerts.waiting')}</span>{/if}</td>
-                <td class="dim">{a.game ? (a.met ? t('auction.alerts.sent') : t('auction.alerts.on')) : t('auction.alerts.off')}</td>
+                {#if !demo}<td class="dim">{a.game ? (a.met ? t('auction.alerts.sent') : t('auction.alerts.on')) : t('auction.alerts.off')}</td>{/if}
                 <td><button class="btn small" onclick={() => window.twinmap.ahUnalert(a.t)}>{t('auction.alerts.remove')}</button></td>
               </tr>
             {/each}
           </tbody>
         </table>
         {#if !here.length}<p class="none">{t('auction.alerts.none')}</p>{/if}
-        <p class="note pad">{t('auction.alerts.note')}</p>
+        <p class="note pad">{t(demo ? 'auction.demo.alertsNote' : 'auction.alerts.note')}</p>
       </div>
   {:else}
     <p class="none">{t('auction.wait.noPrices')}</p>

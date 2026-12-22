@@ -15,6 +15,8 @@ export interface Own {
   /** Blizzard's address of its picture, the whole figure on no ground. */
   portrait?: string
   missing: Part[]
+  /** Its quests were found: until then the panel Quests does not say that the log is empty. */
+  quests: boolean
 }
 
 export const visitor = $state<{
