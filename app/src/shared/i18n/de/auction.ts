@@ -513,5 +513,6 @@ export default {
     noPricesWhy: 'Castor ist kein echter Charakter und hat daher kein Auktionshaus. Gebt den Namen Eures Charakters ein, um die Preise seines Auktionshauses zu sehen.',
     write: 'Euren Charakter eingeben',
     auctions: 'Blizzard gibt nicht weiter, welche Auktionen ein Charakter eingestellt hat. In der App kommt das aus Eurem Spiel.',
+    checked: 'Wird stündlich geprüft, solange diese Seite geöffnet ist.',
   },
 }

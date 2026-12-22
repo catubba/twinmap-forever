@@ -117,9 +117,9 @@ test('on the page: alerts stay in the browser with no price of Blizzard and no n
   p.auction.prices({ region: 'EU', house: 111, listing: LISTING as never, checked: 1, error: null })
   await p.auction.calls.ahAlert({ who: 'Aldric Fenwatch', region: 'EU', house: 111, item: 2589, key: null, name: 'Linen Cloth', when: 'below', price: 20, game: true })
   expect(p.told.alerts).toMatchObject([{ who: 'Aldric Fenwatch', met: LISTING.snapshot, at: 12 }])
-  expect(p.toGame).toHaveBeenCalledTimes(1)
+  expect(p.toGame).toHaveBeenCalledTimes(0) // met, and never for the game: the demo has none
   expect(p.kept['demo-alerts']).not.toContain('Aldric')
-  expect(JSON.parse(p.kept['demo-alerts']!)).toMatchObject([{ item: 2589, price: 20, at: null }])
+  expect(JSON.parse(p.kept['demo-alerts']!)).toMatchObject([{ item: 2589, price: 20, at: null, game: false }])
 
   p.demoAh.show(null, true, 'Castor Twinmap')
   expect(p.told.alerts).toEqual([])
