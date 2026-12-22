@@ -2386,7 +2386,7 @@
     askedAt = Date.now()
     // The floor at either end: the one the character is followed on now (the leg's own start is where it was planned from), and the one Shortest Path walks to.
     const fromZ = floorAt ?? first?.points[0]!.z, toZ = 'z' in end ? end.z : (end.at as { z?: number }).z
-    void window.twinmap.walk({ continent: end.continent, from: { ...from }, to: { ...to }, fromZ, toZ }).then((path) => {
+    void window.twinmap.walk({ continent: end.continent, from: { ...from }, to: { ...to }, fromZ, toZ, side: side as 'A' | 'H' }).then((path) => {
       asking = false
       // No way found (too far, or nothing to walk on there): a straight line.
       walked = { key, continent: end.continent, points: path?.points ?? [from, to] }
@@ -2401,7 +2401,7 @@
       const a = leg.points[0]!, b = leg.points.at(-1)!, key = walkKey(leg)
       if (leg.mode !== 'walk' || a.continent !== b.continent || leg.points.length > 2 || laterAsked.has(key)) continue
       laterAsked.add(key)
-      void window.twinmap.walk({ continent: a.continent, from: { ...a.at }, to: { ...b.at }, fromZ: a.z, toZ: b.z }).then((path) => {
+      void window.twinmap.walk({ continent: a.continent, from: { ...a.at }, to: { ...b.at }, fromZ: a.z, toZ: b.z, side: side as 'A' | 'H' }).then((path) => {
         if (path) laterWalks = { ...laterWalks, [key]: path.points }
       })
     }

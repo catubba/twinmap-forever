@@ -951,7 +951,8 @@ Used in: the app, which ships its walking grid of the two continents as it is
 (app/resources/nav, brought in by app/scripts/import-nav.js from Nav/*.lua,
 Data/RoadCells.lua and Data/RoadEdges.lua), and reads it with the format and the
 step rules of its Routing/PathGrid.lua; finds long ways from cluster to cluster
-as its Routing/Path.lua does; and keeps a cut of the grid of its version 1.48.1
+as its Routing/Path.lua does, dearer in the towns of the other side as its
+Journey/Hazards.lua has them; and keeps a cut of the grid of its version 1.48.1
 for the tests (app/src/main/nav0-format4.fixture.json). Also the journeys the
 app plans when Shortest Path Forever is not in the game, adapted from its
 Routing/Planner.lua (app/src/shared/plan.ts), with the timetables of the ships,
