@@ -15,9 +15,6 @@ export interface Own {
   /** Blizzard's address of its picture, the whole figure on no ground. */
   portrait?: string
   missing: Part[]
-  /** The numbers of the quests in its log, and of those it has completed; none when Blizzard did not give them. */
-  quests?: number[]
-  done?: number[]
 }
 
 export const visitor = $state<{

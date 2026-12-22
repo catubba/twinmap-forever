@@ -1,11 +1,12 @@
 // Gathers the live demo of the site (M31) into site/demo/, before node scripts/deploy-site.js: the app's page built for a
 // browser (npm run build:demo in app/), the recorded sessions (made by the maintainer's recording script: demo.json is
 // Castor's, beside it those for the visitor's own character and what is the same in all of them, demo-fixed.json), the
-// QuestieDB the search reads, the walking grids the app ships, and what the server answers for a file of the map it does
-// not have. site/demo/ is never in the repository. The map itself is not copied here: it goes up apart, once, with
-// node scripts/deploy-site.js --demo-tiles <the app's folder of tiles of one build>.
+// QuestieDB the search and the visitor's quests read, with what of Questie is not in it (scripts/demo-quests.js, which
+// needs npm ci in addon/ and Questie in the game), the walking grids the app ships, and what the server answers for a file
+// of the map it does not have. site/demo/ is never in the repository. The map itself is not copied here: it goes up apart,
+// once, with node scripts/deploy-site.js --demo-tiles <the app's folder of tiles of one build>.
 //   node scripts/demo-site.js <demo.json> <game folder, the one over _forever_>
-const { execSync } = require('node:child_process')
+const { execFileSync, execSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -36,6 +37,7 @@ fs.copyFileSync(recording, path.join(OUT, 'demo.json'))
 for (const file of beside) fs.copyFileSync(file, path.join(OUT, path.basename(file)))
 // As text, so that the server sends it compressed: 17 MB become under 8.
 fs.copyFileSync(questie, path.join(OUT, 'questie.txt'))
+execFileSync(process.execPath, [path.join(__dirname, 'demo-quests.js'), game, path.join(OUT, 'quests.json')], { stdio: 'inherit' })
 fs.cpSync(path.join(ROOT, 'app', 'resources', 'nav'), path.join(OUT, 'nav'), { recursive: true })
 
 // The map's folder answers as the app answers: a picture the game has none of is an empty picture, any other file it has
