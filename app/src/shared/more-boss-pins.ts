@@ -36,6 +36,7 @@ export const MORE_BOSS_PINS: [number, string, number, number][] = [
   [2981, 'Hippogryph Rider', 13196.3, 22101.3], // 5 kills
   [2981, 'Priestess of the Eclipse', 12052.3, 22369.3], // 4 kills
   [2981, 'Restoring the Polar God', 11919.3, 22702.3], // 3 kills
+  [2981, 'Wild Hunt Tracker', 11725.3, 22652.3], // 3 kills, up to 55 yards apart from it on the same snow field
   [2981, 'Ancient of Decay', 12559.8, 22123.3], // 6 kills
   [2981, 'The Haunted', 13350.0, 22433.0], // 5 kills, in the middle of its round hall
   [329, 'Crimson Hammersmith', 20063.0, 13484.0], // 5 kills
