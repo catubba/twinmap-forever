@@ -514,5 +514,6 @@ export default {
     write: 'Escribir tu personaje',
     auctions: 'Blizzard no comparte las subastas que tiene un personaje. En la aplicación, esto viene de tu juego.',
     checked: 'Se comprueba cada hora mientras esta página está abierta.',
+    alertsNote: 'Las alertas se comprueban cada hora, al llegar los precios nuevos, solo mientras esta página está abierta. Una alerta cumplida aparece aquí y en Ahora bajo Atención.',
   },
 }

@@ -194,6 +194,7 @@ async function findQuests({ char, pieces, quests, done }: Character): Promise<vo
   const { answer } = await work('quests', [{ level: char.level, side: char.side, race: pieces.who.race, class: pieces.who.class, skills: pieces.skills, quests, done } satisfies Told])
   if (!answer || visitor.own !== own) return
   ownQuests = answer as QuestsStatus
+  visitor.own!.quests = true
   tellQuests()
 }
 
@@ -226,7 +227,7 @@ async function show(told: Character, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted() // Castor meanwhile, or another name
   const { char, sheet, tips, missing } = sheetFrom(told, talents, spells, Date.now())
   const key = told.char.name, sheets: Sheets = { [key]: sheet }, { line, color } = knownOf(sheets, key)[0]!
-  visitor.own = { key, first: firstName(key), region: told.char.region, line, color, portrait: told.portrait?.full, missing }
+  visitor.own = { key, first: firstName(key), region: told.char.region, line, color, portrait: told.portrait?.full, missing, quests: false }
   ownQuests = null
   void findQuests(told)
   tell('sheets', sheets)

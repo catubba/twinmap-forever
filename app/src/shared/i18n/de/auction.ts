@@ -514,5 +514,6 @@ export default {
     write: 'Euren Charakter eingeben',
     auctions: 'Blizzard gibt nicht weiter, welche Auktionen ein Charakter eingestellt hat. In der App kommt das aus Eurem Spiel.',
     checked: 'Wird stündlich geprüft, solange diese Seite geöffnet ist.',
+    alertsNote: 'Alarme werden stündlich beim Eintreffen neuer Preise geprüft, nur solange diese Seite geöffnet ist. Ein erreichter Alarm erscheint hier und in Jetzt unter Achtung.',
   },
 }

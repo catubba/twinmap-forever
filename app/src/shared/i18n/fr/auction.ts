@@ -510,5 +510,6 @@ export default {
     write: 'Écrire votre personnage',
     auctions: 'Blizzard ne partage pas les enchères d’un personnage. Dans l’application, elles viennent de votre jeu.',
     checked: 'Vérification toutes les heures tant que cette page est ouverte.',
+    alertsNote: 'Les alertes sont vérifiées toutes les heures, à l’arrivée des nouveaux prix, seulement tant que cette page est ouverte. Une alerte atteinte s’affiche ici et dans Maintenant sous Attention.',
   },
 }
