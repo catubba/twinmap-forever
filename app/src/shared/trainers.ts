@@ -234,7 +234,7 @@ export const TRAINER_KINDS: Record<string, TrainerKind> = {
   DRUID: { part: 'classes', icon: 625999, told: /Druid/ },
   HUNTER: { part: 'classes', icon: 626000, told: /Hunter|^Pet Trainer/ },
   MAGE: { part: 'classes', icon: 626001, told: /Mage|^Portal Trainer/ },
-  PALADIN: { part: 'classes', icon: 626003, told: /Paladin/ },
+  PALADIN: { part: 'classes', icon: 626003, told: /Paladin|^Church of the Holy Light/ }, // Katherine the Pure: a paladin trainer by her title in the other languages
   PRIEST: { part: 'classes', icon: 626004, told: /Priest/ },
   ROGUE: { part: 'classes', icon: 626005, told: /Rogue/ },
   SHAMAN: { part: 'classes', icon: 626006, told: /Shaman/ },

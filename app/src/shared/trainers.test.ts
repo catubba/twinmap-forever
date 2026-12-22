@@ -145,7 +145,7 @@ test('a profession trainer is searched by its profession and the ranks it teache
 
 test('the kind of a trainer comes from its English title, then from what it is known to teach', () => {
   const titles: [string, string | undefined][] = [
-    ['Paladin Trainer', 'PALADIN'], ['Pet Trainer', 'HUNTER'], ['Portal Trainer', 'MAGE'], ['Grand Master Rogue', 'ROGUE'], ['High Priest', 'PRIEST'],
+    ['Paladin Trainer', 'PALADIN'], ['Pet Trainer', 'HUNTER'], ['Portal Trainer', 'MAGE'], ['Grand Master Rogue', 'ROGUE'], ['High Priest', 'PRIEST'], ['Church of the Holy Light', 'PALADIN'],
     ['Journeyman Blacksmith', 'Blacksmithing'], ['Special Weapon Crafter', 'Blacksmithing'], ['Weapon Master', 'weapons'], ['Trauma Surgeon', 'First Aid'], ['Fishing Trainer & Supplies', 'Fishing'],
     ['Master Tribal Leatherworker', 'Leatherworking'], ['Mechanostrider Pilot', 'Riding'], ['Stablemaster and Riding Trainer', 'Riding'], ['Cenarion Circle', undefined], ['', undefined],
   ]
