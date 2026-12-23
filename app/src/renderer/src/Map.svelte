@@ -54,7 +54,7 @@
   import Glyph from './Glyph.svelte'
   import { drop, gone, still } from './motion'
   import PointLabel from './PointLabel.svelte'
-  import { ARRIVE, inRoute, noRoute, type Route, type Stop } from '../../shared/route'
+  import { ARRIVE, noRoute, stopAt, type Route, type Stop } from '../../shared/route'
   import type { GuideMark, GuidePlace, GuideTarget } from '../../shared/guide'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
   import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
@@ -75,7 +75,7 @@
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
-  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onnpc, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
+  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onunroute, onnpc, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -241,6 +241,7 @@
   const savedIndex = $derived(labelled ? savedAt(myPins, labelled.continent, labelled.units) : -1)
   const savedForGood = $derived(savedIndex >= 0 && !myPins[savedIndex]!.temp)
   const pointName = $derived(!labelled ? '' : savedIndex >= 0 ? myPins[savedIndex]!.name : labelled.plain ? `${labelled.title} ${labelled.where}` : labelled.title)
+  const stopIndex = $derived(labelled ? stopAt(route, labelled.continent, labelled.units) : -1)
   const asStop = (): Stop | null => labelled && { name: pointName, continent: labelled.continent, at: { ...labelled.units }, pin: labelled.pin && { ...labelled.pin } }
 
   // Leaflet's plain coordinates: a map unit is a pixel of zoom 0, north is up.
@@ -2217,6 +2218,21 @@
   // My pins: a small flag on each saved point of this continent. A click opens its label. The
   // point the game's arrow follows has a gold flag, as in the game, whether it is saved or not.
   const followedPart = $derived(gameFollows ? markPart(gameFollows) : '')
+  // The label on a point the player chose, one of My pins or a stop of the route, under the name it was kept by.
+  function labelKept(kept: Stop): void {
+    if (!map) return
+    if (holder.clientWidth < 640) layersOpen = false // on a narrow map the menu would lie over the label
+    const found = zoneAt(maps, kept.continent, kept.at)
+    labelled = {
+      units: { ...kept.at },
+      continent: kept.continent,
+      title: kept.name,
+      where: found ? placeText(found.place, found.zone.name) : '',
+      spot: spotOf(at(kept.at)),
+      box: frameSize(),
+      pin: kept.pin && { ...kept.pin },
+    }
+  }
   const myPinsLayer = L.layerGroup()
   $effect(() => {
     myPinsLayer.clearLayers()
@@ -2224,19 +2240,7 @@
       if (saved.continent !== continent) return
       L.marker(at(saved.at), { keyboard: false, zIndexOffset: gold ? 450 : 400, icon: L.divIcon({ className: 'door mine', iconSize: [16, 16], html: gold ? pin('flag').replaceAll(COLOURS.text, COLOURS.mine) : pin('flag') }) })
         .bindTooltip(Object.assign(document.createElement('span'), { textContent: gold ? t('map.pins.followed', { name: saved.name }) : saved.name }), { direction: 'top', offset: [0, -8], className: 'tip' })
-        .on('click', () => {
-          if (!map) return
-          const found = zoneAt(maps, saved.continent, saved.at)
-          labelled = {
-            units: { ...saved.at },
-            continent: saved.continent,
-            title: saved.name,
-            where: found ? placeText(found.place, found.zone.name) : '',
-            spot: spotOf(at(saved.at)),
-            box: frameSize(),
-            pin: saved.pin && { ...saved.pin },
-          }
-        })
+        .on('click', () => labelKept(saved))
         .addTo(myPinsLayer)
     }
     let met = false
@@ -2546,7 +2550,7 @@
   })
 
   // The route: a white line through its stops on this continent, and a disc on each. A stop done is
-  // a dull disc with no number; the last has a ring more.
+  // a dull disc with no number; the last has a ring more. A click on a disc opens its label.
   const routeLayer = L.layerGroup()
   $effect(() => {
     routeLayer.clearLayers()
@@ -2558,6 +2562,7 @@
       const html = `<i></i>${done ? '' : `<b>${i + 1}</b>`}`
       L.marker(at(stop.at), { keyboard: false, zIndexOffset: 600, icon: L.divIcon({ className: `stop${done ? ' done' : ''}${last ? ' last' : ''}`, iconSize: [16, 16], html }) })
         .bindTooltip(Object.assign(document.createElement('span'), { textContent: stop.name }), { direction: 'top', offset: [0, -8], className: 'tip' })
+        .on('click', () => labelKept(stop))
         .addTo(routeLayer)
     })
     for (const [color, weight] of [[COLOURS.edge, 5.5], [COLOURS.route, 3]] as const) L.polyline(line, { color, weight, interactive: false, lineJoin: 'round' }).addTo(routeLayer)
@@ -2747,12 +2752,14 @@
       }}
       following={!!labelled.pin && markPart(labelled.pin) === followedPart}
       onunfollow={() => window.twinmap.sendUnfollow()}
-      routed={inRoute(route, labelled.continent, labelled.units)}
+      routed={stopIndex >= 0}
       onroute={() => {
+        if (stopIndex >= 0) return onunroute?.(stopIndex)
         const stop = asStop()
         if (stop) onroute?.(stop)
       }}
       saved={savedForGood}
+      temp={savedIndex >= 0 && !savedForGood}
       onsave={() => {
         const pin = asStop()
         if (pin) setPins(savePin(myPins, pin))

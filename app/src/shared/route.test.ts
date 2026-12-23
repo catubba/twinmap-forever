@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { GameMap } from './maps'
-import { addStop, advance, bandOf, followed, gameRouteFrom, inRoute, inWalkOrder, MAX_STOPS, moveStop, noRoute, removeStop, routeFrom, routeNews, type Route, type Stop } from './route'
+import { addStop, advance, bandOf, followed, gameRouteFrom, inWalkOrder, MAX_STOPS, moveStop, noRoute, removeStop, routeFrom, routeNews, stopAt, type Route, type Stop } from './route'
 
 const stop = (name: string, x: number, y = 0, continent: 0 | 1 = 0): Stop => ({ name, continent, at: { x, y }, pin: { m: 1432, x: 10, y: 20 } })
 const five = (): Route => ['a', 'b', 'c', 'd', 'e'].reduce((route, name, i) => addStop(route, stop(name, i)), noRoute())
@@ -10,8 +10,9 @@ test('stops are added at the end, once each, up to a limit', () => {
   const route = five()
   expect(names(route)).toBe('abcde')
   expect(addStop(route, stop('again', 2)), 'the same point twice').toBe(route)
-  expect(inRoute(route, 0, { x: 2, y: 0 })).toBe(true)
-  expect(inRoute(route, 1, { x: 2, y: 0 }), 'the other continent').toBe(false)
+  expect(stopAt(route, 0, { x: 2, y: 0 })).toBe(2)
+  expect(stopAt(route, 1, { x: 2, y: 0 }), 'the other continent').toBe(-1)
+  expect(stopAt(advance(advance(advance(route))), 0, { x: 2, y: 0 }), 'a stop already walked to').toBe(-1)
   // A stop already done may be asked for again: the list of the stops (NextStop.svelte) may hold one place twice, never twice among those to walk.
   expect(names(addStop(advance(route), stop('a', 0)))).toBe('abcdea')
   let full = noRoute()
