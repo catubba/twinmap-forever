@@ -448,18 +448,23 @@ async function log(request: Request, env: Env, address: string): Promise<Respons
 }
 
 const MOST_LINES = 20, LONGEST_LINE = 300
+const OS = /^(win32|darwin|linux)$/ // as Node names Windows, macOS and Linux
 // A folder, as it would be written on Windows or elsewhere: a drive, a share, a home. The app takes them out; one that is still here refuses the report.
 const FOLDER = /[A-Za-z]:[\\/]|\\\\|(^|[\s('"=])\/(Users|home|mnt|Volumes|var|tmp|private)\/|[\\/]Users[\\/]/i
 /**
  * What is kept of a report of the app's health, or the reason it is refused. The address says
- * app, build and locale and nothing else; the body is { "id": 16 hex digits drawn anew,
+ * app, build and locale, the system the app runs on (os; the apps up to 1.12.0 do not say it) and
+ * nothing else; the body is { "id": 16 hex digits drawn anew,
  * "errors": [lines], "looks": n, "failed": n, "ms": [middle, 95 in 100, longest] } and nothing else:
  * at most twenty lines of printable text with no folder in them, whole numbers, and the times only
  * when there were looks.
  */
 export function errorsFor(said: URLSearchParams, text: string): { key: string; fields: Record<string, string>; body: string } | { error: string } {
-  const fields = saidFrom(said)
-  if (!fields) return { error: 'not a report' }
+  const os = said.get('os'), game = new URLSearchParams(said)
+  game.delete('os')
+  const fields = saidFrom(game)
+  if (!fields || (os !== null && !OS.test(os))) return { error: 'not a report' }
+  if (os !== null) fields.os = os
   let read: unknown
   try {
     read = JSON.parse(text)
@@ -476,7 +481,7 @@ export function errorsFor(said: URLSearchParams, text: string): { key: string; f
   return { key: `errors/${id}.json`, fields, body: JSON.stringify({ id, errors, looks, failed, ms }) }
 }
 
-/** The report is the body, what is said of the app and the game is in the address: /errors?app=...&build=...&locale=... A report sent twice is kept once. */
+/** The report is the body, what is said of the app and the game is in the address: /errors?app=...&build=...&locale=...&os=... A report sent twice is kept once. */
 async function errorsReport(request: Request, env: Env, address: string): Promise<Response> {
   const text = await sentText(request, env, address, LARGEST)
   if (typeof text !== 'string') return text

@@ -452,6 +452,16 @@ test("a report of the app's health is kept under its day, written anew, counted 
   assert.equal((await send(logOf(), e)).response.status, 201)
 })
 
+test('a report of the health may say the system the app runs on, a session of the log may not', async () => {
+  const samples = bucket(), e = { ...env(true, samples), ERRORS_DAILY: '9' }
+  for (const [n, os] of ['win32', 'darwin', 'linux'].entries()) {
+    const id = `00112233445566a${n}`
+    assert.equal((await send(reportOf({ ...REPORT, id }, { ...GAME, os }), e)).response.status, 201)
+    assert.deepEqual((samples.kept.get(`${today}/errors/${id}.json`)!.options as { customMetadata: unknown }).customMetadata, { ...GAME, os })
+  }
+  assert.equal((await send(logOf(SESSION, { ...GAME, os: 'win32' }), e)).response.status, 400)
+})
+
 test('what is not a report of the health is refused: a folder in a line, anything more, numbers that do not add up', async () => {
   const e = { ...env(), ERRORS_DAILY: '9' }
   for (const bad of [
@@ -469,6 +479,7 @@ test('what is not a report of the health is refused: a folder in a line, anythin
     'not json',
   ]) assert.equal((await send(reportOf(bad), e)).response.status, 400, JSON.stringify(bad))
   assert.equal((await send(reportOf(REPORT, { ...GAME, realm: 'x' }), e)).response.status, 400)
+  assert.equal((await send(reportOf(REPORT, { ...GAME, os: 'Windows 11 of someone' }), e)).response.status, 400)
   assert.equal((await send(reportOf({ ...REPORT, looks: 0, failed: 0, ms: [] }), e)).response.status, 201)
 })
 
