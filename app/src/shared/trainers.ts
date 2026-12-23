@@ -98,7 +98,7 @@ export function trainerFacts(files: Files): TrainerFacts | null {
     const at = Number(/^Rank (\d+)$/.exec(rank.get(id) ?? '')?.[1] ?? 0), from = level.get(id) ?? 0
     spells[id] = at || from ? [n, icon.get(id) ?? 0, at, from] : [n, icon.get(id) ?? 0]
   }
-  const professionLines = new Set(Object.values(PROFESSION_TRAINERS).map((p) => p.skill))
+  const professionLines = new Set(Object.values(PROFESSIONS).map((p) => p.skill))
   for (const r of sla.rows) {
     const cls = classOfLine.get(r.int(SLA_LINE)), id = r.int(SLA_SPELL), mask = r.int(SLA_CLASSES)
     // A name for every spell a trainer may show, also those left out of the lists below (a talent's rank, a recipe new on Forever).
@@ -114,7 +114,7 @@ export function trainerFacts(files: Files): TrainerFacts | null {
   }
   for (const list of Object.values(classes)) list.sort((a, b) => a[1] - b[1] || a[2].localeCompare(b[2]) || a[3] - b[3])
 
-  for (const p of Object.values(PROFESSION_TRAINERS)) for (const id of [...p.ranks.map((r) => r[1]), ...p.teach.flatMap((t) => t[1])]) named(id)
+  for (const p of Object.values(PROFESSIONS)) for (const id of [...p.ranks.map((r) => r[1]), ...p.teach.flatMap((t) => t[1])]) named(id)
   // What players saw at trainers and no list above has: a pet's skills, weapons, armour, riding.
   const taught = new Set(TRAINERS_SEEN.flatMap((t) => t.s.map((l) => l[0])))
   for (const id of taught) named(id)
@@ -160,6 +160,18 @@ export type ProfessionTrainers = Record<
     fees: Record<string, number[]>
   }
 >
+
+// The gathering professions, which the list of One for All leaves out: their ranks and recipes, the same at every trainer players saw
+// (trainers-seen.ts), who say who teaches what and at what cost. No trainer gives the last two ranks of Fishing.
+const gathering = (skill: number, ranks: ProfessionTrainers[string]['ranks'], recipes: number[]): ProfessionTrainers[string] => ({ skill, ranks, trainers: {}, teach: [[[], recipes]], fees: {} })
+/** Every profession with trainers. */
+export const PROFESSIONS: ProfessionTrainers = {
+  ...PROFESSION_TRAINERS,
+  Fishing: gathering(356, [['Apprentice', 7620, 75, 100, 0, 1], ['Journeyman', 7731, 150, 500, 50, 10]], [1229745]),
+  Herbalism: gathering(182, [['Apprentice', 2366, 75, 10, 0, 5], ['Journeyman', 2368, 150, 500, 50, 10], ['Expert', 3570, 225, 5000, 125, 20], ['Artisan', 11993, 300, 50000, 200, 35]], [1229705]),
+  Mining: gathering(186, [['Apprentice', 2575, 75, 10, 0, 0], ['Journeyman', 2576, 150, 500, 50, 0], ['Expert', 3564, 225, 5000, 125, 0], ['Artisan', 10248, 300, 50000, 200, 0]], [2658, 2659, 3304, 3307, 3308, 3569, 10097, 10098, 16153, 1230161, 1249637, 1306126]),
+  Skinning: gathering(393, [['Apprentice', 8613, 75, 10, 0, 0], ['Journeyman', 8617, 150, 500, 50, 0], ['Expert', 8618, 225, 5000, 125, 0], ['Artisan', 10768, 300, 50000, 200, 0]], [1229517]),
+}
 
 /** A line as the addon read it at a trainer: spell, cost in copper, level needed, skill needed. */
 export type ReadLine = [number, number, number, number]
@@ -309,7 +321,7 @@ export function trainsFor(kind: string, cls: string | undefined, skills: unknown
 
 /** What an NPC teaches of the professions: each with the ranks it gives (as bits) and its recipes. From the lists; of one they do not have, from what was read at it. */
 function teaches(npc: number, read?: TrainerRead): [string, number, number[]][] {
-  const all = Object.entries(PROFESSION_TRAINERS), some = ([, gives, recipes]: [string, number, number[]]): boolean => gives > 0 || recipes.length > 0
+  const all = Object.entries(PROFESSIONS), some = ([, gives, recipes]: [string, number, number[]]): boolean => gives > 0 || recipes.length > 0
   const listed = all.map(([name, p]): [string, number, number[]] => [name, p.trainers[npc] ?? 0, p.teach.filter(([who]) => who.includes(npc)).flatMap(([, spells]) => spells)]).filter(some)
   if (listed.length || !read || read.c) return listed
   const spells = new Set(read.s.map((l) => l[0]))
@@ -321,7 +333,7 @@ const SEEN = new Map(TRAINERS_SEEN.map((t) => [t.n, t]))
 /** The words a profession trainer is searched by, in English as the game's own: its profession, and each rank it teaches ("enchanting artisan"). */
 export function professionWords(npc: number): string {
   return teaches(npc, SEEN.get(npc))
-    .flatMap(([profession, gives]) => [profession, ...PROFESSION_TRAINERS[profession]!.ranks.filter((_, i) => gives & (1 << i)).map(([rank]) => rank)])
+    .flatMap(([profession, gives]) => [profession, ...PROFESSIONS[profession]!.ranks.filter((_, i) => gives & (1 << i)).map(([rank]) => rank)])
     .join(' ')
 }
 
@@ -329,7 +341,7 @@ export function professionWords(npc: number): string {
 export function professionTrainer(npc: number, facts: TrainerFacts, reads: Reads): { profession: string; skill: number; ranks: ProfessionRank[]; rows: TrainerRow[] } | null {
   const seen = reads.trainers.get(npc)
   for (const [profession, gives, recipes] of teaches(npc, seen)) {
-    const p = PROFESSION_TRAINERS[profession]!
+    const p = PROFESSIONS[profession]!
     const ranks = p.ranks
       .filter((_, i) => gives & (1 << i))
       .map(([name, spell, most, cost, skill, level]) => ({ name, spell, most, cost: reads.lines.get(spell)?.[1] ?? cost, skill, level }))
