@@ -45,6 +45,23 @@ test('the picture of the minimap is found among the rooms, to the yard', () => {
   expect(Math.abs(next.v - 2287)).toBeLessThanOrEqual(1.5)
 })
 
+test('a minimap full of the marks of the creatures around is found as well', () => {
+  const mosaic = rooms(700, 640), box = shown(mosaic, 1320, 2290, 238), put = (x: number, y: number, r: number, g: number, b: number): void => box.rgb.set([r, g, b], (y * 238 + x) * 3)
+  // Red and green discs in a ring of gold, 14 pixels apart over the left half, each with a light arrow above.
+  for (let cy = 40; cy < 200; cy += 14) for (let cx = 40; cx < 120; cx += 14) {
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+      const far = Math.hypot(dx, dy)
+      if (far <= 3) put(cx + dx, cy + dy, (cx + cy) % 28 ? 200 : 0, (cx + cy) % 28 ? 0 : 160, 0)
+      else if (far <= 5) put(cx + dx, cy + dy, 230, 195, 70)
+    }
+    for (let dy = 0; dy < 4; dy++) for (let dx = -dy; dx <= dy; dx++) put(cx + dx, cy - 10 + dy, 225, 225, 225)
+  }
+  const found = locate(levelsOf(mosaic), box, 0)!
+  expect(found.score).toBeGreaterThan(0.9)
+  expect(Math.abs(found.u - 1320)).toBeLessThanOrEqual(1.5)
+  expect(Math.abs(found.v - 2290)).toBeLessThanOrEqual(1.5)
+})
+
 test('a picture that is not of these rooms is not a place', () => {
   const levels = levelsOf(rooms(700, 640))
   const other = shown(rooms(900, 900), 1700, 2700, 238) // the same recipe further on: other rooms
