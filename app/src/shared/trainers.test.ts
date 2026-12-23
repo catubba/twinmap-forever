@@ -6,8 +6,8 @@ import { MORE_DOORS } from './dungeon-doors'
 import { DUNGEON_PINS } from './dungeon-pins'
 import { DUNGEON_TRAINERS } from './dungeon-trainers'
 import { TRAINERS_SEEN } from './trainers-seen'
-import { grouped, knownSpells } from './npc-panel'
-import { classTrainer, openTrainer, professionTrainer, professionWords, TRAINER_KINDS, trainerFacts, trainerKind, trainerReads, trainsFor, type TrainerFacts, type TrainerRead } from './trainers'
+import { craftOf, grouped, knownSpells } from './npc-panel'
+import { classTrainer, openTrainer, professionTrainer, professionWords, PROFESSIONS, TRAINER_KINDS, trainerFacts, trainerKind, trainerReads, trainsFor, type TrainerFacts, type TrainerRead } from './trainers'
 
 const FACTS: TrainerFacts = {
   format: 1,
@@ -105,6 +105,21 @@ test('a profession trainer gives the ranks it teaches and its recipes by skill, 
   expect(professionTrainer(251684, FACTS, trainerReads({}, [{ n: 251684, c: 'ROGUE', s: [[3958, 999, 0, 190]] }]))).toBeNull()
 })
 
+test('a trainer of a gathering profession gives its ranks and recipes, as players saw them', () => {
+  const p = professionTrainer(1681, FACTS, trainerReads({}, TRAINERS_SEEN))!
+  expect([p.profession, p.skill, p.ranks.map((r) => [r.name, r.cost])]).toEqual(['Mining', 186, [['Apprentice', 10], ['Journeyman', 500], ['Expert', 5000], ['Artisan', 50000]]])
+  expect(p.rows).toHaveLength(12)
+  const miner: Sheet = { code: 'c', rev: 1, pieces: { skills: [[186, 130, 150]], recipes: { known: [3304], seen: [186] } }, at: {} }
+  expect(craftOf(miner, 'Mining', p.ranks)).toMatchObject({ skill: 130, most: 150, rank: 'Journeyman', next: { name: 'Expert', skill: 125 }, read: true })
+  // The ranks, costs and recipes written here are those of every trainer seen: a new recipe is to be added to them.
+  const lines = new Map(TRAINERS_SEEN.flatMap((t) => t.s.map((l) => [l[0], l] as const)))
+  for (const name of ['Fishing', 'Herbalism', 'Mining', 'Skinning']) {
+    const { ranks, teach } = PROFESSIONS[name]!, own = new Set([...ranks.map((r) => r[1]), ...teach.flatMap(([, s]) => s)])
+    expect(ranks.map(([, spell, , ...asks]) => [spell, ...asks]), name).toEqual(ranks.map(([, spell]) => [spell, lines.get(spell)![1], lines.get(spell)![3], lines.get(spell)![2]]))
+    for (const t of TRAINERS_SEEN) if (!t.c && t.s.some((l) => own.has(l[0]))) expect(t.s.map((l) => l[0]).filter((s) => !own.has(s)), `${name} ${t.n}`).toEqual([])
+  }
+})
+
 test("the trainers of the participation programme come after the player's own: a trainer never seen here, and costs read nowhere else", () => {
   const seen: TrainerRead[] = [{ n: 906, c: 'WARLOCK', s: [[348, 9, 1, 0], [697, 400, 10, 0]] }, { n: 5172, c: 'WARLOCK', s: [[348, 1, 1, 0]] }]
   const reads = trainerReads({ catubbio: sheet([{ n: 5172, c: 'WARLOCK', s: [[348, 10, 1, 0]] }], 2) }, seen)
@@ -177,6 +192,8 @@ test('a profession trainer is searched by its profession and the ranks it teache
   expect(professionWords(11073)).toBe('Enchanting Apprentice Journeyman Expert Artisan') // Annora gives every rank
   expect(professionWords(8696)).toBe('Cooking') // Henry Stern: a recipe, no rank
   expect(professionWords(1)).toBe('')
+  expect(professionWords(1681)).toBe('Mining Apprentice Journeyman Expert Artisan') // Brock Stoneseeker, as players saw him
+  expect(professionWords(247223)).toBe('Herbalism Apprentice') // Nancy Songflower, a junior trainer
   expect(professionWords(249235)).toMatch(/^Engineering/) // Kaylaena Springwhisper: in no list, as players saw her
 })
 

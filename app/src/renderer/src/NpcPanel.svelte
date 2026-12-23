@@ -10,7 +10,7 @@
   import { craftOf, forRace, grouped, knownSpells, trainerClass, vendorRows, whoOf, type Group } from '../../shared/npc-panel'
   import type { FixedPin } from '../../shared/services'
   import type { Sheets } from '../../shared/sheet'
-  import { classTrainer, openTrainer, professionTrainer, TRAINER_KINDS, trainerReads, type TrainerFacts, type TrainerRow } from '../../shared/trainers'
+  import { classTrainer, openTrainer, professionTrainer, TRAINER_KINDS, trainerReads, type ProfessionRank, type TrainerFacts, type TrainerRow } from '../../shared/trainers'
   import { TRAINERS_SEEN } from '../../shared/trainers-seen'
   import Glyph from './Glyph.svelte'
   import { itemTip } from './item-tip.svelte'
@@ -85,6 +85,8 @@
   // The headings of the groups still to reach: a profession's by skill, a class's by level.
   const atSkill = (n: number): string => t('items.npc.atSkill', { skill: n })
   const atLevel = (n: number): string => t('items.npc.atLevel', { level: n })
+  // What a rank asks: its skill and level, or the one of the two there is.
+  const needs = (r: ProfessionRank): string => (r.skill && r.level ? t('items.npc.nextNeeds', { skill: r.skill, level: r.level }) : r.skill ? atSkill(r.skill) : r.level ? atLevel(r.level) : '')
 </script>
 
 {#snippet price(copper: number | null)}
@@ -153,7 +155,7 @@
           <h3 class="grp"><span>{t('items.npc.nextRank')}</span></h3>
           <div class="t">
             {@render pic(`${TILES}/pictures/${trainers.spells[stand.next.spell]?.[1] ?? 0}.png`)}
-            <span class="name">{profession} · {gameName(stand.next.name)}<span class="rank">{t('items.npc.nextNeeds', { skill: stand.next.skill, level: stand.next.level })}</span></span>
+            <span class="name">{profession} · {gameName(stand.next.name)}<span class="rank">{needs(stand.next)}</span></span>
             {@render price(stand.next.cost)}
           </div>
         </div>

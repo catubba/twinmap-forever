@@ -2,9 +2,8 @@
 // price and how many the character has in bags and bank; a trainer's spells or recipes in groups, what can be
 // learned now first with its total, then each level or skill still to reach, and what is known apart.
 import { itemRows, shopRows, type ItemFacts, type ShopRow } from './items'
-import { PROFESSION_TRAINERS } from './profession-trainers'
 import type { Sheet } from './sheet'
-import { CLASS_IDS, type ProfessionRank, type TrainerFacts, type TrainerRow } from './trainers'
+import { CLASS_IDS, PROFESSIONS, type ProfessionRank, type TrainerFacts, type TrainerRow } from './trainers'
 
 interface VendorRow extends ShopRow {
   bags: number
@@ -95,12 +94,12 @@ interface Craft {
 
 /** Where the character stands in a profession (by its skill line), from the sheet's skills and recipes. */
 export function craftOf(sheet: Sheet | undefined, profession: string, ranks: ProfessionRank[]): Craft {
-  const line = PROFESSION_TRAINERS[profession]?.skill
+  const line = PROFESSIONS[profession]?.skill
   const skills = Array.isArray(sheet?.pieces.skills) ? (sheet.pieces.skills as unknown[][]) : []
   const had = skills.find((s) => Array.isArray(s) && s[0] === line)
   const skill = Number(had?.[1]) || 0, most = Number(had?.[2]) || 0
   const recipes = (sheet?.pieces.recipes ?? {}) as { known?: unknown; seen?: unknown }
-  const all = PROFESSION_TRAINERS[profession]?.ranks ?? []
+  const all = PROFESSIONS[profession]?.ranks ?? []
   return {
     skill,
     most,
