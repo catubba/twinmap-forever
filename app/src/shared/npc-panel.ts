@@ -4,7 +4,7 @@
 import { itemRows, shopRows, type ItemFacts, type ShopRow } from './items'
 import { PROFESSION_TRAINERS } from './profession-trainers'
 import type { Sheet } from './sheet'
-import { CLASS_IDS, type ProfessionRank, type TrainerRow } from './trainers'
+import { CLASS_IDS, type ProfessionRank, type TrainerFacts, type TrainerRow } from './trainers'
 
 interface VendorRow extends ShopRow {
   bags: number
@@ -36,13 +36,14 @@ const group = (at: number, rows: TrainerRow[]): Group => ({ at, cost: rows.reduc
 
 /** Rows in order of `at` (a level, a skill), split into known, open now (at reached) and the rest by `at`. */
 export function grouped(rows: TrainerRow[], at: (r: TrainerRow) => number, reached: number, known: Set<number>): Grouped {
-  const open = rows.filter((r) => !known.has(r.spell))
+  const has = (r: TrainerRow): boolean => known.has(r.spell) || !!r.also?.some((s) => known.has(s))
+  const open = rows.filter((r) => !has(r))
   const later = new Map<number, TrainerRow[]>()
   for (const r of open) if (at(r) > reached) later.set(at(r), [...(later.get(at(r)) ?? []), r])
   return {
     now: group(reached, open.filter((r) => at(r) <= reached)),
     later: [...later].sort((a, b) => a[0] - b[0]).map(([n, rs]) => group(n, rs)),
-    known: rows.filter((r) => known.has(r.spell)),
+    known: rows.filter(has),
   }
 }
 
@@ -73,8 +74,12 @@ export const forRace = (rows: TrainerRow[], race: string | undefined): TrainerRo
   return bit === undefined ? rows : rows.filter((r) => !r.races || r.races & (1 << bit))
 }
 
-/** The spells the sheet says are known. */
-export const knownSpells = (sheet: Sheet | undefined): Set<number> => new Set(Array.isArray(sheet?.pieces.spells) ? (sheet.pieces.spells as number[]) : [])
+/** The spells the sheet says are known: those of its book, and those that come down to a skill it has (weapons, armour, riding: facts.skills). */
+export const knownSpells = (sheet: Sheet | undefined, skills: TrainerFacts['skills'] = {}): Set<number> => {
+  const had = new Map((Array.isArray(sheet?.pieces.skills) ? (sheet.pieces.skills as unknown[]) : []).filter(Array.isArray).map((s) => [s[0], Number(s[2]) || 0]))
+  const bySkill = Object.entries(skills).filter(([, [line, , most]]) => (had.get(line) ?? -1) >= most).map(([id]) => +id)
+  return new Set([...(Array.isArray(sheet?.pieces.spells) ? (sheet.pieces.spells as number[]) : []), ...bySkill])
+}
 
 interface Craft {
   /** Skill now and the most the rank allows; 0 and 0 when the character does not have the profession. */
