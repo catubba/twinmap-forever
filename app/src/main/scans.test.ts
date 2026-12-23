@@ -20,13 +20,15 @@ test('the scans are taken out of the file the game writes, as the server takes t
   expect(scansIn(saved(scan(NOW)).slice(0, 300))).toEqual([]) // a file cut short while the game writes it
 })
 
-/** The app beside a fake game and a server here that plays api.twinmap.app, which gives these answers in turn, 201 past the end. */
-async function trial(answers: number[], run: (it: { write: (...texts: string[]) => void; posted: { url: string; at: number }[]; allow: (on: boolean) => void; restart: () => Promise<void>; rest: () => Promise<void>; until: (n: number) => Promise<void> }) => Promise<void>): Promise<void> {
+/** The app beside a fake game and a server here that plays api.twinmap.app, which gives these answers in turn, 201 past the end, 0 for none. */
+async function trial(answers: number[], run: (it: { write: (...texts: string[]) => void; posted: { url: string; at: number }[]; allow: (on: boolean) => void; restart: () => Promise<void>; rest: () => Promise<void>; until: (n: number) => Promise<void> }) => Promise<void>, later = 1000): Promise<void> {
   const posted: { url: string; at: number }[] = []
   const server = createServer((request, response) => {
     let body = ''
     request.setEncoding('utf8').on('data', (piece) => (body += piece)).on('end', () => {
-      response.writeHead(answers[posted.length] ?? 201).end('{}')
+      const status = answers[posted.length] ?? 201
+      if (status) response.writeHead(status).end('{}')
+      else response.destroy()
       posted.push({ url: `${request.method} ${request.url}`, at: (JSON.parse(body) as { at: number }).at })
     })
   })
@@ -34,7 +36,7 @@ async function trial(answers: number[], run: (it: { write: (...texts: string[]) 
   const game = mkdtempSync(join(tmpdir(), 'twinmap-scans-')), folder = join(game, '_forever_', 'WTF', 'Account', '1', 'SavedVariables')
   mkdirSync(folder, { recursive: true })
   let on = true
-  const start = (): { stop: () => void } => startScans(() => game, join(game, 'scans-sent.json'), '1.13.0', () => on, () => {}, `http://127.0.0.1:${(server.address() as AddressInfo).port}/auction`, 10, 60)
+  const start = (): { stop: () => void } => startScans(() => game, join(game, 'scans-sent.json'), '1.13.0', () => on, () => {}, `http://127.0.0.1:${(server.address() as AddressInfo).port}/auction`, 10, 60, later)
   let scans = start()
   const rest = (ms = 200): Promise<void> => new Promise((r) => setTimeout(r, ms))
   try {
@@ -92,16 +94,23 @@ test('nothing is sent without the yes, nor of a server out of China', () =>
     await until(1)
   }))
 
-test('after 429, 503 and 500 the newest scan goes later; after 400, 409 and 413 the same one never again', async () => {
+test('after 429, 503 and 500 the newest scan goes, but not as soon as after no answer; after 400, 409 and 413 the same one never again', async () => {
   for (const status of [429, 503, 500])
     await trial([status], async ({ write, posted, until, rest }) => {
       write(scan(NOW - 60))
       await until(1)
       write(scan(NOW), '')
+      await rest()
+      expect(posted.length, `${status}`).toBe(1)
       await until(2)
       await rest()
       expect(posted.map((p) => p.at), `${status}`).toEqual([NOW - 60, NOW])
     })
+  await trial([0], async ({ write, posted, until }) => {
+    write(scan(NOW))
+    await until(2)
+    expect(posted.map((p) => p.at)).toEqual([NOW, NOW])
+  }, 3_600_000)
   for (const status of [400, 409, 413])
     await trial([status], async ({ write, posted, until, rest, restart }) => {
       write(scan(NOW - 60))

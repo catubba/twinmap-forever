@@ -10,7 +10,8 @@ import { logFiles } from './gamelog'
 const SCANS_TO = 'https://api.twinmap.app/auction'
 const LARGEST = 1_000_000 // characters the server takes
 const LOOK_EVERY = 5000 // ms between two looks at whether the game wrote its files
-const AGAIN = 5 * 60_000 // ms after a send that failed: then the newest scan there is goes, not the one that failed
+const AGAIN = 5 * 60_000 // ms after a send with no answer: then the newest scan there is goes, not the one that failed
+const LATER = 60 * 60_000 // ms after a server that takes none now: switched off, enough for today, broken. Sooner, every app open would press on it
 
 export interface Scan {
   /** The house in the addon's words: the side and the ruleset. */
@@ -42,9 +43,9 @@ export function scansIn(saved: string): Scan[] {
 /**
  * Looks at the game's files now and whenever the game has written them. doneFile: where the app keeps, by house, the time
  * of the last scan that need not be sent again: the server took it (201), or never will (400 not a scan, 409 not newer than
- * its prices, 413 too large). After any other answer, or none, the newest scan of the house is sent later.
+ * its prices, 413 too large). After any other answer the newest scan of the house is sent an hour later, after none sooner.
  */
-export function startScans(gameFolder: () => string | null, doneFile: string, version: string, on: () => boolean, say: (line: string) => void, to: string = SCANS_TO, every = LOOK_EVERY, again = AGAIN): { stop: () => void } {
+export function startScans(gameFolder: () => string | null, doneFile: string, version: string, on: () => boolean, say: (line: string) => void, to: string = SCANS_TO, every = LOOK_EVERY, again = AGAIN, later = LATER): { stop: () => void } {
   let done: Record<string, number> = {}
   try {
     const read: unknown = JSON.parse(readFileSync(doneFile, 'utf8'))
@@ -80,7 +81,7 @@ export function startScans(gameFolder: () => string | null, doneFile: string, ve
         }
         say(`auction: scan ${status === 201 ? 'sent' : `not sent (${status || 'no answer'})`}`)
         if (![201, 400, 409, 413].includes(status)) {
-          retryAt = Date.now() + again
+          retryAt = Date.now() + (status ? later : again)
           return
         }
         done = { ...done, [scan.house]: scan.at }
