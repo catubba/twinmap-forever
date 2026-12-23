@@ -54,7 +54,7 @@
   import Glyph from './Glyph.svelte'
   import { drop, gone, still } from './motion'
   import PointLabel from './PointLabel.svelte'
-  import { ARRIVE, noRoute, stopAt, type Route, type Stop } from '../../shared/route'
+  import { ARRIVE, noRoute, routeLegs, stopAt, type Route, type Stop } from '../../shared/route'
   import type { GuideMark, GuidePlace, GuideTarget } from '../../shared/guide'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
   import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
@@ -2549,16 +2549,44 @@
     else deathLayer.remove()
   })
 
-  // The route: a white line through its stops on this continent, and a disc on each. A stop done is
-  // a dull disc with no number; the last has a ring more. A click on a disc opens its label.
+  // The route: a white line through its stops on this continent, along the way on foot from each to the next, and a disc
+  // on each. A stop done is a dull disc with no number; the last has a ring more. While the journey's gold line leads to
+  // the next stop, the white one starts there (routeLegs). A click on a disc opens its label.
+  const goldLeads = $derived.by(() => {
+    const stop = route.stops[route.next]
+    return !!stop && !!journeyGoal && journeyGoal.continent === stop.continent && Math.hypot(journeyGoal.at.x - stop.at.x, journeyGoal.at.y - stop.at.y) * YARDS_PER_UNIT < ARRIVE
+  })
+  const legs = $derived(routeLegs(route, goldLeads))
+  // The way of each leg, by its ends: asked one at a time, so that the journey's own is not kept waiting; null where there
+  // is none. Asked again when the maps are read again: another game folder has another grid.
+  let legWalks = $state.raw<Record<string, Point[] | null>>({})
+  let legAsking = false
+  $effect(() => {
+    void maps
+    legWalks = {}
+  })
+  const legKey = ([a, b]: [Stop, Stop]): string => `${side} ${a.continent} ${a.at.x} ${a.at.y} ${b.at.x} ${b.at.y}`
+  $effect(() => {
+    const kept = legWalks, leg = layers.route ? legs.find((l) => kept[legKey(l)] === undefined) : undefined
+    if (!leg || legAsking) return
+    legAsking = true
+    const key = legKey(leg), [a, b] = leg
+    void window.twinmap.walk({ continent: a.continent, from: { ...a.at }, to: { ...b.at }, side: side as 'A' | 'H' }).then((path) => {
+      legAsking = false
+      legWalks = { ...legWalks, [key]: path?.points ?? null }
+    })
+  })
   const routeLayer = L.layerGroup()
   $effect(() => {
     routeLayer.clearLayers()
-    const line: L.LatLng[][] = [[]]
+    // A leg still asked is not drawn yet; one with no way on foot is a straight line.
+    const line = legs.flatMap((leg) => {
+      const way = leg[0].continent === continent ? legWalks[legKey(leg)] : undefined
+      return way === undefined ? [] : [(way ?? leg.map((stop) => stop.at)).map(at)]
+    })
     route.stops.forEach((stop, i) => {
-      if (stop.continent !== continent) return void line.push([]) // the line does not cross the sea
+      if (stop.continent !== continent) return
       const done = i < route.next, last = i === route.stops.length - 1
-      if (i >= route.next - 1) line.at(-1)!.push(at(stop.at))
       const html = `<i></i>${done ? '' : `<b>${i + 1}</b>`}`
       L.marker(at(stop.at), { keyboard: false, zIndexOffset: 600, icon: L.divIcon({ className: `stop${done ? ' done' : ''}${last ? ' last' : ''}`, iconSize: [16, 16], html }) })
         .bindTooltip(Object.assign(document.createElement('span'), { textContent: stop.name }), { direction: 'top', offset: [0, -8], className: 'tip' })
@@ -2566,6 +2594,7 @@
         .addTo(routeLayer)
     })
     for (const [color, weight] of [[COLOURS.edge, 5.5], [COLOURS.route, 3]] as const) L.polyline(line, { color, weight, interactive: false, lineJoin: 'round' }).addTo(routeLayer)
+    journeyLayer.invoke('bringToFront') // where the two share a road, the gold line is the one to follow now
   })
   $effect(() => {
     if (map && layers.route && !inside) routeLayer.addTo(map)
