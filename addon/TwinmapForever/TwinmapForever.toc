@@ -33,6 +33,8 @@ Death.lua
 Battleground.lua
 Inbox.lua
 Log.lua
+AuctionBonus.lua
+Auction.lua
 FlightMasters.lua
 AreaPOIs.lua
 Locator.lua
