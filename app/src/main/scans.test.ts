@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -21,7 +21,7 @@ test('the scans are taken out of the file the game writes, as the server takes t
 })
 
 /** The app beside a fake game and a server here that plays api.twinmap.app, which gives these answers in turn, 201 past the end. */
-async function trial(answers: number[], run: (it: { write: (...texts: string[]) => void; posted: { url: string; at: number }[]; allow: (on: boolean) => void; restart: () => void; rest: () => Promise<void>; until: (n: number) => Promise<void> }) => Promise<void>): Promise<void> {
+async function trial(answers: number[], run: (it: { write: (...texts: string[]) => void; posted: { url: string; at: number }[]; allow: (on: boolean) => void; restart: () => Promise<void>; rest: () => Promise<void>; until: (n: number) => Promise<void> }) => Promise<void>): Promise<void> {
   const posted: { url: string; at: number }[] = []
   const server = createServer((request, response) => {
     let body = ''
@@ -42,7 +42,15 @@ async function trial(answers: number[], run: (it: { write: (...texts: string[]) 
       posted,
       write: (...texts) => writeFileSync(join(folder, 'TwinmapForever.lua'), saved(...texts)),
       allow: (now) => (on = now),
-      restart: () => (scans.stop(), (scans = start())),
+      // Once the app has written what it sent: the server here counts a scan a moment before the app has its answer.
+      restart: async () => {
+        for (let i = 0; !existsSync(join(game, 'scans-sent.json')); i++) {
+          if (i > 200) throw new Error('nothing kept of what was sent')
+          await rest(20)
+        }
+        scans.stop()
+        scans = start()
+      },
       rest,
       until: async (n) => {
         for (let i = 0; posted.length < n; i++) {
@@ -62,7 +70,7 @@ test('a scan is sent once, with the version of the app alone, and a newer one af
     write(scan(NOW - 60))
     await until(1)
     expect(posted).toEqual([{ url: 'POST /auction?app=1.13.0', at: NOW - 60 }])
-    restart()
+    await restart()
     await rest()
     expect(posted.length).toBe(1)
     write(scan(NOW), '')
@@ -99,7 +107,7 @@ test('after 429, 503 and 500 the newest scan goes later; after 400, 409 and 413 
       write(scan(NOW - 60))
       await until(1)
       await rest()
-      restart()
+      await restart()
       await rest()
       expect(posted.length, `${status}`).toBe(1)
     })
