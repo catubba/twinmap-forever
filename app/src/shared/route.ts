@@ -55,13 +55,13 @@ export function routeFrom(saved: string | null): Route {
   }
 }
 
-/** Whether a point is already a stop still to walk. */
-export const inRoute = (route: Route, continent: Continent, at: Point): boolean => route.stops.some((s, i) => i >= route.next && s.continent === continent && samePoint(s.at, at))
+/** Which stop still to walk is on this very point, or -1. */
+export const stopAt = (route: Route, continent: Continent, at: Point): number => route.stops.findIndex((s, i) => i >= route.next && s.continent === continent && samePoint(s.at, at))
 
 /** A stop more, at the end. A route already walked to its end starts anew with it. */
 export function addStop(route: Route, stop: Stop): Route {
   if (route.next >= route.stops.length) return { stops: [stop], next: 0, sent: false }
-  if (route.stops.length >= MAX_STOPS || inRoute(route, stop.continent, stop.at)) return route
+  if (route.stops.length >= MAX_STOPS || stopAt(route, stop.continent, stop.at) >= 0) return route
   return { stops: [...route.stops, stop], next: route.next, sent: false }
 }
 
