@@ -232,8 +232,12 @@
     neutral = h?.side === 'N'
     choosing = true
   }
+  // Shown before the game told the character, it is filled in again once it has: its region is not to be left at the first of the list.
+  let unasked = false
   $effect(() => {
-    if (!demo && !house && !choosing) startChoosing()
+    if (demo || (house ? !unasked : choosing)) return
+    unasked = !house
+    if (!house || choosing) untrack(startChoosing)
   })
   // The demo asks for the prices only once a panel of the auction is in sight.
   $effect(() => {
