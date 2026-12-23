@@ -17,8 +17,8 @@ import { TRAINERS_SEEN } from './trainers-seen'
 import { readTable, type Table } from './wdc5'
 
 export const TRAINERS_FILE = 'trainers.json'
-/** A file of another format was made by another app: made again. */
-export const TRAINERS_FORMAT = 5
+/** A file of another format was made by another app: made again. One more also when trainers-seen.ts brings a new spell: its name is in the file. */
+export const TRAINERS_FORMAT = 6
 
 const SKILL_LINE_ABILITY = 1266278, SPELL_LEVELS = 1140079, SPELL_NAME = 1990283, SPELL = 1140089, SPELL_MISC = 1003144
 const SKILL_RACE_CLASS = 1240406, TALENT = 1369062, SPELL_EFFECT = 1140088, SPELL_REAGENTS = 841946, SKILL_LINE = 1240935
@@ -32,6 +32,8 @@ const EFFECT_KIND = 3, EFFECT_ITEM = 10, MAKES_ITEM = 24
 // SpellEffect: how many it makes, a float (Rough Dynamite 2, Crafted Light Shot 200). SpellReagents, by spell: up to 8 items and
 // how many of each (found by a scan of the client's tables: Iron Strut, 3958, takes 2 Iron Bar). SkillLine: the line's name.
 const EFFECT_COUNT = 22, REAGENT_SPELL = 0, REAGENT_ITEM = 1, REAGENT_N = 2, LINE_NAME = 0
+// Riding: its skill line, and the skill each of its ranks gives.
+const RIDING = 762, RIDING_MOST: Record<string, number> = { Apprentice: 75, Journeyman: 150 }
 const float = (bits: number): number => {
   const v = new DataView(new ArrayBuffer(4))
   v.setInt32(0, bits)
@@ -48,8 +50,10 @@ export interface TrainerFacts {
   format: number
   /** By the class's number, by level. */
   classes: Record<string, ClassSpell[]>
-  /** Name and picture of the recipes and ranks the profession trainers teach. */
-  spells: Record<string, [string, number]>
+  /** Name and picture of the recipes and ranks the profession trainers teach, and of every spell seen at a trainer; then its rank and level where the game has them (0 none). */
+  spells: Record<string, [name: string, icon: number, rank?: number, level?: number]>
+  /** The spells seen at a trainer that come down to a skill (weapons, armour, riding): its line, the classes that can have it (as bits, 0 all), the most skill the spell gives (0 any). */
+  skills?: Record<string, [line: number, classes: number, most: number]>
   /** The item each spell of `spells` makes, if it makes one: a recipe's picture and quality are its item's. */
   makes: Record<string, number>
   /** Every recipe of the game that makes an item from others (the shopping list, M10-F4), by spell: its skill line, the item, how many
@@ -90,7 +94,9 @@ export function trainerFacts(files: Files): TrainerFacts | null {
   const classes: TrainerFacts['classes'] = {}, spells: TrainerFacts['spells'] = {}
   const named = (id: number): void => {
     const n = name.get(id)
-    if (n) spells[id] = [n, icon.get(id) ?? 0]
+    if (!n) return
+    const at = Number(/^Rank (\d+)$/.exec(rank.get(id) ?? '')?.[1] ?? 0), from = level.get(id) ?? 0
+    spells[id] = at || from ? [n, icon.get(id) ?? 0, at, from] : [n, icon.get(id) ?? 0]
   }
   const professionLines = new Set(Object.values(PROFESSION_TRAINERS).map((p) => p.skill))
   for (const r of sla.rows) {
@@ -109,6 +115,14 @@ export function trainerFacts(files: Files): TrainerFacts | null {
   for (const list of Object.values(classes)) list.sort((a, b) => a[1] - b[1] || a[2].localeCompare(b[2]) || a[3] - b[3])
 
   for (const p of Object.values(PROFESSION_TRAINERS)) for (const id of [...p.ranks.map((r) => r[1]), ...p.teach.flatMap((t) => t[1])]) named(id)
+  // What players saw at trainers and no list above has: a pet's skills, weapons, armour, riding.
+  const taught = new Set(TRAINERS_SEEN.flatMap((t) => t.s.map((l) => l[0])))
+  for (const id of taught) named(id)
+  const skills: NonNullable<TrainerFacts['skills']> = {}
+  for (const r of sla.rows) {
+    const id = r.int(SLA_SPELL), line = r.int(SLA_LINE)
+    if (taught.has(id) && !professionLines.has(line) && (r.int(SLA_HOW) !== 0 || line === RIDING)) skills[id] = [line, r.int(SLA_CLASSES), RIDING_MOST[rank.get(id) ?? ''] ?? 0]
+  }
   const makes: TrainerFacts['makes'] = {}
   const made = new Map<number, [number, number]>()
   for (const r of effects.rows) {
@@ -130,7 +144,7 @@ export function trainerFacts(files: Files): TrainerFacts | null {
     crafts[id] = [line, ...out, ...takes]
     lines[line] ??= lineName.get(line) ?? ''
   }
-  return { format: TRAINERS_FORMAT, classes, spells, makes, crafts, lines }
+  return { format: TRAINERS_FORMAT, classes, spells, skills, makes, crafts, lines }
 }
 
 /** By profession: its skill line, its ranks (name, spell, most skill, cost, skill needed, level needed), which
@@ -188,6 +202,8 @@ export interface TrainerRow {
   /** 0 all races; otherwise the game's bits of the races (Human 0, Orc 1, Dwarf 2, ...). */
   races: number
   icon: number
+  /** The same spell under other numbers (Charge 100 and 1240287): the game shows a character one of them, and who knows one knows it. */
+  also?: number[]
 }
 
 type Reads = ReturnType<typeof trainerReads>
@@ -197,19 +213,42 @@ export function classTrainer(npc: number, cls: string, facts: TrainerFacts, read
   const id = CLASS_IDS[cls]
   const list = (id && facts.classes[id]) || []
   const byId = new Map(list.map((s) => [s[0], s]))
+  const called = (name: string, rank: number): string => `${name} ${rank}`
+  const byName = new Map(list.map((s) => [called(s[2], s[3]), s]))
+  const also = new Map<ClassSpell, number[]>()
+  for (const [id, [name, , rank]] of Object.entries(facts.spells)) {
+    const s = byId.has(+id) ? undefined : byName.get(called(name, rank ?? 0))
+    if (s) also.set(s, [...(also.get(s) ?? []), +id])
+  }
   const row = (s: ClassSpell): TrainerRow => {
-    const l = reads.lines.get(s[0])
+    const others = also.get(s)
+    const l = [s[0], ...(others ?? [])].map((id) => reads.lines.get(id)).find((l) => l)
     const quest = CLASS_QUESTS[s[0]]
-    return { spell: s[0], name: s[2], rank: s[3], level: l?.[2] || s[1], skill: 0, cost: l ? l[1] : null, talent: s[5] === 1, races: s[4], icon: s[6], ...(quest !== undefined && { quest }) }
+    return { spell: s[0], name: s[2], rank: s[3], level: l?.[2] || s[1], skill: 0, cost: l ? l[1] : null, talent: s[5] === 1, races: s[4], icon: s[6], ...(quest !== undefined && { quest }), ...(others && { also: others }) }
   }
   const seen = reads.trainers.get(npc)
   if (!seen) return list.map(row)
+  const listed = new Set<ClassSpell>()
   return seen.s
-    .map((l) => {
-      const s = byId.get(l[0])
-      return s ? row(s) : { spell: l[0], name: facts.spells[l[0]]?.[0] ?? t('items.unknownSpell', { id: l[0] }), rank: 0, level: l[2], skill: 0, cost: l[1], talent: false, races: 0, icon: facts.spells[l[0]]?.[1] ?? 0 }
+    .flatMap((l): TrainerRow[] => {
+      const [name, icon, rank = 0, level = 0] = facts.spells[l[0]] ?? [t('items.unknownSpell', { id: l[0] }), 0]
+      const s = byId.get(l[0]) ?? byName.get(called(name, rank))
+      if (!s) return [{ spell: l[0], name, rank, level: l[2] || level, skill: 0, cost: l[1], talent: false, races: 0, icon }]
+      if (listed.has(s)) return []
+      listed.add(s)
+      return [row(s)]
     })
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name) || a.rank - b.rank)
+}
+
+/** What a trainer of no class teaches (a weapon master, a riding trainer), of a character's class: only what its class can have; null when nobody saw it. */
+export function openTrainer(npc: number, cls: string | undefined, facts: TrainerFacts, reads: Reads): TrainerRow[] | null {
+  if (!reads.trainers.has(npc)) return null
+  const bit = cls && CLASS_IDS[cls] ? 1 << (CLASS_IDS[cls] - 1) : 0
+  return classTrainer(npc, '', facts, reads).filter((r) => {
+    const classes = facts.skills?.[r.spell]?.[1] ?? 0
+    return !bit || !classes || (classes & bit) !== 0
+  })
 }
 
 export interface ProfessionRank {
