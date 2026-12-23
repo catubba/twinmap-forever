@@ -29,6 +29,8 @@ export interface SetupStatus {
   onTop: boolean
   /** The player's answer to Help improve Twinmap (the participation programme): null while never asked. */
   participate: boolean | null
+  /** The player's answer to Share auction prices, for the Chinese servers (M30): missing while never asked. */
+  shareAuction?: boolean
   /** False when the player turned off the place in dungeons and raids from the flight masters; missing while it is on. */
   far?: boolean
   /** False when the player turned off the look for a newer version; missing while it is on. */
