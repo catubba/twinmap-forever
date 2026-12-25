@@ -132,6 +132,8 @@ test('what went wrong is said on its page: a map not built, an addon to tick, on
   expect(old).toMatchObject({ state: 'problem', lines: ['Update the addon from CurseForge.'] })
   const unreadable = setupPages(installed, READY, { kind: 'unreadable', word: 'Link lost', tone: 'objective', line: t('app.link.unreadable') })[4]!
   expect(unreadable).toMatchObject({ state: 'problem', lines: [t('app.link.unreadable')] })
+  const hidden = setupPages(installed, READY, { kind: 'hidden', word: 'Link lost', tone: 'objective', line: t('app.link.cornerHidden') })[4]!
+  expect(hidden).toMatchObject({ state: 'problem', lines: [t('app.link.cornerHidden')] })
 })
 
 test('missing Screen Recording permission is first on the macOS play page until the link is live', () => {
