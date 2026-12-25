@@ -1281,8 +1281,8 @@ function createWindow(): void {
     record.note('addon', setup.addon ?? 'not installed')
     record.note('optional addons', `Questie ${setup.questie ? 'yes' : 'no'}, Shortest Path ${setup.shortestPath ? 'yes' : 'no'}`)
     record.note('map', made.state === 'converting' ? 'being built' : tilesLine(made))
-    record.note('link', heard.kind === 'update-app' || heard.kind === 'update-addon' || heard.kind === 'unreadable' ? `${heard.word}: ${heard.line}` : heard.word)
-    if ((heard.kind === 'lost' || heard.kind === 'unreadable') && heard.kind !== heardBefore && Date.now() - stripLookedAt > STRIP_LOOK_EVERY) {
+    record.note('link', heard.kind === 'update-app' || heard.kind === 'update-addon' || heard.kind === 'unreadable' || heard.kind === 'hidden' ? `${heard.word}: ${heard.line}` : heard.word)
+    if ((heard.kind === 'lost' || heard.kind === 'unreadable' || heard.kind === 'hidden') && heard.kind !== heardBefore && Date.now() - stripLookedAt > STRIP_LOOK_EVERY) {
       const strip = link.strip()
       if (strip) (stripLookedAt = Date.now()), record.say(`strip: ${strip}`)
     }
