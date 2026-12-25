@@ -43,7 +43,7 @@ import { WEB_PARTITION, webKeptOf, webUrl } from '../shared/web-pages'
 import { workspacesOf } from '../shared/workspaces'
 import { addonHearsFonts, addonsFolder, askLangOf, farPart, newsSinceOf, readSettings, setupStatus, writeSettings } from './setup'
 import { planLegsFrom, tripChanged, tripOf } from './trip'
-import { hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
+import { channelInstalled, hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
 import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
@@ -1063,7 +1063,12 @@ function createWindow(): void {
       .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false } : {}) }, addonHearsFonts(gameFolder!)))
       .then(() => (ext.again(), (extWay = true)))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
-      .catch(() => {})
+      // A font that something else had open just then (the game, an antivirus): all of it again at the next look, or the panels
+      // of other addons would never be asked for in this run of the app.
+      .catch((e: NodeJS.ErrnoException) => {
+        record.note('start send', `failed, ${e.code ?? e.name}`)
+        if (channelInstalled(addons)) channel = null
+      })
   }
   readyChannel()
   // The addon cannot tell the app was closed: the fonts it reads stay in the game folder. So while the app runs it is told
