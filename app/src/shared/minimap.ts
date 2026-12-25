@@ -160,6 +160,44 @@ function marksOf(box: Box): Uint8Array | null {
   return under < all * MARKS_LEAST ? null : out
 }
 
+// The dots of the party and the icons, in a small room alone on the black: they cover as much as half of what it shows, and at the true place the
+// likeness falls to 0.56-0.78. There the small spots brighter, or of a plainer colour, than a room are left out. In pixels of a minimap of 238.
+const SMALL = 0.1 // of the round middle: a minimap that shows less than this
+const BRIGHT = 225 // of 255, the highest of the three colours
+const PLAINLY = 110 // of 255, between the highest and the lowest
+const SPOT = 22 // across: a few dots one over the other; a wider spot is a bright room
+const SPECK = 25 // in all: a smaller one is a speck in the picture of a bright corridor (Dire Maul)
+const DOT_RIM = 3 // the dark outline of a dot
+const ROOM_LEAST = 0.35 // of what the minimap shows, still there without the spots: with less they were the room itself, on a bright minimap
+
+/** Which pixels of a minimap the dots of the party and the icons cover, with those of marks, if any. */
+function dotsOf(box: Box, marks: Uint8Array | null): Uint8Array {
+  const { size, rgb } = box, scale = size / 238, rim = Math.max(1, Math.round(DOT_RIM * scale)), wide = Math.round(SPOT * scale), least = SPECK * scale ** 2
+  const out = marks ? marks.slice() : new Uint8Array(size * size), stands = new Uint8Array(size * size)
+  for (let i = 0; i < stands.length; i++) {
+    const r = rgb[i * 3]!, g = rgb[i * 3 + 1]!, b = rgb[i * 3 + 2]!, most = Math.max(r, g, b)
+    if (most >= BRIGHT || most - Math.min(r, g, b) >= PLAINLY) stands[i] = 1
+  }
+  for (let from = 0; from < stands.length; from++) {
+    if (!stands[from]) continue
+    // The whole spot this pixel is of.
+    const spot = [from]
+    let x0 = size, x1 = 0, y0 = size, y1 = 0
+    stands[from] = 0
+    for (let n = 0; n < spot.length; n++) {
+      const x = spot[n]! % size, y = Math.floor(spot[n]! / size)
+      ;(x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y))
+      for (const [u, v] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]] as const) if (u >= 0 && v >= 0 && u < size && v < size && stands[v * size + u]) (stands[v * size + u] = 0), spot.push(v * size + u)
+    }
+    if (x1 - x0 >= wide || y1 - y0 >= wide || spot.length < least) continue
+    for (const at of spot) {
+      const x = at % size, y = Math.floor(at / size)
+      for (let v = Math.max(0, y - rim); v <= Math.min(size - 1, y + rim); v++) for (let u = Math.max(0, x - rim); u <= Math.min(size - 1, x + rim); u++) if (Math.hypot(u - x, v - y) <= rim) out[v * size + u] = 1
+    }
+  }
+  return out
+}
+
 const grey = (rgb: Uint8Array, i: number): number => rgb[i]! * 0.299 + rgb[i + 1]! * 0.587 + rgb[i + 2]! * 0.114
 
 /** What a minimap shows: how much of its round middle shows something, 0 to 1, over which grey (LIT, or less on a dark one), and up to which part of its radius it is looked at. */
@@ -237,8 +275,13 @@ interface Template {
 const made = new WeakMap<Box, Shown & { marks: Uint8Array | null; templates: Map<string, Template> }>()
 const madeOf = (box: Box): Shown & { marks: Uint8Array | null; templates: Map<string, Template> } => {
   if (!made.has(box)) {
-    const marks = marksOf(box)
-    made.set(box, { ...shownPart(box, marks), marks, templates: new Map() })
+    let marks = marksOf(box)
+    const shown = shownPart(box, marks)
+    if (shown.over === LIT && shown.shown >= SHOWN_NEAR && shown.shown < SMALL) {
+      const dots = dotsOf(box, marks), left = greysOf(box, KEEP, dots)
+      if (left.lit >= left.all * shown.shown * ROOM_LEAST) marks = dots
+    }
+    made.set(box, { ...shown, marks, templates: new Map() })
   }
   return made.get(box)!
 }

@@ -62,6 +62,23 @@ test('a minimap full of the marks of the creatures around is found as well', () 
   expect(Math.abs(found.v - 2290)).toBeLessThanOrEqual(1.5)
 })
 
+test('a small room alone on the black is found under the dots of the party as well', () => {
+  // One room of 36 by 36 yards, dim as those of the game, around (1320, 2290): the four dots cover a good part of it.
+  const mosaic = rooms(700, 640)
+  mosaic.grey = mosaic.grey.map((g, i) => (Math.abs((i % 700) - 320) < 18 && Math.abs(Math.floor(i / 700) - 290) < 18 ? 55 + g * 0.2 : 0))
+  const box = shown(mosaic, 1320, 2290, 238)
+  for (const [cx, cy, r, g, b] of [[106, 107, 255, 130, 180], [130, 106, 60, 190, 255], [105, 129, 255, 255, 255], [131, 131, 170, 215, 60]] as const) {
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const far = Math.hypot(dx, dy)
+      if (far <= 4) box.rgb.set(far <= 3 ? [r, g, b] : [10, 10, 10], ((cy + dy) * 238 + cx + dx) * 3)
+    }
+  }
+  const found = locate(levelsOf(mosaic), box, 0, { u: 1325, v: 2286 })!
+  expect(found.score).toBeGreaterThan(0.9)
+  expect(Math.abs(found.u - 1320)).toBeLessThanOrEqual(1.5)
+  expect(Math.abs(found.v - 2290)).toBeLessThanOrEqual(1.5)
+})
+
 test('a picture that is not of these rooms is not a place', () => {
   const levels = levelsOf(rooms(700, 640))
   const other = shown(rooms(900, 900), 1700, 2700, 238) // the same recipe further on: other rooms
