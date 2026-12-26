@@ -26,6 +26,7 @@
   import Feedback from './Feedback.svelte'
   import Participate from './Participate.svelte'
   import LangAsk from './LangAsk.svelte'
+  import Sure from './Sure.svelte'
   import WhatsNew from './WhatsNew.svelte'
   import { newsFor, type Go } from '../../shared/news'
   import FirstRun from './FirstRun.svelte'
@@ -407,13 +408,13 @@
     onSettings = false
     openSpace(n - 1)
   }
-  // The bar of Edit layout: the list of Add panel open, the question before Restore default workspaces.
+  // The bar of Edit layout: the list of Add panel open, and what is asked about before a layout is lost (Sure.svelte): a
+  // workspace deleted, by its id, the open one put back, or all of them.
   let adding = $state(false)
-  let sure = $state(false)
-  // The workspaces at the top, while the layout is unlocked: the one whose name is a field, the one asked about before it
-  // is deleted, the one dragged and where it would land (before or after the tab under the pointer).
+  let asking = $state<{ what: 'delete'; id: string } | { what: 'reset' | 'restore' } | null>(null)
+  // The workspaces at the top, while the layout is unlocked: the one whose name is a field,
+  // the one dragged and where it would land (before or after the tab under the pointer).
   let naming = $state<string | null>(null)
-  let deleting = $state<string | null>(null)
   let dragged = $state<number | null>(null)
   let landing = $state<{ at: number; after: boolean } | null>(null)
   // The glyph of a default workspace; one the player made has the first letter of its name.
@@ -421,9 +422,17 @@
   const letterOf = (name: string): string => ([...name][0] ?? '').toLocaleUpperCase()
   $effect(() => {
     if (frame.editing) return
-    deleting = dragged = null
+    asking = dragged = null
     landing = null
   })
+  function askedOf(sure: boolean): void {
+    const about = asking
+    asking = null
+    if (!sure || !about) return
+    if (about.what === 'delete') removeSpace(frame.spaces.findIndex((s) => s.id === about.id))
+    else if (about.what === 'reset') resetSpace()
+    else restoreSpaces()
+  }
   function named(i: number, value: string | null): void {
     if (naming === null) return
     naming = null
@@ -520,7 +529,7 @@
           >
         {/if}
         {#if frame.editing && frame.spaces.length > 1 && naming !== space.id}
-          <button class="unspace" title={t('app.layout.deleteSpace')} aria-label="{t('app.layout.deleteSpace')}: {name}" onclick={() => ((sure = adding = false), (deleting = space.id))}><Glyph name="close" size={12} /></button>
+          <button class="unspace" title={t('app.layout.deleteSpace')} aria-label="{t('app.layout.deleteSpace')}: {name}" onclick={() => ((adding = false), (asking = { what: 'delete', id: space.id }))}><Glyph name="close" size={12} /></button>
         {/if}
       {/each}
       {#if phone && extHere}
@@ -590,38 +599,35 @@
 {#if frame.editing}
   <!-- Edit layout: what can be done while the open workspace is unlocked. -->
   <div class="editbar" role="toolbar" aria-label={t('app.layout.editKey')} in:fly={drop(8)}>
-    {#if deleting !== null}
-      {@const gone = frame.spaces.findIndex((s) => s.id === deleting)}
-      <span class="hint">{t('app.layout.deleteSure', { name: gone >= 0 ? nameOf(frame.spaces[gone]!) : '' })}</span>
-      <button class="btn" onclick={() => (removeSpace(gone), (deleting = null))}>{t('app.layout.deleteYes')}</button>
-      <button class="btn" onclick={() => (deleting = null)}>{t('app.layout.deleteNo')}</button>
-    {:else if sure}
-      <span class="hint">{t('app.layout.restoreSure')}</span>
-      <button class="btn" onclick={() => ((sure = false), restoreSpaces())}>{t('app.layout.restoreYes')}</button>
-      <button class="btn" onclick={() => (sure = false)}>{t('app.layout.restoreNo')}</button>
-    {:else}
-      <span class="hint">{t('app.layout.hint')} {t('app.layout.hintSpaces')}</span>
-      <span class="adding">
-        <button class="btn" title={t('app.layout.addPanel')} aria-expanded={adding} disabled={!frame.missing.length && !offered.length} onclick={() => (adding = !adding)}><Glyph name="plus" /><span>{t('app.layout.addPanel')}</span></button>
-        {#if adding && (frame.missing.length || offered.length)}
-          <ul class="menu" in:fly={drop()}>
-            {#each frame.missing as id (id)}
-              <li><button class="item" onclick={() => ((adding = false), addPanel(id))}>{titleOf(id)}</button></li>
+    <span class="hint">{t('app.layout.hint')} {t('app.layout.hintSpaces')}</span>
+    <span class="adding">
+      <button class="btn" title={t('app.layout.addPanel')} aria-expanded={adding} disabled={!frame.missing.length && !offered.length} onclick={() => (adding = !adding)}><Glyph name="plus" /><span>{t('app.layout.addPanel')}</span></button>
+      {#if adding && (frame.missing.length || offered.length)}
+        <ul class="menu" in:fly={drop()}>
+          {#each frame.missing as id (id)}
+            <li><button class="item" onclick={() => ((adding = false), addPanel(id))}>{titleOf(id)}</button></li>
+          {/each}
+          {#if offered.length}
+            <li class="group">{t('app.ext.fromAddons')}</li>
+            {#each offered as p (p.id)}
+              <li><button class="item two" onclick={() => ((adding = false), addPanel(layoutId(p.id)))}><span><span>{p.title}</span><small>{p.addon}{p.about ? `: ${p.about}` : ''}</small></span></button></li>
             {/each}
-            {#if offered.length}
-              <li class="group">{t('app.ext.fromAddons')}</li>
-              {#each offered as p (p.id)}
-                <li><button class="item two" onclick={() => ((adding = false), addPanel(layoutId(p.id)))}><span><span>{p.title}</span><small>{p.addon}{p.about ? `: ${p.about}` : ''}</small></span></button></li>
-              {/each}
-            {/if}
-          </ul>
-        {/if}
-      </span>
-      <button class="btn" title={t('app.layout.reset')} onclick={() => ((adding = false), resetSpace())}><span>{t('app.layout.reset')}</span></button>
-      <button class="btn" title={t('app.layout.restore')} onclick={() => ((adding = false), (deleting = null), (sure = true))}><span>{t('app.layout.restore')}</span></button>
-    {/if}
-    <button class="btn done" onclick={() => ((adding = sure = false), (deleting = null), edit(false))}><Glyph name="check" />{t('app.layout.done')}</button>
+          {/if}
+        </ul>
+      {/if}
+    </span>
+    <button class="btn" title={t('app.layout.reset')} aria-haspopup="dialog" onclick={() => ((adding = false), (asking = { what: 'reset' }))}><span>{t('app.layout.reset')}</span></button>
+    <button class="btn" title={t('app.layout.restore')} aria-haspopup="dialog" onclick={() => ((adding = false), (asking = { what: 'restore' }))}><span>{t('app.layout.restore')}</span></button>
+    <button class="btn done" onclick={() => ((adding = false), edit(false))}><Glyph name="check" />{t('app.layout.done')}</button>
   </div>
+{/if}
+{#if asking?.what === 'delete'}
+  {@const id = asking.id}
+  <Sure title={t('app.layout.deleteTitle', { name: nameOf(frame.spaces.find((s) => s.id === id)!) })} text={t('app.layout.deleteText')} no={t('app.layout.deleteNo')} yes={t('app.layout.deleteSpace')} onclose={askedOf} />
+{:else if asking?.what === 'reset'}
+  <Sure title={t('app.layout.resetTitle', { name: nameOf(frame.spaces[frame.open]!) })} text={t('app.layout.resetText')} no={t('app.layout.restoreNo')} yes={t('app.layout.resetYes')} onclose={askedOf} />
+{:else if asking}
+  <Sure title={t('app.layout.restoreTitle')} text={t('app.layout.restoreText')} no={t('app.layout.restoreNo')} yes={t('app.layout.restoreYes')} onclose={askedOf} />
 {/if}
 <div class="work" class:editing={frame.editing} class:shut={nowShut} class:map-right={layout.mapRight} in:fade={screen} style:--peek="{peek}px" bind:this={frameBox}></div>
 {#snippet other(id: string, seen: boolean)}
