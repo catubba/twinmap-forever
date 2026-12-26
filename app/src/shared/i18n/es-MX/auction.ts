@@ -147,6 +147,10 @@ export default {
   },
 
   scans: {
+    newer: '{count} precios más recientes, hasta {time}',
+    readAt: 'Leído: {time}',
+    read: 'Leído',
+    part: 'Por ahora solo se ha leído una parte de esta casa de subastas.',
     typicalTip: 'La mediana de los precios mínimos de los escaneos de las últimas 24 horas, uno por hora como máximo. Vacío si hay menos de 4.',
     typicalNote: 'Habitual: según los escaneos de las últimas 24 horas, uno por hora como máximo. Vacío si hay menos de 4.',
     onSale: 'En venta en el último escaneo',

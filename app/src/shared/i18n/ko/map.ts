@@ -157,6 +157,9 @@ export default {
     veinMay: '대신 나올 수 있는 광물:',
     hearth: '귀환석: {inn}',
     followed: '{name}, 게임에서 추적 중',
+    howSaved: '클릭하면 이름을 바꾸거나 삭제할 수 있습니다',
+    howRemove: '클릭하면 삭제할 수 있습니다',
+    howFollowed: '클릭하면 저장하거나 추적을 중지할 수 있습니다',
     journey: '{name}, 게임 속 이동 경로',
     quest: {
       available: '수락 가능한 퀘스트',

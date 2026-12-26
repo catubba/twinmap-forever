@@ -524,11 +524,12 @@ async function auction(request: Request, env: Env, address: string): Promise<Res
   }
   const why = ruledOut(await rulesOf(env), 'auction', null, app) ?? (Number(env.AUCTION_DAILY ?? 0) > (counts.auctions ?? 0) ? null : 'enough')
   if (why) return refuse(env, why)
-  const index = JSON.parse((await (await env.PRICES.get('prices/cn/index.json'))?.text()) ?? '{"houses":[]}') as { houses: { id: number; snapshot: string }[] }
+  const index = JSON.parse((await (await env.PRICES.get('prices/cn/index.json'))?.text()) ?? '{"houses":[]}') as { houses: { id: number; snapshot: string; part?: true }[] }
   const kept = index.houses.find((house) => house.id === scan.house)
-  if (kept && Date.parse(kept.snapshot) >= scan.at * 1000) return answer(409, 'not newer than the prices of this house')
+  // A whole scan is wanted, however old, by a house that has only a part of one.
+  if (kept && !(kept.part && !scan.part) && Date.parse(kept.snapshot) >= scan.at * 1000) return answer(409, 'not newer than the prices of this house')
   const body = JSON.stringify({ items: scan.items })
-  return keep(env, day, counts, address, 'auction', waitingKey(scan.house, scan.at), body, { httpMetadata: { contentType: 'application/json' } }, (counts) => ({ ...counts, auctions: (counts.auctions ?? 0) + 1, bytes: counts.bytes + body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }), env.PRICES)
+  return keep(env, day, counts, address, 'auction', waitingKey(scan.house, scan.at, scan.part), body, { httpMetadata: { contentType: 'application/json' } }, (counts) => ({ ...counts, auctions: (counts.auctions ?? 0) + 1, bytes: counts.bytes + body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }), env.PRICES)
 }
 
 /**

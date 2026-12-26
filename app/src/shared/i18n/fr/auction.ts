@@ -147,6 +147,10 @@ export default {
   },
 
   scans: {
+    newer: '{count} prix plus récents, dernier : {time}',
+    readAt: 'Lu : {time}',
+    read: 'Lu',
+    part: 'Seule une partie de cet hôtel des ventes a été lue pour l’instant.',
     typicalTip: 'La médiane des prix les plus bas des scans des dernières 24 heures, un par heure au maximum. Vide s’il y en a moins de 4.',
     typicalNote: 'Habituel : d’après les scans des dernières 24 heures, un par heure au maximum. Vide s’il y en a moins de 4.',
     onSale: 'En vente au dernier scan',

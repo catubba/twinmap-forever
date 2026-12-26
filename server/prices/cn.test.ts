@@ -27,7 +27,7 @@ test('a scan is read, and anything that is not one is refused, with what is wron
   assert.deepEqual(scanFrom(scan(), NOW), { house: 111, at: NOW / 1000 - 60, items: itemsAt(100) })
   for (const [why, texts] of Object.entries({ form: {
     'not JSON': 'scan', 'null': 'null', 'a list': '[]',
-    'something more': scan({ name: 'Castor' }), 'another version': scan({ scan: 2 }), 'no version of the addon': scan({ v: 'mine' }),
+    'something more': scan({ name: 'Castor' }), 'another version': scan({ scan: 3 }), 'no version of the addon': scan({ v: 'mine' }),
   }, region: { 'another region': scan({ region: 'EU' }) }, house: {
     'no ruleset': scan({ rs: undefined }), 'a ruleset nobody knows': scan({ rs: '../../eu/111' }), 'no such side': scan({ side: 'toString' }),
   }, time: {
@@ -81,6 +81,57 @@ test('a scan that is not likely is left out, and the one before it taken', async
   await wait(store, NOW + 23 * HOUR, itemsAt(1))
   await run(store, NOW + 23 * HOUR)
   assert.deepEqual(file(store, 'prices/cn/111.json').items['1'], [[1, 3]])
+})
+
+test('a scan stopped before its end changes only what it read, until a whole one', async () => {
+  const store = memory(), stop = (at: number, items: string): Promise<void> => store.put(waitingKey(111, at / 1000, true), JSON.stringify({ items }))
+  const listing = () => file(store, 'prices/cn/111.json')
+  await wait(store, NOW - 5 * HOUR, itemsAt(100))
+  await run(store, NOW)
+  const hours = store.kept.get('prices/cn/111/hours.json')
+  // Two of them, and one from before the whole one: of each kind the newest price; what they have not stays as it was.
+  await stop(NOW - HOUR, '1 0:120,1;2 0:120,1;9999 0:5,1')
+  await stop(NOW - 2 * HOUR, '2 0:110,1;3 0:110,1')
+  await stop(NOW - 6 * HOUR, '4 0:90,1')
+  await run(store, NOW)
+  const one = listing(), at = (h: number): number => (NOW - h * HOUR) / 1000
+  assert.equal(one.snapshot, '2026-12-23T07:00:00.000Z')
+  assert.deepEqual([one.items['1'], one.items['2'], one.items['3'], one.items['4'], one.items['9999']], [[[120, 1]], [[120, 1]], [[110, 1]], [[100, 3]], [[5, 1]]])
+  assert.deepEqual(one.newer, { '1': at(1), '2': at(1), '3': at(2), '9999': at(1) })
+  assert.equal(Object.keys(one.items).length, 403)
+  assert.equal(store.kept.get('prices/cn/111/hours.json'), hours, 'the hours are of the whole ones')
+  // A whole one in between takes away what is older than itself, and only that.
+  await wait(store, NOW - 1.5 * HOUR, itemsAt(105))
+  await run(store, NOW)
+  assert.deepEqual(listing().newer, { '1': at(1), '2': at(1), '9999': at(1) })
+  assert.deepEqual([listing().items['1'], listing().items['3']], [[[120, 1]], [[105, 3]]])
+  await wait(store, NOW, itemsAt(107))
+  await run(store, NOW)
+  assert.ok(!('newer' in listing()) && !listing().items['9999'])
+  // Not of this house: none of its kinds are here, or their prices are far from ours.
+  await stop(NOW + HOUR, '5001 0:1,1;5002 0:1,1;5003 0:1,1')
+  await stop(NOW + 2 * HOUR, '1 0:1,1;2 0:1,1')
+  assert.ok((await run(store, NOW + 2 * HOUR)).includes('cn 111: 2 scans not likely'))
+  assert.ok(!('newer' in listing()))
+})
+
+test('a house with no whole scan has the parts there are, until the first whole one, even one from before them', async () => {
+  const store = memory(), stop = (at: number, items: string): Promise<void> => store.put(waitingKey(111, at / 1000, true), JSON.stringify({ items }))
+  const listing = () => file(store, 'prices/cn/111.json'), index = () => file(store, 'prices/cn/index.json').houses[0]
+  await stop(NOW - 3 * HOUR, '1 0:100,1;2 0:100,1')
+  await run(store, NOW - 3 * HOUR)
+  assert.ok(listing().part && index().part)
+  await stop(NOW - 2 * HOUR, '2 0:110,1;5000 0:7,1;5001 0:7,1;5002 0:7,1;5003 0:7,1')
+  await stop(NOW - 4 * HOUR, '1 0:90,1;6000 0:7,1')
+  await run(store, NOW - 2 * HOUR)
+  assert.deepEqual([listing().items['1'], listing().items['2'], listing().items['5000'], listing().items['6000']], [[[100, 1]], [[110, 1]], [[7, 1]], [[7, 1]]])
+  assert.ok(listing().part)
+  await wait(store, NOW - 2.5 * HOUR, itemsAt(105))
+  await run(store, NOW)
+  assert.equal(listing().snapshot, '2026-12-23T09:30:00.000Z')
+  assert.ok(!('part' in listing()) && !('part' in index()))
+  assert.deepEqual([listing().items['1'], listing().items['2'], listing().items['5000'], listing().items['6000']], [[[105, 3]], [[110, 1]], [[7, 1]], undefined])
+  assert.deepEqual(file(store, 'prices/cn/111/hours.json').hours, ['2026-12-23T09:30:00.000Z'])
 })
 
 test('likely: a third of the kinds still there, half of those within twice the price', () => {

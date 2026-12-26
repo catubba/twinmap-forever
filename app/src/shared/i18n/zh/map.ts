@@ -156,6 +156,9 @@ export default {
     veinMay: '也可能是：',
     hearth: '炉石：{inn}',
     followed: '{name}，正在游戏中追踪',
+    howSaved: '点击可重命名或移除',
+    howRemove: '点击可移除',
+    howFollowed: '点击可保存或停止追踪',
     journey: '{name}，游戏中的行程',
     quest: {
       available: '可接任务',

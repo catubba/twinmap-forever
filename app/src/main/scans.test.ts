@@ -17,6 +17,10 @@ test('the scans are taken out of the file the game writes, as the server takes t
   const read = scansIn(saved(scan(NOW - 60), scan(NOW), scan(NOW - 5, { side: 'N' }), scan(NOW, { region: 'EU' }), scan(NOW, { rs: undefined })))
   expect(read.map((s) => [s.house, s.at])).toEqual([['A 普通', NOW], ['N 普通', NOW - 5]])
   expect(scanFrom(read[0]!.text, Date.now())).toEqual({ house: 111, at: NOW, items: ITEMS })
+  // One stopped before its end is told apart: neither hides the other, whichever is newer.
+  const both = scansIn(saved(scan(NOW - 60), scan(NOW, { scan: 2 }), scan(NOW - 9, { scan: 2 }), scan(NOW, { scan: 3 })))
+  expect(both.map((s) => [s.house, s.at])).toEqual([['A 普通', NOW - 60], ['part A 普通', NOW]])
+  expect(scanFrom(both[1]!.text, Date.now())).toEqual({ house: 111, at: NOW, items: ITEMS, part: true })
   expect(scansIn(saved(scan(NOW)).slice(0, 300))).toEqual([]) // a file cut short while the game writes it
 })
 

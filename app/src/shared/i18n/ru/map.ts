@@ -154,6 +154,9 @@ export default {
     hearth: 'Камень возвращения: {inn}',
     // A verb, not a participle, so nothing agrees with the pin's name.
     followed: '{name}, отслеживается в игре',
+    howSaved: 'Нажмите, чтобы переименовать или удалить',
+    howRemove: 'Нажмите, чтобы удалить',
+    howFollowed: 'Нажмите, чтобы сохранить или больше не следовать',
     journey: '{name}, цель пути в игре',
     quest: {
       available: 'Доступное задание',

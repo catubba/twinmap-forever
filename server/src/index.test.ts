@@ -867,6 +867,15 @@ test('a scan of a Chinese auction house waits in the bucket of the prices with n
   assert.equal((await send(post(scanOf({ at: SCAN_AT - 60 }), '/auction?app=1.13.0'), e)).response.status, 409, 'older')
   assert.equal((await send(post(scanOf({ at: SCAN_AT - 60, side: 'H' }), '/auction?app=1.13.0'), e)).response.status, 201, 'another house')
   assert.equal((await send(post(scanOf({ at: SCAN_AT + 60 }), '/auction?app=1.13.0'), e)).response.status, 201, 'newer')
+
+  // One stopped before its end waits as such: taken when newer than the prices, and a house with nothing else still takes an older whole one.
+  assert.equal((await send(post(scanOf({ scan: 2 }), '/auction?app=1.14.0'), e)).response.status, 409)
+  assert.equal((await send(post(scanOf({ scan: 2, at: SCAN_AT + 90 }), '/auction?app=1.14.0'), e)).response.status, 201)
+  assert.ok(prices.kept.has(`prices/cn/111/scans/${SCAN_AT + 90}-part.json`))
+  assert.equal((await send(post(scanOf({ scan: 2, side: 'N' }), '/auction?app=1.14.0'), e)).response.status, 201)
+  assert.equal(await china(store, Date.now(), () => {}), 0)
+  assert.equal((await send(post(scanOf({ scan: 2, side: 'N' }), '/auction?app=1.14.0'), e)).response.status, 409)
+  assert.equal((await send(post(scanOf({ at: SCAN_AT - 60, side: 'N' }), '/auction?app=1.14.0'), e)).response.status, 201, 'whole, though older')
 })
 
 test('what is not a scan is refused, and nothing is kept but how many and why', async () => {
