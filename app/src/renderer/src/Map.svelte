@@ -57,6 +57,7 @@
   import { drop, gone, still } from './motion'
   import PointLabel from './PointLabel.svelte'
   import { ARRIVE, noRoute, routeLegs, stopAt, type Route, type Stop } from '../../shared/route'
+  import { gatherLoop, LOOP_MINUTES, loopSpeed } from '../../shared/gather-loop'
   import type { GuideMark, GuidePlace, GuideTarget } from '../../shared/guide'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
   import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
@@ -77,7 +78,7 @@
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
-  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onunroute, onnpc, onboss, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onboss?: (boss: Boss | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
+  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onloop, onunroute, onnpc, onboss, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onloop?: (stops: Stop[]) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onboss?: (boss: Boss | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -700,7 +701,11 @@
 
   // What the middle of the map shows, for the readout, while the map does not follow the character:
   // someone moving the map to explore reads what is being looked at, not where the character stands.
+  // The zone in the middle of the map, for a gathering loop: only while the list with its command is open.
+  let loopZone = $state.raw<GameMap | null>(null)
   function look(): void {
+    const c = layersOpen && (kindsOpen === 'ore' || kindsOpen === 'herbs') && !inside ? map?.getCenter() : undefined
+    loopZone = (c && zoneAt(maps, continent, { x: c.lng, y: -c.lat })?.zone) ?? null
     if (browsing && inside) return void (looking = { zone: inside.name, where: '' }) // a dungeon opened from outside: its name, not the character's place
     if (!map || following || inside) return void (looking = null)
     // From far, where the pins of a zone are not shown, it is the continent that is looked at, not the zone in its middle.
@@ -1976,6 +1981,41 @@
       return !had || p.need === undefined || gatherColour(p.need, had) !== 'grey'
     }
   }
+  // A gathering loop (M5-F21, gather-loop.ts): through the places of the kinds shown in the zone in the middle of the map, as the
+  // stops of a route that starts over. Ores that share a place are one place, with the name its pin has.
+  let loopMinutes = $state<number>(LOOP_MINUTES.find((m) => String(m) === localStorage.getItem('loopMinutes')) ?? 10)
+  let loopMaking = $state(false)
+  let loopTold = $state.raw<{ of: unknown; text: string } | null>(null) // what came of the last one, while what it was made of is still what is shown
+  const loopPlaces = $derived.by(() => {
+    const places = new Map<string, FixedPin[]>(), zone = loopZone, shown = kindShownNow()
+    if (zone) for (const p of fixed) if (p.layers[0] === kindsOpen && p.area === zone.area && shown(p)) places.set(`${p.x} ${p.y}`, [...(places.get(`${p.x} ${p.y}`) ?? []), p])
+    return { zone, pins: [...places.values()].map((of) => likeliestFirst(of, ZONE_LEVELS[zone!.id]?.[0])[0]!) }
+  })
+  async function makeLoop(): Promise<void> {
+    const of = loopPlaces, { zone, pins } = of, layer = kindsOpen, minutes = loopMinutes, on = continent
+    if (loopMaking || !zone?.rect || !isGather(layer as LayerId)) return
+    loopMaking = true
+    loopTold = null
+    try {
+      const speed = loopSpeed(level, pos), places = pins.map((p) => unitsOfPlace(zone.rect!, p.x, p.y))
+      const loop = await gatherLoop({
+        places,
+        most: minutes * 60 * speed,
+        ...(me?.continent === on && { me: { ...me.units } }),
+        far: (from, to, reach) => window.twinmap.walkFar({ continent: on, from, to, reach }).catch(() => []),
+        walk: (from, to) => window.twinmap.walk({ continent: on, from, to, side: side as 'A' | 'H' }).catch(() => null),
+      })
+      if (loop) {
+        setLayer(layer as LayerId, true)
+        layers.route = true
+        onloop?.(loop.stops.map((i) => ({ name: pins[i]!.name, continent: on, at: places[i]!, pin: { m: zone.id, x: pins[i]!.x, y: pins[i]!.y } })))
+      }
+      const told = loop && { passed: num(loop.passed), places: num(places.length), minutes: Math.max(1, Math.round(loop.yards / speed / 60)) }
+      loopTold = { of, text: told ? t(speed > RUN ? 'map.layers.loop.passedMounted' : 'map.layers.loop.passedOnFoot', told) : t('map.layers.loop.noWay') }
+    } finally {
+      loopMaking = false
+    }
+  }
   /** Whether a layer is on: ore, herbs and fishing for the character shown, the others as the player left them. */
   const layerOn = (id: LayerId): boolean => (isGather(id) ? gatherShown(gather, who, id, skillOf(id)) : layers[id])
   function setLayer(id: LayerId, on: boolean): void {
@@ -2670,9 +2710,10 @@
     })
     route.stops.forEach((stop, i) => {
       if (stop.continent !== continent) return
-      const done = i < route.next, last = i === route.stops.length - 1
-      const html = `<i></i>${done ? '' : `<b>${i + 1}</b>`}`
-      L.marker(at(stop.at), { keyboard: false, zIndexOffset: 600, icon: L.divIcon({ className: `stop${done ? ' done' : ''}${last ? ' last' : ''}`, iconSize: [16, 16], html }) })
+      // Of a loop, which goes round and round over the pins of what is gathered: small discs, and the number of the next one only.
+      const small = route.loop && i !== route.next, done = !route.loop && i < route.next, last = !route.loop && i === route.stops.length - 1
+      const html = `<i></i>${done || small ? '' : `<b>${i + 1}</b>`}`
+      L.marker(at(stop.at), { keyboard: false, zIndexOffset: 600, icon: L.divIcon({ className: `stop${small ? ' small' : ''}${done ? ' done' : ''}${last ? ' last' : ''}`, iconSize: [16, 16], html }) })
         .bindTooltip(nameAndHow(stop.name, t('map.pins.howRemove')), { direction: 'top', offset: [0, -8], className: 'tip' })
         .on('click', () => labelKept(stop))
         .addTo(routeLayer)
@@ -2953,6 +2994,19 @@
             </label>
           {/each}
         </div>
+        {#if loopZone && onloop}
+          <!-- At the foot of Ore and of Herbs: a loop through what the list has ticked, in the zone in the middle of the map. -->
+          <div class="loop" role="group" aria-label={t('map.layers.loop.title', { zone: loopZone.name })}>
+            <b>{t('map.layers.loop.title', { zone: loopZone.name })}</b>
+            <div class="times">
+              {#each LOOP_MINUTES as minutes (minutes)}
+                <button class="btn" aria-pressed={loopMinutes === minutes} disabled={loopMaking} onclick={() => (localStorage.setItem('loopMinutes', String((loopMinutes = minutes))), (loopTold = null))}>{t('map.layers.loop.minutes', { count: minutes })}</button>
+              {/each}
+            </div>
+            <button class="btn" disabled={loopMaking || loopPlaces.pins.length < 3} onclick={makeLoop}>{t(loopMaking ? 'map.layers.loop.making' : route.stops.length && !route.loop ? 'map.layers.loop.replace' : 'map.layers.loop.make')}</button>
+            <span class="num" role="status">{loopTold?.of === loopPlaces ? loopTold.text : loopPlaces.pins.length ? t('map.layers.loop.places', { count: loopPlaces.pins.length }) : t('map.layers.loop.none')}</span>
+          </div>
+        {/if}
       </div>
     {/if}
     <div class="menu layers" id="layers" role="group" aria-label={t('map.layers.menu')}>
@@ -3289,6 +3343,32 @@
   .kindlist .scroll {
     overflow-y: auto;
   }
+  .loop {
+    flex: none;
+    display: grid;
+    gap: 8px;
+    width: 0;
+    min-width: 100%;
+    box-sizing: border-box;
+    padding: 8px 12px 10px;
+    border-top: 1px solid var(--bronze-700);
+    color: var(--text);
+  }
+  .loop b {
+    font-weight: 600;
+  }
+  .loop .times {
+    display: flex;
+    gap: 6px;
+  }
+  .loop .times .btn {
+    flex: 1;
+    padding-inline: 4px;
+  }
+  .loop .num {
+    font: var(--t-small);
+    color: var(--text-dim);
+  }
   .kindlist .kind {
     height: 24px;
     font: 400 14.5px/20px var(--font);
@@ -3464,6 +3544,10 @@
       0 0 0 1.5px var(--map-edge),
       inset 0 0 0 1.5px var(--plate-ink),
       inset 0 0 0 3px var(--gold);
+  }
+  .map :global(.stop.small i) {
+    inset: 4px;
+    border-width: 2px;
   }
   .map :global(.stop.done i) {
     border-color: var(--text-dim);

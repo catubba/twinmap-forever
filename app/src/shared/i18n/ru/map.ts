@@ -19,6 +19,18 @@ export default {
     mine: { one: '{class}, {count} профессия', few: '{class}, {count} профессии', many: '{class}, {count} профессий', other: '{class}, {count} профессии' },
     parts: { classes: 'Классы', professions: 'Профессии', rest: 'Прочее' },
     weaponMasters: 'Эксперты по оружию',
+    loop: {
+      title: 'Круг: {zone}',
+      minutes: '{count} мин.',
+      make: 'Проложить круг',
+      replace: 'Заменить маршрут',
+      making: 'Круг прокладывается',
+      places: { one: 'Показано {count} место', few: 'Показано {count} места', many: 'Показано {count} мест', other: 'Показано {count} места' },
+      none: 'Показанных видов здесь нет',
+      passedMounted: 'Мест на пути: {passed} из {places}, {minutes} мин. верхом',
+      passedOnFoot: 'Мест на пути: {passed} из {places}, {minutes} мин. пешком',
+      noWay: 'Пешком круг здесь не проложить',
+    },
     groups: {
       you: 'Вы',
       quests: 'Задания',

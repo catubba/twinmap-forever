@@ -4,7 +4,7 @@
   // Nothing to click to make it work: it composes itself from where the character is.
   // Each block is a section of the frame (M20-F7): in Edit layout its handle takes it out into a panel of its own, where
   // it says what to do in the game while it has nothing to show; its panel closed, it is back in the column.
-  import { TILES } from './web'
+  import { inApp, TILES } from './web'
   import type { Position } from '../../shared/game'
   import type { GameMap } from '../../shared/maps'
   import { availableRows, nearbyRows, nearest, questGroups, questRows, steady, wayOf, whereIs, type NowRow, type PlacelessRow } from '../../shared/now'
@@ -183,6 +183,14 @@
     onsent(sentAt)
     return ''
   }
+  // A gathering loop starts over: sent once more by itself, by the app's own window alone, and once for each round.
+  let sentAgain: Route | null = null
+  const canSend = $derived(sendState(live, inbox, news !== null, 'stop').can)
+  $effect(() => {
+    if (!inApp || !route.again || !canSend || sentAgain === route) return
+    sentAgain = route
+    void sendRoute()
+  })
   // The row chosen last keeps its mark, here and on the map, until another is chosen, it is chosen
   // again, it leaves the lists, or it is let go (clicked, below).
   let chosen = $state<string | null>(null)
