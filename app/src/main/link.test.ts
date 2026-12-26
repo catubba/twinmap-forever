@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Rect } from '../shared/window'
 import type { Edge } from './capture'
 
 // A game's window 160 by 120 with the strip at rest on one edge, over a picture dark to bright; filter: as a sharpening filter
@@ -20,7 +21,9 @@ const kept = <T>(key: string, make: () => T): T => {
 const rect = (x: number, y: number, width: number, height: number): Uint8Array =>
   kept(`${x} ${y} ${width} ${height}`, () => Uint8Array.from({ length: width * height * 3 }, (_, i) => pixel(x + (Math.floor(i / 3) % width), y + Math.floor(i / 3 / width))))
 
+let area: (Rect & { edges: Rect | null }) | null = null // told on Linux only
 vi.mock('./capture', () => ({
+  areaOf: () => area,
   captureAllowed: () => true, findWindow: () => null, overEdges: () => [], programOf: () => null, screensInHdr: () => null, showsOnly: () => true, readBox: () => null,
   findGameWindow: () => 1, windowState: () => 'open', placeOf: () => ({ x: 0, y: 0, off: [] }), clientSize: () => ({ width: WIDE, height: HIGH }),
   readRect: (_: number, x: number, y: number, width: number, height: number) => ({ width, height, rgb: rect(x, y, width, height), at: { x, y } }),
@@ -49,5 +52,23 @@ test('a filter that spoils the strip is found on whichever edge it is, once, and
     expect(await found(25_000), edge).toEqual({ edges: [edge], filtered: true })
     filter = false
     expect(await found(25_000), edge).toEqual({ edges: [], filtered: false })
+  }
+})
+
+test('what the edges of the window show is told for the log: the whole window, or on Linux the part of it that is read', async () => {
+  ;[edge, filter] = ['bottom', false]
+  const link = startLink()
+  try {
+    expect(link.strip()).toBeNull() // no window yet
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(link.strip()).toMatch(/^window 160x120 at 0,0; top: \d+ colours.*; bottom: one colour 25,25,25; left: /)
+    // Wine's fullscreen: a row more than the monitor, black, under the one that is read.
+    area = { x: 0, y: 0, width: WIDE, height: HIGH + 1, edges: { x: 0, y: 0, width: WIDE, height: HIGH } }
+    expect(link.strip()).toMatch(/^window 160x121 at 0,0; edges read in 160x120 from 0,0; top: .*; bottom: one colour 25,25,25; left: /)
+    area = { x: 5000, y: 0, width: WIDE, height: HIGH, edges: null }
+    expect(link.strip()).toMatch(/^window 160x120 at 5000,0; no part of it on a screen; top: not read; bottom: not read; left: not read; right: not read/)
+  } finally {
+    area = null
+    link.stop()
   }
 })

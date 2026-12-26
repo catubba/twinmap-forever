@@ -364,6 +364,12 @@ export function windowState(window: WindowHandle): 'gone' | 'minimized' | 'open'
   return n ? windowInfo(n, Number(window))?.state ?? 'gone' : 'gone'
 }
 
+/** For the app's log: where the window is, and the part of it whose edges readRow reads. */
+export function areaOf(window: WindowHandle): (Rect & { edges: Rect | null }) | null {
+  const n = connection(), info = n && windowInfo(n, Number(window))
+  return info?.state === 'open' ? { x: info.x, y: info.y, width: info.width, height: info.height, edges: info.edges } : null
+}
+
 function pixels(n: Native, info: WindowInfo, x: number, y: number, width: number, height: number): Buffer | null {
   if (info.state !== 'open' || !inWindow(info.width, info.height, x, y, width, height) || x > 32767 || y > 32767) return null
   const format = n.formatsByDepth.get(info.depth), visual = n.visualsById.get(info.visual)

@@ -221,6 +221,9 @@ async function probe() {
   const expected = Buffer.from(Array.from(narrow[0], Number).flatMap((v) => [v & 1 ? 255 : 0, v & 2 ? 255 : 0, v & 4 ? 255 : 0, 255]))
   assert.deepEqual(decoded, decodeRow(expected))
   assert.equal(capture.windowState(id), 'open')
+  const area = capture.areaOf(id)
+  assert.equal(area.width, row.length / 4)
+  assert.deepEqual(area.edges, { x: 0, y: 0, width: area.width, height: area.height }, 'a window that fits is read to its own edges')
   if (replacePid(id)) {
     assert.equal(realpathSync(capture.programOf(id)), realpathSync(process.execPath))
     assert.equal(capture.findGameWindow(), id)
@@ -261,6 +264,7 @@ async function probe() {
   assert.equal(capture.showsOnly(id, -1, 0, 1), false)
   assert.equal(capture.readRow(0x7ffffff0), null)
   assert.equal(capture.windowState(0x7ffffff0), 'gone')
+  assert.equal(capture.areaOf(0x7ffffff0), null)
   window.destroy()
   await sleep(150)
   assert.equal(capture.windowState(id), 'gone')

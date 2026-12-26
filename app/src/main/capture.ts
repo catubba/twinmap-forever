@@ -1,4 +1,5 @@
 // The readers bind different system libraries. Only load the one for this process.
+import type { Rect } from '../shared/window'
 export type WindowHandle = number | bigint
 type Reading = { width: number; height: number; rgb: Uint8Array; at: { x: number; y: number } }
 /** The edge of the window the addon draws its strip on: a row along the top or the bottom, a column down the left or the right side. */
@@ -19,6 +20,7 @@ interface Capture {
   clientSize?(window: WindowHandle): { width: number; height: number } | null
   placeOf?(window: WindowHandle): { x: number; y: number; off: Edge[] } | null
   overEdges?(window: WindowHandle): { program: string; edges: Edge[] }[]
+  areaOf?(window: WindowHandle): (Rect & { edges: Rect | null }) | null
   screensInHdr?(): { screens: number; hdr: number } | null
   requestCapture?(): boolean
   stopCapture?(): void
@@ -53,8 +55,10 @@ export const requestCapture = (): boolean => capture?.requestCapture?.() ?? true
 export const stopCapture = (): void => capture?.stopCapture?.()
 /** Where the reader's problems go besides stderr: only the Linux reader tells them so far. Call after loadCapture. */
 export const onCaptureProblem = (listener: (message: string) => void): void => capture?.onProblem?.(listener)
-// For the line the app's log gets when the link is lost (link.ts): only the Windows reader tells these so far.
+// For the line the app's log gets when the link is lost (link.ts): only the Windows reader tells these so far, and areaOf only the Linux one.
 export const clientSize = (window: WindowHandle): { width: number; height: number } | null => capture?.clientSize?.(window) ?? null
 export const placeOf = (window: WindowHandle): { x: number; y: number; off: Edge[] } | null => capture?.placeOf?.(window) ?? null
 export const overEdges = (window: WindowHandle): { program: string; edges: Edge[] }[] | null => capture?.overEdges?.(window) ?? null
+/** The window on the X display, and the part of it whose edges readRow reads: null when none of it is on a screen. */
+export const areaOf = (window: WindowHandle): (Rect & { edges: Rect | null }) | null => capture?.areaOf?.(window) ?? null
 export const screensInHdr = (): { screens: number; hdr: number } | null => capture?.screensInHdr?.() ?? null
