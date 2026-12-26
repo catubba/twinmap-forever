@@ -30,7 +30,7 @@ import { gameWrittenAt, mapBehind } from './keys'
 import { homeAddress, LAN_PORT, startLan, type Lan, type Served } from './lan'
 import { startLink } from './link'
 import { startBosses } from './bosses'
-import { sendLog, startGameLog, type Ask } from './gamelog'
+import { savedStrip, sendLog, startGameLog, type Ask } from './gamelog'
 import { startScans } from './scans'
 import { describe, fault, pageError, startHealth } from './health'
 import { startLog } from './log'
@@ -1304,7 +1304,7 @@ function createWindow(): void {
     record.note('link', heard.kind === 'update-app' || heard.kind === 'update-addon' || heard.kind === 'unreadable' || heard.kind === 'hidden' ? `${heard.word}: ${heard.line}` : heard.word)
     if ((heard.kind === 'lost' || heard.kind === 'unreadable' || heard.kind === 'hidden') && heard.kind !== heardBefore && Date.now() - stripLookedAt > STRIP_LOOK_EVERY) {
       const strip = link.strip()
-      if (strip) (stripLookedAt = Date.now()), record.say(`strip: ${strip}`)
+      if (strip) (stripLookedAt = Date.now()), record.say(`strip: ${strip}${gameFolder ? `; ${savedStrip(gameFolder)}` : ''}`)
     }
     heardBefore = heard.kind
     // The game changed under an open app: the server sent it a key (it reaches the game's cache when the game closes), or
