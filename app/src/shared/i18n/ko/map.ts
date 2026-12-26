@@ -34,6 +34,7 @@ export default {
     names: {
       arrow: '화살표',
       route: '경로',
+      guideline: '가이드 선',
       mypins: '내 핀',
       death: '시체 및 무덤',
       // Under the heading 퀘스트, as the game's AVAILABLE_QUESTS.

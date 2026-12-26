@@ -2689,8 +2689,9 @@
     const line = (points: L.LatLng[], colour: string, dotted: boolean): void => {
       for (const [color, weight] of [[COLOURS.edge, 7], [colour, 4]] as const) L.polyline(points, { color, weight, interactive: false, lineCap: 'round', ...(dotted && { dashArray: '0.1 10' }) }).addTo(guideLayer)
     }
-    if (here && first) line([here, first], COLOURS.guide, false)
-    if (steps.length > 1) line(steps.map((s) => s.ll), COLOURS.guideAhead, true)
+    // Its lines have a filter of their own: without them the discs still say where the steps are.
+    if (layers.guideline && here && first) line([here, first], COLOURS.guide, false)
+    if (layers.guideline && steps.length > 1) line(steps.map((s) => s.ll), COLOURS.guideAhead, true)
     for (const s of [...steps].reverse()) {
       const size = s.current ? 26 : 21
       L.marker(s.ll, { keyboard: false, zIndexOffset: s.current ? 660 : 650, icon: L.divIcon({ className: `guide-step${s.current ? ' now' : ''}`, iconSize: [size, size], html: `<b>${s.n}</b>` }) })

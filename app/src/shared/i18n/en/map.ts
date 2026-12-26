@@ -50,6 +50,8 @@ export default {
     names: {
       arrow: 'Arrow',
       route: 'Route',
+      // The blue line on the map to the step of the guide the player follows in another addon (app.guide), and on through the next ones.
+      guideline: 'Guide line',
       mypins: 'My pins',
       death: 'Corpse and graveyard',
       // Quests to take.

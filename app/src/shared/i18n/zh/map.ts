@@ -33,6 +33,7 @@ export default {
     names: {
       arrow: '箭头',
       route: '路线',
+      guideline: '指南连线',
       mypins: '我的标记',
       death: '尸体和墓地',
       // AVAILABLE_QUESTS shortened as MAP_LEGEND_HUB_TOOLTIP "可接的任务".

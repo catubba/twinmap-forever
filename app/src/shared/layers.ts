@@ -3,7 +3,7 @@
 import { t } from './i18n'
 
 export const LAYER_GROUPS = [
-  { id: 'you', layers: [{ id: 'arrow', built: true }, { id: 'route', built: true }, { id: 'mypins', built: true }, { id: 'death', built: true }] },
+  { id: 'you', layers: [{ id: 'arrow', built: true }, { id: 'route', built: true }, { id: 'guideline', built: true }, { id: 'mypins', built: true }, { id: 'death', built: true }] },
   {
     id: 'quests',
     layers: [

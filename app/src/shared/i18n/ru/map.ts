@@ -31,6 +31,7 @@ export default {
     names: {
       arrow: 'Стрелка',
       route: 'Маршрут',
+      guideline: 'Линия гайда',
       mypins: 'Мои точки',
       death: 'Тело и кладбище',
       available: 'Доступные',

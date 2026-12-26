@@ -31,6 +31,7 @@ export default {
     names: {
       arrow: 'Flecha',
       route: 'Ruta',
+      guideline: 'Línea de la guía',
       mypins: 'Mis marcadores',
       death: 'Cadáver y cementerio',
       available: 'Disponibles',

@@ -31,6 +31,7 @@ export default {
     names: {
       arrow: 'Flèche',
       route: 'Itinéraire',
+      guideline: 'Ligne du guide',
       mypins: 'Mes repères',
       death: 'Cadavre et cimetière',
       available: 'Disponibles',

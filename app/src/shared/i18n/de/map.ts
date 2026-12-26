@@ -32,6 +32,7 @@ export default {
     names: {
       arrow: 'Pfeil',
       route: 'Route',
+      guideline: 'Linie des Guides',
       mypins: 'Meine Markierungen',
       death: 'Leichnam und Friedhof',
       available: 'Verfügbar',
