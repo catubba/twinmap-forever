@@ -1,5 +1,7 @@
-// Window discovery is in Quartz. ScreenCaptureKit publishes live strip rows and slower full snapshots
-// into a shared BGRA buffer so readers can pick up pixels without waiting for WindowServer.
+// Window discovery is in Quartz. The pixels come from ScreenCaptureKit through a helper (native/capture-mac.swift) and a
+// shared BGRA buffer, so nothing here waits for WindowServer. As on Windows, only what is read is captured: the edge the
+// strip is on, 60 times a second, and a picture of the minimap or the character's model when one is asked for. The whole
+// window (33 MB a frame in 4K, 59 on a scaled one) is captured only while the strip is looked for.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, mkdtempSync, openSync, readdirSync, rmdirSync, unlinkSync } from 'node:fs'
@@ -10,7 +12,7 @@ import { app, screen } from 'electron'
 import koffi from 'koffi'
 import type { Rect } from '../shared/window'
 import type { Edge } from './capture'
-import { contentTop, FOREVER_PROGRAM, inContent, windowRecord, type WindowRecord } from './capture-darwin-frame'
+import { contentTop, FOREVER_PROGRAM, frameParts, inContent, liveEdge, nextAim, windowRecord, type Aiming, type WindowRecord } from './capture-darwin-frame'
 
 const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
 const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')
@@ -42,6 +44,9 @@ const flock = libc.func('int flock(int fd, int operation)')
 const EXCLUDE_DESKTOP = 1 << 4, INCLUDING_WINDOW = 1 << 3
 const SHARED = 1, NONBLOCKING = 4, UNLOCK = 8
 const RESIZE_SETTLE = 500, IDLE_AFTER = 3000 // ms
+const SHOT_EVERY = 200 // ms between two pictures of a rectangle while it is being read: how old the minimap may be
+const SHOT_WANTED = 3000 // ms after the last reading of a rectangle in which its pictures are still taken: a lost minimap is read every 2 s
+const SHOT_KEPT = 1000 // ms after which a picture is too old to be told as what the screen shows
 const TEMP_PREFIX = 'twinmap-capture-'
 const UTF8 = 0x08000100
 const key = (name: string): bigint => koffi.decode(cg.symbol(name), 'void *')
@@ -141,8 +146,9 @@ export function windowState(id: WindowHandle): 'gone' | 'minimized' | 'open' {
   return !window ? 'gone' : window.onScreen ? 'open' : 'minimized'
 }
 
-type Layout = { width: number; height: number; scale: number; titleBar: number }
-type Frame = Layout & { address: bigint; length: number; top: number; confirmed: boolean; nextScan: number }
+type Layout = { width: number; height: number; scale: number; titleBar: number; topRows: number }
+type Shot = Rect & { wantedAt: number; askedAt: number }
+type Frame = Layout & { address: bigint; length: number; parts: ReturnType<typeof frameParts>; aiming: Aiming; shot?: Shot; top: number; confirmed: boolean; nextScan: number }
 type Capture = { id: WindowHandle; geometry: string; child: ChildProcess; lockFd: number; sharedFd?: number; frame?: Frame; deadline: number; idle: NodeJS.Timeout }
 
 let active: Capture | undefined
@@ -234,8 +240,8 @@ function startCapture(id: WindowHandle, geometry: string): Capture | undefined {
     createInterface({ input: child.stdout! }).once('line', (line) => {
       if (active !== capture) return
       try {
-        const { width, height, scale, titleBar, topRows } = JSON.parse(line) as Layout & { topRows: number }
-        const length = width * (height + 1 + topRows) * 4
+        const { width, height, scale, titleBar, topRows } = JSON.parse(line) as Layout
+        const parts = frameParts({ width, height, topRows }), length = parts.end
         if (![width, height, topRows].every((value) => Number.isSafeInteger(value) && value > 0)
           || !Number.isFinite(scale) || scale <= 0 || !Number.isFinite(titleBar) || titleBar < 0
           || topRows !== Math.min(height, Math.max(Math.round(titleBar * scale), Math.ceil(64 * scale)) + 1)
@@ -244,7 +250,7 @@ function startCapture(id: WindowHandle, geometry: string): Capture | undefined {
         }
         const address = BigInt(map(null, length, 1, 1, frameFd, 0) as number | bigint) // PROT_READ, MAP_SHARED
         if (address === 0n || address === 0xffff_ffff_ffff_ffffn) throw new Error('could not map the shared frame')
-        capture.frame = { width, height, scale, titleBar, address, length, top: 0, confirmed: false, nextScan: 0 }
+        capture.frame = { width, height, scale, titleBar, topRows, parts, aiming: { edge: 'top', reads: 0 }, address, length, top: 0, confirmed: false, nextScan: 0 }
       } catch (error) {
         problem(error instanceof Error ? error.message : String(error))
         retryCapture()
@@ -262,11 +268,22 @@ function startCapture(id: WindowHandle, geometry: string): Capture | undefined {
   }
 }
 
-function frameRow(frame: Frame, y: number): Buffer {
-  const row = Buffer.alloc(frame.width * 4)
-  if (y < 0 || (y + 1) * row.length > frame.length) return row
-  copyOut(row, frame.address + BigInt(y * row.length), row.length)
-  return row
+/** Bytes of the shared buffer, from an offset in it. */
+function shared(frame: Frame, offset: number, length: number): Buffer {
+  const bytes = Buffer.alloc(length)
+  if (offset >= 0 && offset + length <= frame.length) copyOut(bytes, frame.address + BigInt(offset), length)
+  return bytes
+}
+
+/** A row of the top of the window, title bar included. */
+const topRow = (frame: Frame, y: number): Buffer =>
+  y < frame.topRows ? shared(frame, frame.parts.top + y * frame.width * 4, frame.width * 4) : Buffer.alloc(frame.width * 4)
+
+/** Asks the helper again for the rectangle being read, so that the next reading of it finds a picture a moment old. */
+function askShot(current: Capture, shot: Shot, now: number): void {
+  if (now - shot.wantedAt >= SHOT_WANTED || now - shot.askedAt < SHOT_EVERY) return
+  shot.askedAt = now
+  current.child.stdin?.write(`shot ${shot.x} ${shot.y} ${shot.width} ${shot.height}\n`)
 }
 
 function withFrame<T>(id: WindowHandle, read: (frame: Frame, bounds: Rect) => T): T | null {
@@ -292,8 +309,10 @@ function withFrame<T>(id: WindowHandle, read: (frame: Frame, bounds: Rect) => T)
   idle.refresh()
   if (!frame || flock(lockFd, SHARED | NONBLOCKING) !== 0) return null
   try {
-    if (!frame.confirmed && now >= frame.nextScan) {
-      const offset = contentTop(frame, (y) => frameRow(frame, frame.height + 1 + y))
+    if (frame.shot) askShot(active, frame.shot, now)
+    // The rows of the title bar are all there only while the whole window is captured.
+    if (!frame.confirmed && now >= frame.nextScan && liveEdge(shared(frame, 0, 4)) === 'all') {
+      const offset = contentTop(frame, (y) => topRow(frame, y))
       frame.top = offset.top
       frame.confirmed = offset.confirmed
       frame.nextScan = now + 150
@@ -304,19 +323,25 @@ function withFrame<T>(id: WindowHandle, read: (frame: Frame, bounds: Rect) => T)
   }
 }
 
-/** A target-window stream only contains that window, even under other windows. For own/showsOnly
- * it is enough to require an on-screen window and a rectangle within the cached content. */
+/** A picture of a rectangle of the content, at most SHOT_KEPT old. None at the first reading of a rectangle: its picture is
+ * asked for then, and again every SHOT_EVERY while it goes on being read.
+ * The helper only captures that window, even under other windows. For own/showsOnly
+ * it is enough to require an on-screen window and a rectangle within the content. */
 export function readRect(id: WindowHandle, x: number, y: number, width: number, height: number, _own = false): { width: number; height: number; rgb: Uint8Array; at: { x: number; y: number } } | null {
   return withFrame(id, (frame, bounds) => {
     if (!inContent(frame, x, y, width, height)) return null
-    const rgb = new Uint8Array(width * height * 3)
-    for (let dy = 0, dst = 0; dy < height; dy++) {
-      const row = frameRow(frame, frame.top + y + dy)
-      for (let dx = 0, src = x * 4; dx < width; dx++, src += 4) {
-        rgb[dst++] = row[src + 2]!
-        rgb[dst++] = row[src + 1]!
-        rgb[dst++] = row[src]!
-      }
+    const now = performance.now(), top = frame.top + y, was = frame.shot
+    const same = was?.x === x && was.y === top && was.width === width && was.height === height
+    frame.shot = { x, y: top, width, height, wantedAt: now, askedAt: same ? was.askedAt : -Infinity }
+    if (active) askShot(active, frame.shot, now)
+    // Of this rectangle, and taken a moment ago: the first reading of a rectangle only asks for it.
+    const head = shared(frame, 0, frame.parts.top)
+    if ([x, top, width, height].some((value, i) => head.readInt32LE(4 + i * 4) !== value) || Date.now() - head.readDoubleLE(24) > SHOT_KEPT) return null
+    const pixels = shared(frame, frame.parts.shot, width * height * 4), rgb = new Uint8Array(width * height * 3)
+    for (let src = 0, dst = 0; src < pixels.length; src += 4) {
+      rgb[dst++] = pixels[src + 2]!
+      rgb[dst++] = pixels[src + 1]!
+      rgb[dst++] = pixels[src]!
     }
     return { width, height, rgb, at: { x: Math.round(bounds.x * frame.scale) + x, y: Math.round(bounds.y * frame.scale) + frame.top + y } }
   })
@@ -330,18 +355,17 @@ export function readBox(id: WindowHandle, x: number, y: number, size: number): {
 export const showsOnly = (id: WindowHandle, x: number, y: number, size: number): boolean =>
   withFrame(id, (frame) => inContent(frame, x, y, size, size)) ?? false
 
-/** The left or right column of the content, from the top down, out of the full snapshot: the helper
- * keeps only the top and bottom rows live, so a column is up to 200 ms behind, as a rectangle is. */
-function frameColumn(frame: Frame, x: number): Buffer {
-  const rowLength = frame.width * 4, height = Math.max(0, frame.height - frame.top)
-  const column = Buffer.alloc(height * 4)
-  for (let y = 0; y < height; y++) copyOut(column.subarray(y * 4, y * 4 + 4), frame.address + BigInt((frame.top + y) * rowLength + x * 4), 4)
-  return column
-}
-
+/** The strip's edge as last captured, or null while the helper captures another one. Reading one edge over and over
+ * narrows the capture to it; the edges read in turn for a while, the strip being lost, widen it to the whole window again. */
 export const readRow = (id: WindowHandle, edge: Edge = 'top'): Buffer | null =>
-  withFrame(id, (frame) =>
-    edge === 'left' || edge === 'right'
-      ? frameColumn(frame, edge === 'left' ? 0 : frame.width - 1)
-      : Buffer.from(frameRow(frame, edge === 'top' ? frame.height + 1 + frame.top : frame.height)),
-  )
+  withFrame(id, (frame) => {
+    const live = liveEdge(shared(frame, 0, 4))
+    // Widened again, and no frame of the whole window yet: another edge must wait for it. A frame of the top and one of the
+    // bottom are of the same size, and the helper would take one for the other.
+    const aim = !frame.aiming.narrow && live !== 'all' ? null : nextAim(frame.aiming, edge, performance.now(), edge !== 'top' || frame.confirmed)
+    if (aim) active?.child.stdin?.write(`aim ${aim} ${Math.min(frame.top, frame.topRows - 1)}\n`)
+    if (live !== 'all' && live !== edge) return null
+    if (edge === 'top') return topRow(frame, frame.top)
+    if (edge === 'bottom') return shared(frame, frame.parts.bottom, frame.width * 4)
+    return shared(frame, frame.parts[edge] + frame.top * 4, (frame.height - frame.top) * 4)
+  })

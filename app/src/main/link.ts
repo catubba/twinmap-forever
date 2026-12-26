@@ -7,7 +7,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { worldOfYards } from '../shared/inside'
 import type { Box } from '../shared/minimap'
-import { captureAllowed, clientSize, findGameWindow, findWindow, overEdges, placeOf, programOf, readBox, readRect, readRowLater, screensInHdr, showsOnly, windowState, type Edge, type WindowHandle } from './capture'
+import { captureAllowed, clientSize, findGameWindow, findWindow, overEdges, placeOf, programOf, readBox, readRect, readRowLater, screensInHdr, showsOnly, stopCapture, windowState, type Edge, type WindowHandle } from './capture'
 import { look } from './health'
 import { startInside, type Inside, type InsideReport } from './minimap'
 
@@ -207,7 +207,10 @@ export function startLink(
 
     if (paused) {
       if (now >= pausedAt + PAUSED_FOR) {
-        if (now < pausedAt + PAUSED_EVERY) return pausedAt + PAUSED_EVERY - now
+        if (now < pausedAt + PAUSED_EVERY) {
+          if (process.platform === 'darwin') stopCapture() // its capture goes on by itself, unlike the others: off until the next look
+          return pausedAt + PAUSED_EVERY - now
+        }
         pausedAt = now
       }
     }
