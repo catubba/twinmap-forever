@@ -6,7 +6,7 @@
 // read. Nothing is ever changed in the game's file: the addon lets go of the oldest sessions itself.
 // What the addon met in the open world (creatures, objects, steps of quests: Finds.lua) is sent only
 // where the player's QuestieDB does not have it with a place.
-// With the choice off the file is not even read.
+// With the choice off the file is not read for any of this: only savedStrip looks at it, for the app's own log.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -48,6 +48,30 @@ export function logFiles(gameFolder: string): string[] {
     return readdirSync(accounts).map((account) => join(accounts, account, 'SavedVariables', 'TwinmapForever.lua')).filter((file) => existsSync(file))
   } catch {
     return []
+  }
+}
+
+/**
+ * For the app's log when the link is lost: whether the player paused the strip and the edge it sits on, as the addon's
+ * settings say, from the account the game saved last. The game writes them at logout or /reload alone, so the time of the
+ * file goes with them. Never saved: the addon has not run yet, or the game has not closed since.
+ */
+export function savedStrip(gameFolder: string): string {
+  try {
+    const last = logFiles(gameFolder).map((file) => ({ file, at: statSync(file).mtimeMs })).sort((a, b) => b.at - a.at)[0]
+    if (!last) return "the addon's settings: never saved"
+    // Tables inside have keys of the same names: only the outermost table's count. A text is stepped over whole, brackets and all.
+    const own: Record<string, string> = {}
+    let depth = 0
+    for (const [found, key, value] of readFileSync(last.file, 'utf8').matchAll(/\["(paused|position)"\] = (true|false|"[A-Z]+")|"(?:[^"\\]|\\[^])*"|[{}]/g)) {
+      if (found === '{') depth++
+      else if (found === '}') depth--
+      else if (key && depth === 1) own[key] = value!.replaceAll('"', '')
+    }
+    const told = [own.paused && `strip ${own.paused === 'true' ? 'paused' : 'on'}`, own.position && `position ${own.position}`].filter(Boolean)
+    return `the addon's settings, saved ${new Date(last.at).toISOString()}: ${told.join(', ') || 'not told'}`
+  } catch {
+    return "the addon's settings: not read" // being written at this moment
   }
 }
 
