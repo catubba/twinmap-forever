@@ -90,6 +90,12 @@ jobs:
           codesign --verify --deep --strict "$app"
           test "$(lipo -archs "$app/Contents/MacOS/Twinmap")" = x86_64
           test "$(lipo -archs "$app/Contents/Helpers/twinmap-capture")" = x86_64
+          # What the signing of a release asks too: koffi's own code in its place, and no program without Intel code.
+          test "$(lipo -archs "$app/Contents/Resources/app.asar.unpacked/node_modules/@koromix/koffi-darwin-x64/darwin_x64/koffi.node")" = x86_64
+          find "$app" -type f -print0 | while IFS= read -r -d '' file; do
+            case "$(file -b "$file")" in *Mach-O*) ;; *) continue ;; esac
+            case " $(lipo -archs "$file") " in *" x86_64 "*) ;; *) echo "::error::No Intel code in $file"; exit 1 ;; esac
+          done
           grep -qx 'repo: twinmap-forever' "$app/Contents/Resources/app-update.yml"
           # Without arguments the helper says what it expects: a helper of the other arch would not start at all.
           said=$("$app/Contents/Helpers/twinmap-capture" 2>&1 || true)

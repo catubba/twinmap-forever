@@ -4,8 +4,10 @@ name: Mac app
 # account of its own (M19-F4). His fork builds Twinmap.app from the public source of our tag and publishes it as its
 # release mac-<tag>. This workflow fetches it, checks it as a player's Mac will, checks that it holds our code and
 # nothing else (its app.asar the same as the one built here from the same tag), and attaches it to our release as
-# Twinmap-mac-arm64.zip: the one name the download buttons point to, as Twinmap-Setup.exe is for Windows. Then
-# latest-mac.yml, from which the Mac apps already installed update themselves.
+# Twinmap-mac-arm64.zip: the one name the download buttons point to, as Twinmap-Setup.exe is for Windows. The app for
+# Intel Macs comes the same way as Twinmap-mac-x64.zip, for the tags whose package.json has dist:mac:intel. Then
+# latest-mac.yml, from which the Mac apps already installed update themselves. Nothing is attached until every app
+# of the tag is there and checked.
 # release.yml starts it as soon as a release is published, and it waits for the fork (a release made with the
 # workflow's own token starts no `release` event, so that trigger would never fire). The schedule is the fallback:
 # GitHub runs it seldom, sometimes hours apart.
@@ -35,7 +37,6 @@ env:
   FORK: markus-barta/twinmap-forever
   # The Developer ID it is signed with: a zip signed by anyone else is refused.
   TEAM: P66J39QV6V
-  ZIP: Twinmap-mac-arm64.zip
 
 jobs:
   # A quick look on Linux: is there something to do? The Mac runner starts only when there is.
@@ -45,6 +46,7 @@ jobs:
       tag: ${{ steps.find.outputs.tag }}
       version: ${{ steps.find.outputs.version }}
       todo: ${{ steps.find.outputs.todo }}
+      archs: ${{ steps.find.outputs.archs }}
     steps:
       - id: find
         env:
@@ -57,11 +59,17 @@ jobs:
           [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "::error::Not a version tag: $tag"; exit 1; }
           version="${BASH_REMATCH[1]}" todo=true
           [[ "${INPUT_WAIT:-0}" =~ ^[0-9]+$ ]] || { echo "::error::Not a number of minutes: $INPUT_WAIT"; exit 1; }
+          package=$(gh api "repos/$GITHUB_REPOSITORY/contents/app/package.json?ref=$tag" --jq .content | base64 --decode)
+          archs='["arm64"]'
+          if jq -e '.scripts["dist:mac:intel"]' <<<"$package" >/dev/null; then archs='["arm64","x64"]'; fi
+          # has <names of files> <start of the name>: is there a zip for every app?
+          has() { local arch; for arch in $(jq -r '.[]' <<<"$archs"); do grep -qxF "$2-$arch.zip" <<<"$1" || return 1; done; }
+          here=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           deadline=$((SECONDS + 60 * ${INPUT_WAIT:-0}))
           while true; do
-            if gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "$ZIP"; then
-              echo "$tag has its Mac app already."; todo=false; break
-            elif gh release view "mac-$tag" -R "$FORK" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "Twinmap-$version-arm64.zip"; then
+            if has "$here" Twinmap-mac; then
+              echo "$tag has its Mac apps already."; todo=false; break
+            elif has "$(gh release view "mac-$tag" -R "$FORK" --json assets --jq '.assets[].name' 2>/dev/null || true)" "Twinmap-$version"; then
               break
             elif (( SECONDS >= deadline )); then
               echo "mac-$tag is not on $FORK yet: next time."; todo=false; break
@@ -69,19 +77,25 @@ jobs:
             echo "mac-$tag is not on $FORK yet, looking again in two minutes."
             sleep 120
           done
-          echo "$tag, version $version, to do $todo"
-          { echo "tag=$tag"; echo "version=$version"; echo "todo=$todo"; } >> "$GITHUB_OUTPUT"
+          echo "$tag, version $version, apps $archs, to do $todo"
+          { echo "tag=$tag"; echo "version=$version"; echo "todo=$todo"; echo "archs=$archs"; } >> "$GITHUB_OUTPUT"
 
-  attach:
+  check:
     needs: find
     if: needs.find.outputs.todo == 'true'
-    runs-on: macos-15
-    permissions:
-      contents: write
+    strategy:
+      matrix:
+        arch: ${{ fromJSON(needs.find.outputs.archs) }}
+    # Each app is built on a Mac of its own kind: npm installs the native packages of the Mac it runs on.
+    runs-on: ${{ matrix.arch == 'x64' && 'macos-15-intel' || 'macos-15' }}
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.find.outputs.tag }}
       VERSION: ${{ needs.find.outputs.version }}
+      THEIRS: Twinmap-${{ needs.find.outputs.version }}-${{ matrix.arch }}.zip
+      ZIP: Twinmap-mac-${{ matrix.arch }}.zip
+      SCRIPT: ${{ matrix.arch == 'x64' && 'dist:mac:intel' || 'dist:mac' }}
+      BUILT: ${{ matrix.arch == 'x64' && 'app/dist/mac/Twinmap.app' || 'app/dist/mac-arm64/Twinmap.app' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -98,14 +112,14 @@ jobs:
         working-directory: app
         run: |
           npm ci
-          npm run dist:mac -- -c.extraMetadata.version="$VERSION"
+          npm run "$SCRIPT" -- -c.extraMetadata.version="$VERSION"
       - name: Fetch the signed app from the fork
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/fork" && cd "$RUNNER_TEMP/fork"
-          gh release download "mac-$TAG" -R "$FORK" -p "Twinmap-$VERSION-arm64.zip" -p "Twinmap-$VERSION-arm64.zip.sha256"
-          shasum -a 256 -c "Twinmap-$VERSION-arm64.zip.sha256"
-          ditto -x -k "Twinmap-$VERSION-arm64.zip" app
+          gh release download "mac-$TAG" -R "$FORK" -p "$THEIRS" -p "$THEIRS.sha256"
+          shasum -a 256 -c "$THEIRS.sha256"
+          ditto -x -k "$THEIRS" app
           [ -d app/Twinmap.app ] || { echo "::error::No Twinmap.app in the zip"; exit 1; }
       - name: Check it as a player's Mac will
         run: |
@@ -119,7 +133,7 @@ jobs:
       - name: Check that it holds our code and nothing else
         run: |
           set -euo pipefail
-          ours=app/dist/mac-arm64/Twinmap.app/Contents/Resources/app.asar
+          ours="$BUILT/Contents/Resources/app.asar"
           theirs="$RUNNER_TEMP/fork/app/Twinmap.app/Contents/Resources/app.asar"
           shasum -a 256 "$ours" "$theirs"
           # The archive's index may differ between two machines (the order and the offsets of its files); what it
@@ -151,19 +165,54 @@ jobs:
           fi
           echo "app.asar: the same files, byte for byte ($(find "$RUNNER_TEMP/asar-ours" -type f | wc -l | tr -d ' ') files)"
           # The rest of the app is Electron and the capture helper; their files may differ only by their signatures.
-          diff <(cd app/dist/mac-arm64/Twinmap.app && find . -type f ! -path '*/_CodeSignature/*' | sort) \
+          diff <(cd "$BUILT" && find . -type f ! -path '*/_CodeSignature/*' | sort) \
                <(cd "$RUNNER_TEMP/fork/app/Twinmap.app" && find . -type f ! -path '*/_CodeSignature/*' ! -name CodeResources | sort)
-      - name: Attach it to the release
+      - name: Give it the name it has in the release
         run: |
           set -euo pipefail
-          cp "$RUNNER_TEMP/fork/Twinmap-$VERSION-arm64.zip" "$ZIP"
-          shasum -a 256 "$ZIP" > "$ZIP.sha256"
-          gh release upload "$TAG" "$ZIP" "$ZIP.sha256" -R "$GITHUB_REPOSITORY"
+          mkdir checked && cp "$RUNNER_TEMP/fork/$THEIRS" "checked/$ZIP"
+          cd checked && shasum -a 256 "$ZIP" > "$ZIP.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-${{ matrix.arch }}
+          path: checked
+          if-no-files-found: error
+          retention-days: 1
+
+  # Only this job may write to the release, and nothing is built in it.
+  attach:
+    needs: [find, check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.find.outputs.tag }}
+      VERSION: ${{ needs.find.outputs.version }}
+      ARCHS: ${{ needs.find.outputs.archs }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: checked-*
+          merge-multiple: true
+      - name: Attach them to the release
+        run: |
+          set -euo pipefail
           # What an app already on a Mac reads to update itself (main/update.ts), the way latest.yml is for Windows.
-          # Attached after the zip, so it never names a zip that is not there yet.
-          sha512=$(openssl dgst -sha512 -binary "$ZIP" | base64)
-          size=$(stat -f %z "$ZIP")
-          printf '%s\n' "version: $VERSION" "files:" "  - url: $ZIP" "    sha512: $sha512" "    size: $size" \
-            "path: $ZIP" "sha512: $sha512" "releaseDate: '$(date -u +%Y-%m-%dT%H:%M:%S.000Z)'" > latest-mac.yml
+          # An app on an Intel Mac leaves out the files with arm64 in their name, one on Apple Silicon takes those
+          # first. The path and the sha512 at the end are the older way to say it: the first app, Apple Silicon.
+          files=() first="" first512=""
+          printf '%s\n' "version: $VERSION" "files:" > latest-mac.yml
+          for arch in $(jq -r '.[]' <<<"$ARCHS"); do
+            zip="Twinmap-mac-$arch.zip"
+            sha256sum -c "$zip.sha256"
+            sha512=$(openssl dgst -sha512 -binary "$zip" | base64 -w 0)
+            printf '%s\n' "  - url: $zip" "    sha512: $sha512" "    size: $(stat -c %s "$zip")" >> latest-mac.yml
+            files+=("$zip" "$zip.sha256")
+            if [ -z "$first" ]; then first="$zip" first512="$sha512"; fi
+          done
+          printf '%s\n' "path: $first" "sha512: $first512" "releaseDate: '$(date -u +%Y-%m-%dT%H:%M:%S.000Z)'" >> latest-mac.yml
           cat latest-mac.yml
+          gh release upload "$TAG" "${files[@]}" -R "$GITHUB_REPOSITORY"
+          # After the zips, so it never names a zip that is not there yet.
           gh release upload "$TAG" latest-mac.yml -R "$GITHUB_REPOSITORY"
