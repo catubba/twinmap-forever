@@ -21,7 +21,7 @@ import type { Travel } from '../../shared/services'
 import type { Found } from '../../shared/search'
 
 const beside = (file: string): string => new URL(file, (self as unknown as { location: Location }).location.href.replace(/assets\/[^/]*$/, '')).href
-const text = (file: string): Promise<string | null> => fetch(beside(file)).then((r) => (r.ok ? r.text() : null)).catch(() => null)
+const text = (file: string): Promise<string | null> => fetch(beside(file), { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : null)).catch(() => null)
 
 let questie: Promise<Questie | null> | null = null
 const questieDb = (): NonNullable<typeof questie> => (questie ??= text('questie.txt').then((t) => (t ? questieOf(t, 'enUS') : null)))

@@ -84,8 +84,10 @@ const stored = read<Partial<Look>>(LOOK) ?? {}
 let look: Look = { theme: themeOf(stored.theme), accent: accentOf(stored.accent), density: densityOf(stored.density) }
 let kept: Kept = keptFrom(read(KEPT))
 
+// Asked of the site at every opening (no-cache: the copy the browser has is used only if it is still the site's): data kept
+// from before a new demo went up would meet a page of another version, and the map stops at a kind it does not know.
 const beside = <T>(name: string, signal?: AbortSignal): Promise<T | null> =>
-  fetch(new URL(name, document.baseURI), { signal })
+  fetch(new URL(name, document.baseURI), { signal, cache: 'no-cache' })
     .then((r) => (r.ok ? (r.json() as Promise<T>) : null))
     .catch(() => null)
 // The services, ore and herbs of the whole world are the same in every session: in a file of their own.
