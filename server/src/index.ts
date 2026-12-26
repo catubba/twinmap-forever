@@ -119,7 +119,7 @@ const placed = (fields: Record<string, string>): boolean => fields.a !== undefin
  */
 const alone = (fields: Record<string, string>): boolean => !lost(fields) && fields.x === undefined
 
-/** What was taken today: all the samples, for each dungeon those with a place found and those without, the sessions of the log, the scans of auction houses, the bytes of everything, how many from each version of the app, and how many were refused and why. */
+/** What was taken today: all the samples, for each dungeon those with a place found and those without, the sessions of the log, the scans of auction houses, the bytes of everything, how many from each version of the app, and how many were refused and why ("scan house" and the like: what was sent as a scan and is none, NotAScan of scan.ts). */
 interface Counts {
   all: number
   logs: number
@@ -245,6 +245,15 @@ function refuse(env: Env, why: keyof typeof REFUSED, status = 503): Response {
   memory.refused[why] = (memory.refused[why] ?? 0) + 1
   return answer(status, REFUSED[why])
 }
+/** Writes the count of the day, with the refusals not yet written. */
+async function writeCount(env: Env, day: string, counts: Counts): Promise<void> {
+  const memory = memoryOf(env, day), refused = { ...counts.refused }
+  for (const [why, n] of Object.entries(memory.refused)) refused[why] = (refused[why] ?? 0) + n
+  const next = { ...counts, refused }
+  await env.SAMPLES.put(`count/${day}`, JSON.stringify(next))
+  memory.refused = {}
+  memory.counts = { at: Date.now(), counts: next }
+}
 /** How many of this kind were taken from this address today. */
 const fromAddress = (env: Env, address: string, kind: Kind): number => memoryOf(env, today()).byAddress.get(`${kind} ${address}`) ?? 0
 /**
@@ -254,13 +263,8 @@ const fromAddress = (env: Env, address: string, kind: Kind): number => memoryOf(
 async function keep(env: Env, day: string, counts: Counts, address: string, kind: Kind, key: string, value: string | Uint8Array, options: Parameters<Bucket['put']>[2], counted: (counts: Counts) => Counts, bucket = env.SAMPLES): Promise<Response> {
   if (await bucket.head(key)) return answer(201)
   await bucket.put(key, value, options)
-  const memory = memoryOf(env, day), refused = { ...counts.refused }
-  for (const [why, n] of Object.entries(memory.refused)) refused[why] = (refused[why] ?? 0) + n
-  const next = counted({ ...counts, refused })
-  await env.SAMPLES.put(`count/${day}`, JSON.stringify(next))
-  memory.refused = {}
-  memory.counts = { at: Date.now(), counts: next }
-  memory.byAddress.set(`${kind} ${address}`, fromAddress(env, address, kind) + 1)
+  await writeCount(env, day, counted(counts))
+  memoryOf(env, day).byAddress.set(`${kind} ${address}`, fromAddress(env, address, kind) + 1)
   return answer(201)
 }
 /** How many more reports of the app's health are taken today. */
@@ -494,6 +498,8 @@ async function errorsReport(request: Request, env: Env, address: string): Promis
   return keep(env, day, counts, address, 'errors', `${day}/${kept.key}`, kept.body, { httpMetadata: { contentType: 'application/json' }, customMetadata: kept.fields }, (counts) => ({ ...counts, errors: counts.errors + 1, bytes: counts.bytes + kept.body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }))
 }
 
+/** How many of each kind of what is no scan are written in the count of a day as they come: a flood of them must not be a flood of writes. */
+const NOT_SCANS = 100
 /**
  * A scan of a Chinese auction house is the body (scan.ts), the version of the app is in the address: /auction?app=... The
  * time and the prices are kept, under the number of the house; not the version of the addon, nor anything of the sender.
@@ -507,9 +513,15 @@ async function auction(request: Request, env: Env, address: string): Promise<Res
   const text = await sentText(request, env, `auction ${address}`, LARGEST_SCAN, env.LIMIT)
   if (typeof text !== 'string') return text
   if (fromAddress(env, address, 'auction') >= BY_ADDRESS.auction) return refuse(env, 'address', 429)
-  const scan = scanFrom(text, Date.now())
-  if (!scan) return answer(400, 'not a scan')
-  const day = today(), counts = await countsOf(env, day)
+  const scan = scanFrom(text, Date.now()), day = today(), counts = await countsOf(env, day)
+  if (typeof scan === 'string') {
+    // Written at once, unlike the other refusals: scans are so few that the copy of the worker with this one in memory may
+    // take nothing more in the day, and the app never sends it again. Past NOT_SCANS a day it waits as they do.
+    const why = `scan ${scan}`, { refused } = memoryOf(env, day)
+    refused[why] = (refused[why] ?? 0) + 1
+    if ((counts.refused[why] ?? 0) < NOT_SCANS) await writeCount(env, day, counts)
+    return answer(400, 'not a scan')
+  }
   const why = ruledOut(await rulesOf(env), 'auction', null, app) ?? (Number(env.AUCTION_DAILY ?? 0) > (counts.auctions ?? 0) ? null : 'enough')
   if (why) return refuse(env, why)
   const index = JSON.parse((await (await env.PRICES.get('prices/cn/index.json'))?.text()) ?? '{"houses":[]}') as { houses: { id: number; snapshot: string }[] }

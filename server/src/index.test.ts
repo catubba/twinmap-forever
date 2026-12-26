@@ -869,17 +869,30 @@ test('a scan of a Chinese auction house waits in the bucket of the prices with n
   assert.equal((await send(post(scanOf({ at: SCAN_AT + 60 }), '/auction?app=1.13.0'), e)).response.status, 201, 'newer')
 })
 
-test('what is not a scan is refused, and nothing is kept', async () => {
+test('what is not a scan is refused, and nothing is kept but how many and why', async () => {
   const samples = bucket(), prices = bucket(), e = auctionEnv(samples, prices)
   for (const [body, path, status] of [
     [scanOf({ region: 'EU' }), '/auction?app=1.13.0', 400],
     [scanOf({ items: '1 0:100,3' }), '/auction?app=1.13.0', 400],
     [scanOf({ at: SCAN_AT + 7200 }), '/auction?app=1.13.0', 400],
+    [scanOf({ rs: 'another ruleset' }), '/auction?app=1.13.0', 400],
+    [scanOf({ rs: 'one more' }), '/auction?app=1.13.0', 400],
+    [scanOf({ items: 'x' }), '/auction?app=1.13.0', 400],
+    ['x', '/auction?app=1.13.0', 400],
     [scanOf(), '/auction', 400],
     ['x'.repeat(1_000_001), '/auction?app=1.13.0', 413],
   ] as const) assert.equal((await send(post(body, path), e)).response.status, status)
-  assert.equal(samples.kept.size + prices.kept.size, 0)
+  assert.equal(prices.kept.size, 0)
+  assert.deepEqual([...samples.kept.keys()], [`count/${today}`])
+  const { auctions, refused } = count(samples) as { auctions?: number; refused: Record<string, number> }
+  assert.deepEqual({ auctions, refused }, { auctions: undefined, refused: { 'scan region': 1, 'scan few': 1, 'scan time': 1, 'scan house': 2, 'scan items': 1, 'scan form': 1 } })
   assert.equal((await send(new Request('https://api.twinmap.app/auction?app=1.13.0'), e)).response.status, 405)
+
+  // A flood is written up to a hundred, and the rest goes with the next scan taken.
+  for (let n = 0; n < 110; n++) await send(post('x', '/auction?app=1.13.0'), e)
+  assert.equal((count(samples) as { refused: Record<string, number> }).refused['scan form'], 100)
+  assert.equal((await send(post(scanOf(), '/auction?app=1.13.0'), e)).response.status, 201)
+  assert.equal((count(samples) as { refused: Record<string, number> }).refused['scan form'], 111)
 })
 
 test('too many scans are stopped: in a minute, in a day from one address, in a day from everyone; and they can be switched off', async () => {

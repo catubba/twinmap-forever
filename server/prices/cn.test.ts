@@ -23,18 +23,21 @@ const run = async (store: Store, now: number): Promise<string[]> => {
 }
 const file = (store: ReturnType<typeof memory>, key: string) => JSON.parse(store.kept.get(key)!)
 
-test('a scan is read, and anything that is not one is refused', () => {
+test('a scan is read, and anything that is not one is refused, with what is wrong', () => {
   assert.deepEqual(scanFrom(scan(), NOW), { house: 111, at: NOW / 1000 - 60, items: itemsAt(100) })
-  for (const [what, text] of Object.entries({
+  for (const [why, texts] of Object.entries({ form: {
     'not JSON': 'scan', 'null': 'null', 'a list': '[]',
     'something more': scan({ name: 'Castor' }), 'another version': scan({ scan: 2 }), 'no version of the addon': scan({ v: 'mine' }),
-    'another region': scan({ region: 'EU' }), 'no ruleset': scan({ rs: undefined }), 'a ruleset nobody knows': scan({ rs: '../../eu/111' }), 'no such side': scan({ side: 'toString' }),
+  }, region: { 'another region': scan({ region: 'EU' }) }, house: {
+    'no ruleset': scan({ rs: undefined }), 'a ruleset nobody knows': scan({ rs: '../../eu/111' }), 'no such side': scan({ side: 'toString' }),
+  }, time: {
     'from the future': scan({ at: NOW / 1000 + 301 }), 'eight days old': scan({ at: NOW / 1000 - 8 * 86_400 }), 'half a second': scan({ at: NOW / 1000 - 0.5 }), 'a time in words': scan({ at: '1' }),
-    'too few kinds': scan({ items: itemsAt(100, FEWEST - 3) }), 'no items': scan({ items: '' }), 'items in a list': scan({ items: ['1 0:1,1'] }),
+  }, few: { 'too few kinds': scan({ items: itemsAt(100, FEWEST - 3) }) }, items: {
+    'no items': scan({ items: '' }), 'items in a list': scan({ items: ['1 0:1,1'] }),
     'a price of nothing': scan({ items: `${itemsAt(100)};9 0:0,1` }), 'none on sale': scan({ items: `${itemsAt(100)};9 0:5,0` }), 'a price too high': scan({ items: `${itemsAt(100)};9 0:100000000000,1` }),
     'a price below zero': scan({ items: `${itemsAt(100)};9 0:-5,1` }), 'words among the items': scan({ items: `${itemsAt(100)};Castor 0:5,1` }), 'an item with no kind': scan({ items: `${itemsAt(100)};9` }), 'an end left open': scan({ items: `${itemsAt(100)};` }),
-  })) assert.equal(scanFrom(text, NOW), null, what)
-  assert.ok(scanFrom(scan({ items: itemsAt(100, FEWEST - 2) }), NOW), 'the fewest kinds are enough')
+  } })) for (const [what, text] of Object.entries(texts)) assert.equal(scanFrom(text, NOW), why, what)
+  assert.equal(typeof scanFrom(scan({ items: itemsAt(100, FEWEST - 2) }), NOW), 'object', 'the fewest kinds are enough')
 })
 
 test('the rulesets and the houses are those of the app', () => {
