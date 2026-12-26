@@ -27,7 +27,9 @@ declare global {
       retakePortrait: (key: string | null) => Promise<void>
       savePortrait: (key: string) => Promise<void>
       onTips: (listener: (tips: import('../../shared/tips').Tips) => void) => void
+      askTip: (key: string) => Promise<void>
       itemSources: (item: number) => Promise<import('../../shared/tips').ItemSources>
+      bossDrops: (npc: number, items: number[]) => Promise<import('../../shared/loot').BossDrops>
       onPrices: (listener: (told: import('../../shared/ah').PricesTold) => void) => void
       onPricesBeside: (listener: (i: number, told: import('../../shared/ah').PricesTold) => void) => void
       ahHouse: (region: string, house: number, beside: number[]) => Promise<void>
@@ -65,6 +67,7 @@ declare global {
       zoomBy: (by: 1 | -1) => Promise<void>
       setLan: (on: boolean) => Promise<void>
       setParticipate: (on: boolean) => Promise<void>
+      setShareAuction: (on: boolean) => Promise<void>
       setFar: (on: boolean) => Promise<void>
       setUpdates: (on: boolean) => Promise<void>
       setPause: (on: boolean) => Promise<void>

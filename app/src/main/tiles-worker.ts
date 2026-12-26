@@ -11,7 +11,8 @@ import { GAME_NAMES_FILE, pairNames, wingNames } from '../shared/game-names'
 import { DUNGEON_PINS } from '../shared/dungeon-pins'
 import { NEW_DUNGEON_PINS } from '../shared/new-dungeon-pins'
 import { NPC, openQuestie } from './questie'
-import { FACTS, gameItemFacts, type ItemFacts, ITEMS_FILE } from '../shared/items'
+import { ITEM_LINES_FILE, ITEM_LINES_FORMAT, itemLines, type ItemLines } from '../shared/item-stats'
+import { FACTS, gameItemRows, itemFacts, type ItemFacts, ITEMS_FILE } from '../shared/items'
 import { AH_NAMES_FILE, gameAhNames } from '../shared/ah'
 import { spellFacts, SPELLS_FILE, SPELLS_FORMAT } from '../shared/spells'
 import { talentFacts, TALENTS_FILE, TALENTS_FORMAT } from '../shared/talents'
@@ -128,7 +129,7 @@ try {
     // A map made before the app read the game's language, or none yet.
   }
   if (madeIn !== locale) {
-    for (const made of [MAPS_FILE, PLACES_FILE, TRAVEL_FILE, INTERIORS_FILE, ITEMS_FILE, AH_NAMES_FILE, TRAINERS_FILE, SPELLS_FILE, TALENTS_FILE, GAME_NAMES_FILE]) rmSync(join(folder, made), { force: true })
+    for (const made of [MAPS_FILE, PLACES_FILE, TRAVEL_FILE, INTERIORS_FILE, ITEMS_FILE, ITEM_LINES_FILE, AH_NAMES_FILE, TRAINERS_FILE, SPELLS_FILE, TALENTS_FILE, GAME_NAMES_FILE]) rmSync(join(folder, made), { force: true })
     // The game's map paints the names of the continents in its language: its parchment too (parchment.ts).
     for (const world of WORLDS) rmSync(parchmentFolder(join(folder, world.name)), { recursive: true, force: true })
   }
@@ -249,28 +250,34 @@ try {
   }
   // The pictures of the pins. A folder made before the app knew of them, or of some of them, gets them now.
   if (!existsSync(join(folder, ICONS_FOLDER, ICONS_MADE))) writeIcons(open(), folder)
-  // What the game says of each item, for the Items section and the vendors (shared/items.ts): made
+  // What the game says of each item, for the Items section and the vendors (shared/items.ts), and the numbers of what is
+  // worn, for the popup of one no character has had (shared/item-stats.ts): made
   // again when the server has sent rows since, which the game keeps in its cache beside the keys
   // (keys.ts), or when an older app made it with fewer facts.
   try {
     const caches = join(gameFolder, '_forever_', 'Cache', 'ADB')
-    // The rows of the game's language, and those of the others for the items it has no row of (gameItemFacts).
+    // The rows of the game's language, and those of the others for the items it has no row of (gameItemRows).
     const cacheOf = (language: string): string => join(caches, language, 'DBCache.bin')
     const sent = (existsSync(caches) ? readdirSync(caches) : []).filter((language) => existsSync(cacheOf(language))).sort((a, b) => Number(b === locale) - Number(a === locale)).map(cacheOf)
     const own = sent[0] === cacheOf(locale) ? 1 : 0
-    const itemsFile = join(folder, ITEMS_FILE)
+    const itemsFile = join(folder, ITEMS_FILE), linesFile = join(folder, ITEM_LINES_FILE)
     const made = existsSync(itemsFile) ? statSync(itemsFile).mtimeMs : 0
     const older = (): boolean => {
       try {
-        return Object.values(JSON.parse(readFileSync(itemsFile, 'utf8')) as ItemFacts)[0]?.length !== FACTS
+        return Object.values(JSON.parse(readFileSync(itemsFile, 'utf8')) as ItemFacts)[0]?.length !== FACTS || (JSON.parse(readFileSync(linesFile, 'utf8')) as ItemLines).format !== ITEM_LINES_FORMAT
       } catch {
         return true
       }
     }
     if (!made || sent.some((f) => statSync(f).mtimeMs > made) || older()) {
       const read = sent.map((f) => readFileSync(f))
-      const facts = gameItemFacts(open(), read.slice(0, own), read.slice(own))
-      if (facts) writeAtomic(itemsFile, JSON.stringify(facts))
+      const items = gameItemRows(open(), read.slice(0, own), read.slice(own))
+      if (items) {
+        // The lines first: their file missing or old has both made again at the next start.
+        const lines = itemLines(open(), items)
+        writeAtomic(linesFile, JSON.stringify(lines ?? { format: ITEM_LINES_FORMAT, lines: {}, more: [] } satisfies ItemLines))
+        writeAtomic(itemsFile, JSON.stringify(itemFacts(items)))
+      }
     }
   } catch {
     // Items shows numbers and no prices; tried again at the next start.

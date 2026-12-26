@@ -269,6 +269,7 @@ export default {
     inBags: '{count} en las bolsas',
     inBank: '{count} en el banco',
     noneHeld: 'Ninguno de tus personajes tiene este objeto',
+    restFromGame: 'El resto aparecerá aquí en cuanto el juego lo comunique.',
     // The NPC after a colon, like the game's "Vendedor" source line: "Vendido por" would agree with the item's gender.
     soldBy: 'Mercader: {npc}',
     soldByIn: 'Mercader: {npc}, {zone}',
@@ -327,6 +328,13 @@ export default {
     bankUnseen: 'Banco todavía sin ver: ábrelo una vez en el juego · {name}',
   },
 
+  loot: {
+    place: { one: '{place} · {count} objeto', many: '{place} · {count} objetos', other: '{place} · {count} objetos' },
+    shared: 'Muchos otros también lo sueltan · {count}',
+    chance: 'La probabilidad aparece cuando se conoce.',
+    none: 'Todavía no se conoce el botín de este jefe.',
+  },
+
   // The shopping list (M10-F4): en/items.ts says where each text shows.
   shopping: {
     title: 'Lista de compras',
@@ -335,6 +343,9 @@ export default {
     making: 'Por fabricar · {count}',
     makeFirst: 'Fabricar primero · {count}',
     missing: 'Falta · {count}',
+    fromDungeons: 'De los calabozos · {count}',
+    bossIn: '{boss}, {dungeon}',
+    learned: 'Receta aprendida',
     ready: 'Ya lo tienes · {count}',
     toBuy: 'por comprar: {price}',
     youKnow: '{profession} · ya la conoces',
@@ -354,6 +365,7 @@ export default {
     fewer: 'Uno menos',
     more: 'Uno más',
     add: 'Agregar a la lista de compras: {item}',
+    remove: 'Quitar de la lista de compras: {item}',
     onMap: 'Mercaderes en el mapa',
     toRoute: 'Agregar a la ruta',
   },

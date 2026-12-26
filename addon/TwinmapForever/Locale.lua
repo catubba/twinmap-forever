@@ -66,11 +66,22 @@ ns.texts = {
     -- One of the character's own auctions with a cheaper lot below it (M26-F9): {limit} is its price of one.
     ["alerts.undercut"] = "Your {item} at {limit} each is undercut: {price} at the auction house.",
     ["alerts.undercutHour"] = "Your {item} at {limit} each is undercut: {price} at the auction house (prices of {hour}).",
+    -- The scan of the auction house on the Chinese servers (Auction.lua): a small line under the right corner of its window,
+    -- while it goes on, with how far it is once a scan was made before, and at its end. {percent}: a whole number, 0 to 99.
+    ["auction.reading"] = "Twinmap: reading the prices",
+    ["auction.readingPercent"] = "Twinmap: reading the prices, {percent}%",
+    ["auction.read"] = "Twinmap: prices read",
+    -- In the chat, once, when the player searches during a scan.
+    ["auction.stopped"] = "Twinmap: your search stopped the reading. It starts again the next time you open the auction house.",
 
     -- The red line under the minimap inside a dungeon, a raid or a battleground, on two lines, and its tooltip (Strip.lua).
     ["strip.reminder"] = "Twinmap: keep the minimap clear,\nnot rotated, zoomed all the way out",
     ["strip.tipInside"] = "Inside dungeons and battlegrounds the app finds your place from this minimap.",
     ["strip.tipHideInside"] = "Right-click to hide it until the next dungeon or battleground.",
+
+    -- A window in the middle of the screen, once, with an OK button, when Twinmap sees a filter spoil the strip (Strip.lua).
+    -- The last line is where the setting options.shield is: Options and AddOns as the game's menu names them, Strip as options.strip.
+    ["strip.filter"] = "A filter on the game's picture (NVIDIA game filter, ReShade) keeps Twinmap from reading the addon's strip. The addon has added a still gray line beside it: 2 pixels instead of 1. If the link is still lost, turn the filter off.\n\nTo remove the line: Options > AddOns > Twinmap Forever > Strip.",
 
     -- The addon's page in the game's settings (Options.lua). A button reads options.row: "Strip: On". Buttons are 180 wide.
     -- At the top of the strip's page; the button below is the Strip one (On, Paused).
@@ -87,6 +98,11 @@ ns.texts = {
     ["options.position.left"] = "Left edge",
     ["options.position.right"] = "Right edge",
     ["options.position.hint"] = "The edge of the game window the line sits on.",
+    -- The still line of strip.filter, on or off. This button is 300 wide.
+    ["options.shield"] = "Gray line beside the strip",
+    ["options.shield.on"] = "On",
+    ["options.shield.off"] = "Off",
+    ["options.shield.hint"] = "Helps Twinmap read the strip through filters on the game's picture. Twinmap turns it on by itself when it needs it.",
     -- The addon's own settings page (Options.lua): a heading, the box for Alt and a left click on the game's world map (Marks.lua),
     -- then the commands. options.command is one line of them: {command} is "/twinmap pause", {what} what it does.
     ["options.map"] = "Game map",

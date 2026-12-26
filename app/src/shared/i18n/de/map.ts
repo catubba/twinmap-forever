@@ -32,6 +32,7 @@ export default {
     names: {
       arrow: 'Pfeil',
       route: 'Route',
+      guideline: 'Linie des Guides',
       mypins: 'Meine Markierungen',
       death: 'Leichnam und Friedhof',
       available: 'Verfügbar',
@@ -131,6 +132,8 @@ export default {
       library: 'Bibliothek',
       armory: 'Waffenkammer',
       cathedral: 'Kathedrale',
+      winterspring: 'Eingang in Winterspring',
+      mountHyjal: 'Eingang in Hyjal',
     },
     shipTo: 'Schiff: {place}',
     zeppelinTo: 'Zeppelin: {place}',

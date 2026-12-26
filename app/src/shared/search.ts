@@ -1,4 +1,5 @@
 // The search of the top row: what it finds, and how names are ranked against what was typed.
+import type { Dropper } from './loot'
 import { DUNGEON_PINS } from './dungeon-pins'
 import type { InsidePlace } from './dungeon-trainers'
 import type { Point } from './geo'
@@ -24,6 +25,8 @@ export interface Found {
   item?: number
   /** An NPC inside a dungeon (dungeon-trainers.ts): its map and its place there. area, x and y are 0. */
   inside?: InsidePlace
+  /** The boss of a dungeon or a raid that drops the item found (M10-F20): it is there, and in no zone. area, x and y are 0; the window writes the note. */
+  boss?: Dropper
   /** Its page on Wowhead (M28-F3): the NPC, the quest or the item found. */
   wowhead?: Wowhead
 }

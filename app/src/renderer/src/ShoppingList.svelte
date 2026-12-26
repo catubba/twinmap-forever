@@ -7,24 +7,27 @@
   import { untrack } from 'svelte'
   import { ago, firstName, type Known } from '../../shared/characters'
   import type { Position } from '../../shared/game'
-  import { around, t } from '../../shared/i18n'
+  import { gameName } from '../../shared/game-names'
+  import { around, num, t } from '../../shared/i18n'
   import { unitsOfPlace } from '../../shared/geo'
   import { coins, ITEMS_FILE, QUALITY_COLORS, type ItemFacts } from '../../shared/items'
+  import { dropperAt, type Dropper } from '../../shared/loot'
   import type { GameMap } from '../../shared/maps'
   import { whereIs } from '../../shared/now'
   import { PROFESSION_TRAINERS } from '../../shared/profession-trainers'
   import { inWalkOrder, type Stop } from '../../shared/route'
   import type { Sheets } from '../../shared/sheet'
-  import { heldBy, planOf, recipeOf, recipesByItem, setGoal, type Goal, type Need, type Recipe, type ShoppingLists } from '../../shared/shopping'
+  import { heldBy, planOf, recipeLearned, recipeOf, recipesByItem, setGoal, type Goal, type Need, type Recipe, type ShoppingLists } from '../../shared/shopping'
   import { holdersOf, sellersOf, type ItemSources } from '../../shared/tips'
   import { trainerReads, type TrainerFacts } from '../../shared/trainers'
   import { TRAINERS_SEEN } from '../../shared/trainers-seen'
+  import Glyph from './Glyph.svelte'
   import { itemTip } from './item-tip.svelte'
   import { visitor } from './own-character.svelte'
   import { TILES } from './web'
 
-  // onvendors: the NPCs whose pins the map shows whatever its filters (none: the button is off); onroute: stops for the route.
-  let { lists, onchange, sheets, shown, side, pos, now, onvendors, onroute }: { lists: ShoppingLists; onchange: (lists: ShoppingLists) => void; sheets: Sheets; shown: Known | null; side?: string; pos?: Position; now: number; onvendors?: (npcs: number[]) => void; onroute?: (stops: Stop[]) => void } = $props()
+  // onboss: opens the map of a dungeon on a boss (M10-F20). onvendors: the NPCs whose pins the map shows whatever its filters (none: the button is off); onroute: stops for the route.
+  let { lists, onchange, sheets, shown, side, pos, now, onboss, onvendors, onroute }: { lists: ShoppingLists; onchange: (lists: ShoppingLists) => void; sheets: Sheets; shown: Known | null; side?: string; pos?: Position; now: number; onboss?: (at: Dropper) => void; onvendors?: (npcs: number[]) => void; onroute?: (stops: Stop[]) => void } = $props()
 
   // What the game says of the items, its recipes and its maps, made beside the map (tiles-worker.ts).
   let items = $state.raw<ItemFacts>({})
@@ -32,7 +35,10 @@
   let lines = $state.raw<TrainerFacts['lines']>({})
   let maps = $state.raw<GameMap[]>([])
   const key = $derived(shown?.key ?? '')
+  const RECIPE = 9 // the game's class of the items that teach a recipe
   const goals = $derived(lists[key] ?? [])
+  // What is wanted from bosses is not made nor bought: a group of its own, by dungeon.
+  const making = $derived(goals.filter((g) => !g.boss))
   // Read once there is a list; asked again every few seconds while one is missing (the map still being made: a first run, a new build).
   let tries = $state(0)
   $effect(() => {
@@ -67,7 +73,7 @@
   // A profession the character has, its window not open yet: whether a recipe of it is known is not known.
   const unread = (line: number): boolean => skillOf(line) > 0 && !read.has(line)
   const holders = (item: number): ReturnType<typeof holdersOf> => holdersOf(sheets, item)
-  const plan = $derived(planOf(goals, crafts, known, (item) => heldBy(holders(item), key)))
+  const plan = $derived(planOf(making, crafts, known, (item) => heldBy(holders(item), key)))
   const byItem = $derived(recipesByItem(crafts))
   // The skill a recipe asks at the trainer: as the addon read it at one, or the trainers' table.
   const reads = $derived(trainerReads(sheets, TRAINERS_SEEN))
@@ -110,6 +116,22 @@
     const skill = skillFor(r), have = skillOf(r.line)
     return { text: skill > have ? t('items.shopping.needs', { profession, skill, have }) : t('items.shopping.notKnown', { profession }), short: true }
   }
+
+  // Wanted from bosses: got once the character has it, in the bags, in the bank or worn, or has learned the recipe it is.
+  const wanted = $derived.by(() => {
+    const left: { goal: Goal; at: Dropper }[] = [], got: { item: number; why: string }[] = []
+    for (const goal of goals) {
+      if (!goal.boss) continue
+      const has = holders(goal.item).find((h) => h.key === key)
+      if (has) got.push({ item: goal.item, why: [held(has.bags, has.bank), has.worn && t('items.places.worn')].filter(Boolean).join(', ') })
+      else if (items[goal.item]?.[3] === RECIPE && recipeLearned(name(goal.item), known, crafts, (item) => items[item]?.[0])) got.push({ item: goal.item, why: t('items.shopping.learned') })
+      else left.push({ goal, at: dropperAt(goal.item, goal.boss) })
+    }
+    const by = (at: Dropper): string => `${gameName(at.place)}\n${gameName(at.boss)}`
+    return { left: left.sort((a, b) => by(a.at).localeCompare(by(b.at))), got }
+  })
+  const lacking = $derived(plan.missing.length + wanted.left.length)
+  const readyCount = $derived(plan.ready.length + wanted.got.length)
 
   let folded = $state(localStorage.getItem('shoppingFolded') === '1')
   const fold = (): void => {
@@ -179,7 +201,7 @@
         <span>{t('items.shopping.title')}</span>
         {#if folded}
           {@const buy = around('items.shopping.toBuy', 'price')}
-          <span class="sum">{plan.missing.length ? t('items.shopping.folded', { count: plan.missing.length }) : t('items.shopping.foldedNone')}{#if toBuy}{' · '}{buy[0]}{@render money(toBuy)}{buy[1]}{/if}</span>
+          <span class="sum">{lacking ? t('items.shopping.folded', { count: lacking }) : t('items.shopping.foldedNone')}{#if toBuy}{' · '}{buy[0]}{@render money(toBuy)}{buy[1]}{/if}</span>
         {/if}
         <span class="chev" class:shut={folded} aria-hidden="true">▾</span>
       </button>
@@ -190,8 +212,8 @@
         {#if typeof sheet?.pieces.money === 'number'}<span class="price">{@render money(sheet.pieces.money)}</span>{/if}
       </p>
       <div class="list">
-        <h3 class="grp"><span>{t('items.shopping.making', { count: goals.length })}</span></h3>
-        {#each goals as g (`${g.item} ${g.spell ?? ''}`)}
+        {#if making.length}<h3 class="grp"><span>{t('items.shopping.making', { count: making.length })}</span></h3>{/if}
+        {#each making as g (`${g.item} ${g.spell ?? ''}`)}
           {@const why = goalWhy(g)}
           <div class="row" use:itemTip={{ item: g.item }}>
             {@render pic(g.item)}
@@ -226,8 +248,30 @@
             </div>
           {/each}
         {/if}
-        {#if plan.ready.length && (showReady || !plan.missing.length)}
-          <h3 class="grp"><span>{t('items.shopping.ready', { count: plan.ready.length })}</span></h3>
+        {#if wanted.left.length}
+          <h3 class="grp"><span>{t('items.shopping.fromDungeons', { count: wanted.left.length })}</span></h3>
+          {#each wanted.left as { goal, at } (goal.item)}
+            {@const where = t('items.shopping.bossIn', { boss: gameName(at.boss), dungeon: gameName(at.place) })}
+            {@const off = t('items.shopping.remove', { item: name(goal.item) })}
+            <div class="row loot" use:itemTip={{ item: goal.item }}>
+              {@render pic(goal.item)}
+              <span class="name" style:color={QUALITY_COLORS[items[goal.item]?.[1] ?? 1]}>{name(goal.item)}{#if onboss}<button class="from where" onclick={() => onboss(at)}>{where}</button>{:else}<span class="from">{where}</span>{/if}</span>
+              <span class="count">{#if at.chance}{num(at.chance / 100, { style: 'percent', maximumFractionDigits: 2 })}{/if}</span>
+              <button class="off-list" aria-label={off} title={off} onclick={() => set(goal, 0)}><Glyph name="close" size={12} /></button>
+            </div>
+          {/each}
+        {/if}
+        {#if readyCount && (showReady || !lacking)}
+          <h3 class="grp"><span>{t('items.shopping.ready', { count: readyCount })}</span></h3>
+          {#each wanted.got as g (g.item)}
+            {@const off = t('items.shopping.remove', { item: name(g.item) })}
+            <div class="row loot done" use:itemTip={{ item: g.item }}>
+              {@render pic(g.item)}
+              <span class="name">{name(g.item)}<span class="from">{g.why}</span></span>
+              <span class="count"><b class="ok">1</b> ✓</span>
+              <button class="off-list" aria-label={off} title={off} onclick={() => set({ item: g.item, n: 1 }, 0)}><Glyph name="close" size={12} /></button>
+            </div>
+          {/each}
           {#each plan.ready as r (r.item)}
             <div class="row done" use:itemTip={{ item: r.item }}>
               {@render pic(r.item)}
@@ -237,9 +281,9 @@
           {/each}
         {/if}
       </div>
-      {#if plan.ready.length && plan.missing.length}
+      {#if readyCount && lacking}
         <button class="more" aria-expanded={showReady} onclick={() => (showReady = !showReady)}>
-          <span>{t('items.shopping.ready', { count: plan.ready.length })}{#if !showReady}&nbsp; <span class="off">{plan.ready.map((r) => `${name(r.item)} ${r.need}`).join(', ')}</span>{/if}</span>
+          <span>{t('items.shopping.ready', { count: readyCount })}{#if !showReady}&nbsp; <span class="off">{[...wanted.got.map((g) => name(g.item)), ...plan.ready.map((r) => `${name(r.item)} ${r.need}`)].join(', ')}</span>{/if}</span>
           <b>{showReady ? t('items.npc.hide') : t('items.npc.show')}</b>
         </button>
       {/if}
@@ -369,6 +413,35 @@
     white-space: nowrap;
     font: var(--t-small);
     color: var(--text-dim);
+  }
+  /* What a boss drops: the boss, a button that opens its dungeon on the map, and a cross at the end. */
+  .row.loot {
+    grid-template-columns: 26px minmax(0, 1fr) auto 20px;
+  }
+  .where {
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+  }
+  .where:hover {
+    color: var(--gold);
+  }
+  .off-list {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .off-list:hover {
+    color: var(--text);
   }
   .from.short {
     color: var(--objective);

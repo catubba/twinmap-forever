@@ -321,6 +321,9 @@ export default {
     inBags: '{count} in the bags',
     inBank: '{count} in the bank',
     noneHeld: 'None of your characters has it',
+    // Small and gray under the numbers of an item none of the player's characters has had, when it does more than they say (a
+    // special effect, the stats of its suffix): the app asks the game, and the game's own lines take the place of these.
+    restFromGame: 'The rest shows here once the game has told it.',
     // {npc}: a vendor's name, in its colour; {zone}: where it stands. Followed by its price.
     soldBy: 'Sold by {npc}',
     soldByIn: 'Sold by {npc}, {zone}',
@@ -390,6 +393,18 @@ export default {
     bankUnseen: 'Bank not seen yet: open it in game once · {name}',
   },
 
+  // The panel of what a boss drops, at the top of the side panel (BossPanel.svelte, M10-F18). Its fold ends with npc.show or npc.hide.
+  loot: {
+    // Under the boss's name. {place}: the dungeon's name; {count}: how many items are its own.
+    place: { one: '{place} · {count} item', other: '{place} · {count} items' },
+    // The fold at the foot with the items that ten creatures or more drop. {count}: how many items.
+    shared: 'Dropped by many others too · {count}',
+    // Small, at the foot.
+    chance: 'The chance to drop shows where it is known.',
+    // In place of the list.
+    none: 'No loot known yet for this boss.',
+  },
+
   // The shopping list in the side panel, above Now (ShoppingList.svelte, M10-F4), and the + that puts things on it.
   shopping: {
     // On the band at its top.
@@ -402,6 +417,12 @@ export default {
     making: 'Making · {count}',
     makeFirst: 'Make first · {count}',
     missing: 'Missing · {count}',
+    // Between missing and ready: what is wanted from the bosses of dungeons and raids (M10-F20).
+    fromDungeons: 'From dungeons · {count}',
+    // Small, under such an item: a button that opens the map of the dungeon on the boss. {boss}, {dungeon}: their names.
+    bossIn: '{boss}, {dungeon}',
+    // Small, under a recipe wanted, among what is ready: the character knows it already.
+    learned: 'Recipe learned',
     ready: 'Ready · {count}',
     // At the right of the missing heading, small. {price}: gold, silver and copper with their coins.
     toBuy: 'to buy {price}',
@@ -433,6 +454,8 @@ export default {
     more: 'One more',
     // The + on a recipe of a trainer's panel and on an item the search finds: read aloud and as the pointer rests. {item}: its name.
     add: 'Add {item} to the shopping list',
+    // The cross of an item wanted from a boss, and the same + once the item is on the list. {item}: its name.
+    remove: 'Remove {item} from the shopping list',
     // Two buttons under the list, for the vendors of what is missing (the nearest of each). onMap shows their pins on the map
     // whatever its filters, pressed while on; toRoute puts them at the end of the route, in the order to walk them.
     onMap: 'Vendors on the map',

@@ -310,3 +310,45 @@ test('in a window too narrow for any data nothing is cut, and the game goes on',
   addon.run(3);
   assert.equal(data(blocks(addon).at(-1)).zone, 'Elwynn Forest', 'sent once the window is wide again');
 });
+
+test('a filter found by the app puts a still line beside the strip and says so once, after a fight', () => {
+  const popups = 'POPUPS = {}; StaticPopupDialogs = {}; function StaticPopup_Show(which) POPUPS[#POPUPS + 1] = StaticPopupDialogs[which].text end';
+  const addon = enterWorld(popups);
+  const found = () => addon.lua('local ns = ...; ns.receivers.filter(true, "filter")');
+  const shield = () => addon.lua('return tostring(TwinmapForeverShield and rawget(TwinmapForeverShield, "shown")) .. " " .. tostring(TwinmapForeverShield and TwinmapForeverShield.point)');
+  addon.run(10);
+  assert.equal(shield(), 'nil nil', 'one pixel for who has no filter');
+
+  addon.lua('GAME.combat = true');
+  found();
+  addon.run(1);
+  assert.equal(shield(), 'true TOPLEFT');
+  assert.equal(addon.lua('return #POPUPS'), '0', 'no window in a fight');
+  addon.lua('GAME.combat = false');
+  addon.fire('PLAYER_REGEN_ENABLED');
+  assert.match(addon.lua('return POPUPS[1]'), /^Twinmap Forever\n\nA filter on the game's picture/);
+  found();
+  assert.equal(addon.lua('return #POPUPS'), '1');
+
+  // It follows the strip to another edge, and the strip reads as before.
+  addon.lua('local ns = ...; ns.db.position = "RIGHT"');
+  addon.run(10);
+  assert.equal(shield(), 'true TOPRIGHT');
+  assert.equal(decodeStrip(addon.strips().at(-1)).section !== undefined, true);
+
+  // Turned off by the player, it stays off whatever the app finds.
+  addon.lua('local ns = ...; ns.db.shield = false');
+  found();
+  addon.run(1);
+  assert.equal(shield(), 'false TOPRIGHT');
+  assert.equal(addon.lua('return #POPUPS'), '1');
+
+  // Turned off in the moment the window changes size.
+  addon.lua('local ns = ...; ns.db.shield = true');
+  addon.run(1);
+  assert.equal(shield(), 'true TOPRIGHT');
+  addon.lua('local ns = ...; ns.db.shield = false; GAME.height = 900');
+  addon.fire('DISPLAY_SIZE_CHANGED');
+  addon.run(1);
+  assert.equal(shield(), 'false TOPRIGHT');
+});

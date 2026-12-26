@@ -271,6 +271,7 @@ export default {
     inBags: '{count} in den Taschen',
     inBank: '{count} in der Bank',
     noneHeld: 'Keiner Eurer Charaktere besitzt diesen Gegenstand',
+    restFromGame: 'Der Rest erscheint hier, sobald das Spiel ihn übermittelt hat.',
     // The NPC after a colon: GS MERCHANT.
     soldBy: 'Händler: {npc}',
     soldByIn: 'Händler: {npc}, {zone}',
@@ -329,6 +330,13 @@ export default {
     bankUnseen: 'Bank noch nicht gesehen: öffnet sie einmal im Spiel · {name}',
   },
 
+  loot: {
+    place: { one: '{place} · {count} Gegenstand', other: '{place} · {count} Gegenstände' },
+    shared: 'Auch bei vielen anderen · {count}',
+    chance: 'Die Dropchance steht dort, wo sie bekannt ist.',
+    none: 'Für diesen Boss ist noch keine Beute bekannt.',
+  },
+
   // The shopping list (M10-F4): en/items.ts says where each text shows.
   shopping: {
     title: 'Einkaufsliste',
@@ -337,6 +345,9 @@ export default {
     making: 'Herstellen · {count}',
     makeFirst: 'Zuerst herstellen · {count}',
     missing: 'Fehlt · {count}',
+    fromDungeons: 'Aus Dungeons · {count}',
+    bossIn: '{boss}, {dungeon}',
+    learned: 'Rezept gelernt',
     ready: 'Vorhanden · {count}',
     toBuy: 'zu kaufen: {price}',
     youKnow: '{profession} · Rezept bekannt',
@@ -356,6 +367,7 @@ export default {
     fewer: 'Eins weniger',
     more: 'Eins mehr',
     add: '{item} zur Einkaufsliste hinzufügen',
+    remove: '{item} von der Einkaufsliste entfernen',
     onMap: 'Händler auf der Karte',
     toRoute: 'Als Wegpunkte setzen',
   },

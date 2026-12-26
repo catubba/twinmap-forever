@@ -325,7 +325,9 @@ window.twinmap = {
   retakePortrait: nothing,
   savePortrait: nothing, // a browser downloads the picture by itself (Items.svelte)
   onTips: on('tips'),
+  askTip: nothing, // no game to ask
   itemSources: recalled('item-sources', { sold: [], drops: [], found: [] }),
+  bossDrops: recalled('boss-drops', { drops: [], many: [] }),
   onPrices: on('prices'),
   onPricesBeside: () => {},
   ...auction.calls,
@@ -366,6 +368,7 @@ window.twinmap = {
   zoomBy: nothing,
   setLan: needsApp(undefined),
   setParticipate: nothing,
+  setShareAuction: nothing,
   setUpdates: nothing,
   setPause: nothing,
   // The place inside dungeons from the flight masters (Settings, Game and addons): a choice kept here, with no game to read.

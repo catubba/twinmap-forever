@@ -1,7 +1,7 @@
 -- Twinmap Forever, the in-game half. It reads and draws; it never acts for the player.
 local _, ns = ...
 
-ns.VERSION = "1.12.0" -- same as the .toc; a test keeps the two in step
+ns.VERSION = "1.13.0" -- same as the .toc; a test keeps the two in step
 ns.PROTOCOL = 2 -- the app refuses a strip whose protocol it does not know; 2 since the app tells everything through the fonts, so that an app from before says to update itself
 
 -- For every file: a call to the game that may fail or be missing, and values the game may hide (issecretvalue).
@@ -18,6 +18,7 @@ function ns.InRange(v) return type(v) == "number" and v >= 0 and v <= 100 end
 local DEFAULTS = {
   paused = false,    -- true: nothing is drawn
   position = "TOP",  -- edge of the window the strip sits on: "TOP", "BOTTOM", "LEFT" or "RIGHT"
+  -- shield: true, the still line beside the strip (Strip.lua). No default: nil until the app turns it on or the player chooses.
   altClick = true,   -- Alt and a left click on the game's map sets a pin (Marks.lua); false leaves it to other addons
 }
 -- The choices of the camouflage trials, saved up to 1.3.0: how the strip is drawn is fixed now (Strip.lua).

@@ -266,6 +266,7 @@ export default {
     inBags: '{count} dans les sacs',
     inBank: '{count} à la banque',
     noneHeld: 'Aucun de vos personnages n’a cet objet',
+    restFromGame: 'Le reste s’affichera ici dès que le jeu l’aura transmis.',
     soldBy: 'Vendu par {npc}',
     soldByIn: 'Vendu par {npc}, {zone}',
     // As a shop writes it: "2 a les 5".
@@ -321,6 +322,13 @@ export default {
     bankUnseen: 'Banque pas encore vue : ouvrez-la une fois en jeu · {name}',
   },
 
+  loot: {
+    place: { one: '{place} · {count} objet', many: '{place} · {count} objets', other: '{place} · {count} objets' },
+    shared: 'Aussi sur beaucoup d’autres · {count}',
+    chance: 'La probabilité s’affiche quand elle est connue.',
+    none: 'Aucun butin connu pour ce boss pour l’instant.',
+  },
+
   // The shopping list (M10-F4): en/items.ts says where each text shows.
   shopping: {
     title: 'Liste de courses',
@@ -329,6 +337,9 @@ export default {
     making: 'À fabriquer · {count}',
     makeFirst: 'À fabriquer d’abord · {count}',
     missing: 'Manquant · {count}',
+    fromDungeons: 'Dans les donjons · {count}',
+    bossIn: '{boss}, {dungeon}',
+    learned: 'Recette apprise',
     ready: 'Déjà là · {count}',
     toBuy: 'à acheter : {price}',
     youKnow: '{profession} · recette connue',
@@ -348,6 +359,7 @@ export default {
     fewer: 'Un de moins',
     more: 'Un de plus',
     add: 'Ajouter à la liste de courses : {item}',
+    remove: 'Retirer de la liste de courses : {item}',
     onMap: 'Marchands sur la carte',
     toRoute: 'Ajouter à l’itinéraire',
   },

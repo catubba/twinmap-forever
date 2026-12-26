@@ -54,8 +54,14 @@ export default {
     pull: 'Drag onto a panel to take it out, or click to put it under Now',
     reset: 'Reset this workspace',
     restore: 'Restore default workspaces',
-    // In place of the bar's buttons after restore, before anything is changed: a question, then two buttons.
-    restoreSure: 'Put every workspace back as it was at first?',
+    // A window that asks before the open workspace is reset, its layout lost: a title, a line, then restoreNo and resetYes.
+    // {name}: the name of the workspace.
+    resetTitle: 'Reset the workspace "{name}"?',
+    resetText: 'Its panels go back to where they were at first.',
+    resetYes: 'Reset',
+    // The same before every workspace is put back: restoreNo, which changes nothing, then restoreYes.
+    restoreTitle: 'Restore the default workspaces?',
+    restoreText: 'They go back to how they were at first. The workspaces you made, and the names you gave, are lost.',
     restoreYes: 'Restore',
     restoreNo: 'Cancel',
     // Locks the layout again: short.
@@ -70,11 +76,11 @@ export default {
     unnamed: 'Workspace',
     // The field a tab at the top becomes on a double click, to rename its workspace: read aloud.
     rename: 'Name of the workspace',
-    // A cross on each tab at the top while the layout is unlocked: read aloud and on hover.
+    // A cross on each tab at the top while the layout is unlocked: read aloud and on hover. Also the button that does it, in the window that asks.
     deleteSpace: 'Delete workspace',
-    // In place of the bar's buttons after that cross, before anything is deleted: a question, then two buttons. {name}: the name of the workspace.
-    deleteSure: 'Delete the workspace "{name}"? Its layout is lost; the panels stay in the other workspaces.',
-    deleteYes: 'Delete',
+    // The same window after that cross: deleteNo, which changes nothing, then deleteSpace. {name}: the name of the workspace.
+    deleteTitle: 'Delete the workspace "{name}"?',
+    deleteText: 'Its layout is lost. The panels stay in the other workspaces.',
     deleteNo: 'Keep',
   },
 
@@ -97,10 +103,13 @@ export default {
     olderAddon: 'The Twinmap Forever addon is older than this app (protocol {addon}, this app speaks {app}). Update the addon from CurseForge, then restart the game.',
     connecting: 'Connecting',
     lost: 'Link lost',
-    lostLine: 'No signal from the game. Log in, and check that the Twinmap Forever addon is on and its strip is not paused.',
-    // Instead of lostLine when strips came that did not read: the addon draws, and its strip arrives changed. "The strip" is the
-    // thin line the addon draws along an edge of the game window, as in lostLine; the filters are those of the graphics card's app.
+    noSignal: 'No signal from the game. Log in, and check that the Twinmap Forever addon is on and its strip is not paused. If it still does not connect, turn off filters on the game\'s picture (NVIDIA game filters, ReShade).',
+    // Instead of noSignal when strips came that did not read: the addon draws, and its strip arrives changed. "The strip" is the
+    // thin line the addon draws along an edge of the game window, as in noSignal; the filters are those of the graphics card's app.
     unreadable: 'Twinmap sees the addon\'s strip at the edge of the game window but cannot read it: something changes its colours or covers it. Turn off filters on the game\'s picture (NVIDIA game filters, ReShade) and keep other windows off that edge.',
+    // Instead of noSignal when the strip starts where Twinmap cannot see it. Options and AddOns as the game's menu names them;
+    // Position and Right edge as the addon's own options do (options.position in its Locale files).
+    cornerHidden: 'The top left corner of the game window is off your screens or covered, and the addon\'s strip starts there: Twinmap cannot read it. In the game, open Options, AddOns, Twinmap Forever and set Position to "Right edge". If it is there already, check that the strip is not paused.',
     // macOS only: shown on the map and in setup while Screen Recording permission is missing; Windows needs no such permission.
     // Use the names of System Settings and its panes as macOS shows them in this language; + is the button under the list.
     screenRecording: 'Twinmap cannot read the game window yet. Under System Settings > Privacy & Security > Screen & System Audio Recording, turn on Twinmap (add it with + if it is not listed), then reopen Twinmap.',

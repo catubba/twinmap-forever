@@ -31,6 +31,7 @@ export default {
     names: {
       arrow: 'Flèche',
       route: 'Itinéraire',
+      guideline: 'Ligne du guide',
       mypins: 'Mes repères',
       death: 'Cadavre et cimetière',
       available: 'Disponibles',
@@ -131,6 +132,8 @@ export default {
       library: 'Bibliothèque',
       armory: 'Armurerie',
       cathedral: 'Cathédrale',
+      winterspring: 'Entrée du Berceau-de-l’Hiver',
+      mountHyjal: 'Entrée du Mont Hyjal',
     },
     shipTo: 'Bateau : {place}',
     zeppelinTo: 'Zeppelin : {place}',

@@ -278,6 +278,7 @@ export default {
     inBags: '{count} в сумках',
     inBank: '{count} в банке',
     noneHeld: 'Ни у одного из ваших персонажей нет этого предмета',
+    restFromGame: 'Остальное появится здесь, когда игра это сообщит.',
     // The NPC after a colon: GS MERCHANT.
     soldBy: 'Торговец: {npc}',
     soldByIn: 'Торговец: {npc}, {zone}',
@@ -342,6 +343,13 @@ export default {
     bankUnseen: 'Банк еще не открывали: откройте его один раз в игре · {name}',
   },
 
+  loot: {
+    place: { one: '{place} · {count} предмет', few: '{place} · {count} предмета', many: '{place} · {count} предметов', other: '{place} · {count} предмета' },
+    shared: 'Падает и со многих других · {count}',
+    chance: 'Шанс выпадения указан там, где он известен.',
+    none: 'Добыча этого босса пока неизвестна.',
+  },
+
   // The shopping list (M10-F4): en/items.ts says where each text shows.
   shopping: {
     title: 'Список покупок',
@@ -350,6 +358,9 @@ export default {
     making: 'Изготовить · {count}',
     makeFirst: 'Сначала изготовить · {count}',
     missing: 'Не хватает · {count}',
+    fromDungeons: 'Из подземелий · {count}',
+    bossIn: '{boss}, {dungeon}',
+    learned: 'Рецепт изучен',
     ready: 'Уже есть · {count}',
     toBuy: 'купить на {price}',
     youKnow: '{profession} · рецепт известен',
@@ -369,6 +380,7 @@ export default {
     fewer: 'На один меньше',
     more: 'На один больше',
     add: 'Добавить в список покупок: {item}',
+    remove: 'Убрать из списка покупок: {item}',
     onMap: 'Торговцы на карте',
     toRoute: 'В маршрут',
   },

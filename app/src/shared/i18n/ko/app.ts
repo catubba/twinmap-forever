@@ -32,7 +32,11 @@ export default {
     pull: '패널로 끌어 꺼내거나, 클릭하여 현재 아래에 놓으십시오',
     reset: '이 작업 공간 초기화',
     restore: '기본 작업 공간 복원',
-    restoreSure: '모든 작업 공간을 처음 상태로 되돌리시겠습니까?',
+    resetTitle: '작업 공간 "{name}"을(를) 초기화하시겠습니까?',
+    resetText: '패널이 처음 위치로 돌아갑니다.',
+    resetYes: '초기화',
+    restoreTitle: '기본 작업 공간을 복원하시겠습니까?',
+    restoreText: '처음 상태로 돌아갑니다. 직접 만든 작업 공간과 직접 지은 이름은 사라집니다.',
     restoreYes: '복원',
     restoreNo: '취소',
     done: '완료',
@@ -42,8 +46,8 @@ export default {
     unnamed: '작업 공간',
     rename: '작업 공간 이름',
     deleteSpace: '작업 공간 삭제',
-    deleteSure: '작업 공간 "{name}"을(를) 삭제하시겠습니까? 배치는 사라지고, 패널은 다른 작업 공간에 남습니다.',
-    deleteYes: '삭제',
+    deleteTitle: '작업 공간 "{name}"을(를) 삭제하시겠습니까?',
+    deleteText: '배치는 사라집니다. 패널은 다른 작업 공간에 남습니다.',
     deleteNo: '유지',
   },
 
@@ -62,9 +66,10 @@ export default {
     connecting: '연결 중',
     lost: '연결 끊김',
     // "the strip is not paused" said as "sending is not paused": the strip has no name the player knows.
-    lostLine: '게임에서 신호가 없습니다. 게임에 접속한 다음, Twinmap Forever 애드온이 켜져 있고 전송이 일시 정지되지 않았는지 확인하십시오.',
-    // The strip said as the addon's signal, as lostLine says sending: the strip has no name the player knows. "게임 필터" is NVIDIA's own name.
+    noSignal: '게임에서 신호가 없습니다. 게임에 접속한 다음, Twinmap Forever 애드온이 켜져 있고 전송이 일시 정지되지 않았는지 확인하십시오. 그래도 연결되지 않으면 게임 화면에 적용된 필터(NVIDIA 게임 필터, ReShade)를 끄십시오.',
+    // The strip said as the addon's signal, as noSignal says sending: the strip has no name the player knows. "게임 필터" is NVIDIA's own name.
     unreadable: 'Twinmap이 게임 창 가장자리에서 애드온의 신호를 보지만 읽을 수 없습니다. 무언가가 색을 바꾸거나 가리고 있습니다. 게임 화면에 적용된 필터(NVIDIA 게임 필터, ReShade)를 끄고, 그 가장자리에 다른 창이 겹치지 않게 하십시오.',
+    cornerHidden: '게임 창의 왼쪽 위 모서리가 화면 밖에 있거나 가려져 있습니다. 애드온의 신호가 그곳에서 시작되므로 Twinmap이 읽을 수 없습니다. 게임에서 설정, 애드온, Twinmap Forever를 열고 위치를 "오른쪽 가장자리"로 바꾸십시오. 이미 그렇게 되어 있다면 전송이 일시 정지되지 않았는지 확인하십시오.',
     screenRecording: 'Twinmap이 아직 게임 창을 읽을 수 없습니다. "시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹음"에서 Twinmap을 켜십시오(목록에 없으면 + 버튼으로 추가하십시오). 그런 다음 Twinmap을 다시 여십시오.',
     connected: '연결됨',
     // "미니맵 회전", as the game's setting (GS ROTATE_MINIMAP).
