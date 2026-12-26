@@ -1006,6 +1006,15 @@
     return true
   }
 
+  /** Opens the map of a dungeon on one of its bosses, with the panel of what it drops (the shopping list, M10-F20). */
+  export function showBoss(id: number, name: string, place: string): void {
+    if (!map || !openDungeon(id, place)) return
+    stay()
+    const boss = bosses.find((b) => nameOfBoss(b.name) === nameOfBoss(name))
+    if (boss) map.setView(boss.marker.getLatLng(), map.getZoom() + 1, { animate: false })
+    openBoss(id, name, gameName(place))
+  }
+
   // Back from a dungeon opened from outside: to the view the player had, or to the dungeon the character is in.
   function goBack(): void {
     const from = browsing

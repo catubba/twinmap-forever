@@ -9,7 +9,8 @@
   import { itemTip } from './item-tip.svelte'
   import { TILES } from './web'
 
-  let { boss, onclose }: { boss: Boss; onclose: () => void } = $props()
+  // listed: the items on the shopping list of the character picked; onlist puts one on it, or takes it off (M10-F20).
+  let { boss, listed, onlist, onclose }: { boss: Boss; listed?: Set<number>; onlist?: (item: number) => void; onclose: () => void } = $props()
 
   const known = $derived(lootOf(boss.map, boss.name))
   let facts = $state.raw<ItemFacts | null>(null)
@@ -30,6 +31,11 @@
     <span class="ico"><img src="{TILES}/items/{r.id}.png" alt="" onerror={(e) => e.currentTarget.remove()} /></span>
     <span class="name" style:color={QUALITY_COLORS[r.quality]}>{r.name}</span>
     {#if r.chance}<span class="chance">{num(r.chance / 100, { style: 'percent', maximumFractionDigits: 2 })}</span>{/if}
+    {#if onlist}
+      {@const on = !!listed?.has(r.id)}
+      {@const say = t(on ? 'items.shopping.remove' : 'items.shopping.add', { item: r.name })}
+      <button class="plus" class:on aria-pressed={on} aria-label={say} title={say} onclick={() => onlist(r.id)}>{#if on}<Glyph name="check" size={12} />{:else}+{/if}</button>
+    {/if}
   </li>
 {/snippet}
 
@@ -108,6 +114,27 @@
   }
   .chance {
     color: var(--text-dim);
+  }
+  /* The + of a row, after its chance: shown on the row under the pointer, or reached with the keyboard; the check of an item listed stays. */
+  .row:has(.plus) {
+    grid-template-columns: 26px minmax(0, 1fr) auto 20px;
+  }
+  .plus {
+    grid-column: 4;
+    opacity: 0;
+  }
+  .plus.on {
+    color: var(--done);
+  }
+  .row:hover .plus,
+  .plus.on,
+  .plus:focus-visible {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .plus {
+      opacity: 1;
+    }
   }
   .ico {
     width: 26px;

@@ -9,6 +9,8 @@
   import type { Continent, GameMap } from '../../shared/maps'
   import { wayOf, whereIs } from '../../shared/now'
   import { best, dungeonsOf, fold, type Dungeon } from '../../shared/search'
+  import { gameName } from '../../shared/game-names'
+  import type { Dropper } from '../../shared/loot'
   import { placeText, zoneAt } from '../../shared/point-label'
   import { distance, t } from '../../shared/i18n'
   import type { Travel } from '../../shared/services'
@@ -18,7 +20,7 @@
   import { kept as keptByApp } from './kept.svelte'
   import { savedFrom } from '../../shared/saved'
 
-  export interface Place { continent: Continent; at: Point; title: string; where?: string; whole?: GameMap; dungeon?: { id: number; wing?: string; at?: Yards }; item?: number; wowhead?: Wowhead }
+  export interface Place { continent: Continent; at: Point; title: string; where?: string; whole?: GameMap; dungeon?: { id: number; wing?: string; at?: Yards }; item?: number; wowhead?: Wowhead; boss?: Dropper }
   // onadd: puts an item found on the shopping list of the character picked (M10-F4).
   let { ready, onpick, pos, side, onadd }: { ready: boolean; onpick: (place: Place) => void; pos?: { map?: number; x?: number; y?: number }; side?: string; onadd?: (item: number) => void } = $props()
 
@@ -89,6 +91,14 @@
     )
     const named: Result[] = [], doers: Result[] = []
     for (const f of found) {
+      // Dropped by a boss: told by the boss and its dungeon, and opened there; as far as the dungeon's door is.
+      if (f.boss) {
+        const from = f.boss, door = dungeons.find((d) => d.id === from.map && !d.wing) ?? dungeons.find((d) => d.id === from.map)
+        if (!door) continue
+        const yards = me && me.continent === door.continent ? wayOf(me.at, door.at).yards : undefined, dungeon = gameName(from.place)
+        named.push({ continent: door.continent, at: door.at, title: f.name, where: dungeon, note: t('map.search.foundIn', { what: t('app.found.droppedBy', { name: gameName(from.boss) }), zone: dungeon }), yards, boss: from, item: f.item, ...(f.wowhead && { wowhead: f.wowhead }) })
+        continue
+      }
       // Inside a dungeon: told by the dungeon and how far the door it is reached by is (Uldaman's back door), and opened on its map.
       const dungeon = f.inside && dungeons.find((d) => d.id === f.inside!.map && !d.wing)
       if (dungeon && f.inside && !(f.does && !serves(f, side))) {
@@ -127,7 +137,7 @@
 
   function pick(result: Result | undefined): void {
     if (!result) return
-    onpick({ continent: result.continent, at: result.at, title: result.title, where: result.where, whole: result.whole, dungeon: result.dungeon, item: result.item, wowhead: result.wowhead })
+    onpick({ continent: result.continent, at: result.at, title: result.title, where: result.where, whole: result.whole, dungeon: result.dungeon, item: result.item, wowhead: result.wowhead, boss: result.boss })
     open = false
   }
 

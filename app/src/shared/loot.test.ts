@@ -3,7 +3,7 @@ import { bossDrops, ITEM, type Questie } from '../main/questie'
 import { BOSS_LOOT } from './boss-loot'
 import { DUNGEON_PINS } from './dungeon-pins'
 import type { ItemFacts } from './items'
-import { lootOf, lootRows } from './loot'
+import { dropperAt, dropperFor, lootOf, lootRows } from './loot'
 import { NEW_DUNGEON_PINS } from './new-dungeon-pins'
 
 test('a boss of the map is found in the table by its name, by its fight, or by its creature alone', () => {
@@ -38,4 +38,16 @@ test("the boss's own items come first, the rarest at the top, and what ten creat
   expect(lootRows(new Map([[4, 1.5], [1, 0], [99, 5]]), told, facts)).toEqual({ own: [{ id: 4, name: 'Barb', quality: 3, chance: 1.5 }, { id: 1, name: 'Cape', quality: 2 }], shared: [{ id: 2, name: 'Cloth', quality: 1 }] })
   // Without QuestieDB: the table alone.
   expect(lootRows(new Map([[4, 0]]), { drops: [], many: [] }, facts).own.map((r) => r.id)).toEqual([4])
+})
+
+test('an item wanted is sent to the boss that drops it most often, named as on the map, with its dungeon', () => {
+  expect(dropperFor(5191)).toEqual({ map: 36, boss: 'Edwin VanCleef', place: 'The Deadmines', chance: 20 }) // Cruel Barb
+  expect(dropperFor(14487)).toMatchObject({ map: 289, boss: 'Ras Frostwhisper', place: 'Scholomance' }) // the table says Ras Frostwhisperer
+  expect(dropperFor(2589)).toBeNull() // Linen Cloth: no boss's
+  expect(dropperAt(14487, [289, 'Ras Frostwhisper'])).toEqual(dropperFor(14487))
+  // An item of a boss that only the player's QuestieDB knows of, and one of a raid with no skulls.
+  expect(dropperAt(1, [2981, 'Old Gloomlurker'])).toMatchObject({ map: 2981, boss: 'Old Gloomlurker' })
+  expect(dropperAt(1, [409, 'Ragnaros'])).toEqual({ map: 409, boss: 'Ragnaros', place: 'Molten Core' })
+  // Every boss of the table has a dungeon to say.
+  for (const [map, bosses] of Object.entries(BOSS_LOOT)) for (const [boss] of bosses) expect(dropperAt(1, [Number(map), boss]).place, `${map} ${boss}`).not.toBe('')
 })

@@ -1,8 +1,11 @@
 // What a boss drops, for its panel (renderer/src/BossPanel.svelte): the table of the app (boss-loot.ts), which everyone has, and
 // what the player's own QuestieDB adds. Logic only.
 import { BOSS_LOOT } from './boss-loot'
+import { DUNGEON_PINS } from './dungeon-pins'
 import { creaturesOf, nameOfBoss } from './inside'
 import type { ItemFacts } from './items'
+import { MORE_BOSS_PINS } from './more-boss-pins'
+import { NEW_DUNGEON_PINS } from './new-dungeon-pins'
 
 /** An item that this many creatures or more drop is not a boss's own. */
 export const MANY = 10
@@ -39,3 +42,38 @@ export function lootRows(items: Map<number, number>, told: BossDrops, facts: Ite
   rows.sort((a, b) => b.quality - a.quality || a.name.localeCompare(b.name))
   return { own: rows.filter((r) => !many.has(r.id)), shared: rows.filter((r) => many.has(r.id)) }
 }
+
+// The raids whose bosses have no skull on the map: their names, for what is wanted from them.
+const RAIDS: Record<number, string> = { 249: "Onyxia's Lair", 309: "Zul'Gurub", 409: 'Molten Core', 469: 'Blackwing Lair', 509: "Ruins of Ahn'Qiraj", 531: "Ahn'Qiraj Temple", 533: 'Naxxramas' }
+
+/** A boss that drops an item wanted (M10-F20): its map, its name as the map has it, its dungeon or wing, all in English; the chance in percent where it is known. */
+export interface Dropper { map: number; boss: string; place: string; chance?: number }
+
+const PINS = [...DUNGEON_PINS, ...NEW_DUNGEON_PINS]
+/** Where a boss of the table, or of a panel, is: the name its skull has, and its dungeon, the wing where there are several. */
+function dropperOf(map: number, name: string, chance = 0): Dropper {
+  const names = [nameOfBoss(name), ...creaturesOf(name)], here = PINS.filter((d) => d.map === map)
+  const called = (boss: string): boolean => names.includes(nameOfBoss(boss))
+  const wing = here.find((d) => d.bosses.some(([boss]) => called(boss)))
+  const boss = wing?.bosses.find(([b]) => called(b))?.[0] ?? MORE_BOSS_PINS.find(([m, b]) => m === map && called(b))?.[1] ?? name
+  return { map, boss, place: (wing ?? here[0])?.name ?? RAIDS[map] ?? '', ...(chance && { chance }) }
+}
+
+let byItem: Map<number, [map: number, boss: string, chance: number]> | undefined
+/** The boss to go to for an item: the one that drops it most often, by the table. Null for an item no boss of it drops. */
+export function dropperFor(item: number): Dropper | null {
+  if (!byItem) {
+    byItem = new Map()
+    for (const [map, bosses] of Object.entries(BOSS_LOOT))
+      for (const [boss, , items] of bosses)
+        for (const i of items) {
+          const [id, chance] = typeof i === 'number' ? [i, 0] : i, had = byItem.get(id)
+          if (!had || chance > had[2]) byItem.set(id, [Number(map), boss, chance])
+        }
+  }
+  const found = byItem.get(item)
+  return found ? dropperOf(...found) : null
+}
+
+/** The boss an item on a list was put there from, with the chance the table gives it there. */
+export const dropperAt = (item: number, [map, boss]: [number, string]): Dropper => dropperOf(map, boss, lootOf(map, boss)?.items.get(item))

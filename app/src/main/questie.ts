@@ -9,7 +9,7 @@ import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, Quest
 import { wowheadOf } from '../shared/wowhead'
 import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
-import { MANY, type BossDrops } from '../shared/loot'
+import { dropperFor, MANY, type BossDrops } from '../shared/loot'
 import { goodsOf, resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
 import { t, type Key } from '../shared/i18n'
 import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
@@ -365,10 +365,11 @@ export function search(db: Questie, index: SearchIndex[], typed: string, most = 
           items++
           break
         }
-        const seller = firstOf('Npc', numbers(db.get('Item', id, ITEM.vendors))), dropper = seller ? null : firstOf('Npc', numbers(db.get('Item', id, ITEM.npcDrops)))
-        const holder = seller || dropper ? null : firstOf('Object', numbers(db.get('Item', id, ITEM.objectDrops)))
+        const seller = firstOf('Npc', numbers(db.get('Item', id, ITEM.vendors))), boss = seller ? null : dropperFor(id), dropper = seller || boss ? null : firstOf('Npc', numbers(db.get('Item', id, ITEM.npcDrops)))
+        const holder = seller || boss || dropper ? null : firstOf('Object', numbers(db.get('Item', id, ITEM.objectDrops)))
         const who = seller ?? dropper ?? holder
-        if (who) hit = { kind: 'item', name: entry.name, note: t(seller ? 'app.found.soldBy' : dropper ? 'app.found.droppedBy' : 'app.found.foundIn', { name: who.name }), ...who.where, item: id, wowhead: { kind: 'item', id } }
+        if (boss) hit = { kind: 'item', name: entry.name, note: '', area: 0, x: 0, y: 0, boss, item: id, wowhead: { kind: 'item', id } }
+        else if (who) hit = { kind: 'item', name: entry.name, note: t(seller ? 'app.found.soldBy' : dropper ? 'app.found.droppedBy' : 'app.found.foundIn', { name: who.name }), ...who.where, item: id, wowhead: { kind: 'item', id } }
       }
       if (hit) {
         found.push(hit)

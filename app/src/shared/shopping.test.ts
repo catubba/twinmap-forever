@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addTo, planOf, setGoal, shoppingFrom } from './shopping'
+import { addTo, planOf, recipeLearned, setGoal, shoppingFrom, wantFrom } from './shopping'
 
 // The recipes of the preview, as the game has them: Azure Silk Vest (3859) 5 Bolt of Silk Cloth, 4 Blue Dye; Black Mageweave
 // Vest (12048) 3 Silken Thread, 2 Bolt of Mageweave; Bolt of Silk Cloth (3839) 4 Silk Cloth; Bolt of Mageweave (3865) 5
@@ -56,4 +56,24 @@ test('a goal comes once and grows by one; at 0 it leaves, and an empty list with
   expect(setGoal(lists, 'Staliot Falsaperla', { item: 4291, n: 1 }, 0)).toEqual({})
   expect(shoppingFrom(JSON.stringify({ A: [{ item: 1, n: 2 }, { item: 'x', n: 1 }, { item: 3, n: 0 }], B: 'junk' }))).toEqual({ A: [{ item: 1, n: 2 }] })
   expect(shoppingFrom(null)).toEqual({})
+})
+
+test('an item wanted from a boss is on the list once, with its boss, and is still there when the list is read again', () => {
+  let lists = wantFrom({}, 'Castor Twinmap', 5191, [36, 'Edwin VanCleef'])
+  lists = wantFrom(lists, 'Castor Twinmap', 5191, [36, 'Mr. Smite'])
+  expect(lists).toEqual({ 'Castor Twinmap': [{ item: 5191, n: 1, boss: [36, 'Edwin VanCleef'] }] })
+  expect(shoppingFrom(JSON.stringify(lists))).toEqual(lists)
+  expect(setGoal(lists, 'Castor Twinmap', { item: 5191, n: 1 }, 0)).toEqual({})
+  // A boss that does not read is left out, the item stays.
+  expect(shoppingFrom(JSON.stringify({ A: [{ item: 1, n: 1, boss: ['x', 2] }, { item: 2, n: 1, boss: [36, ''] }] }))).toEqual({ A: [{ item: 1, n: 1 }, { item: 2, n: 1 }] })
+})
+
+test('a recipe learned is told by its name, in the bags no more', () => {
+  const crafts = { 18458: [197, 14153, 1, 14048, 12], 7421: [333, 0, 1, 1, 1] }, names: Record<number, string> = { 14153: 'Robe of the Void' }
+  const learned = (name: string, known: number[]): boolean => recipeLearned(name, new Set(known), crafts, (item) => names[item])
+  expect(learned('Pattern: Robe of the Void', [18458])).toBe(true)
+  expect(learned('Muster\uff1aRobe of the Void', [18458])).toBe(true)
+  expect(learned('Pattern: Robe of the Void', [])).toBe(false)
+  expect(learned('Pattern: Robe of Winter Night', [18458])).toBe(false)
+  expect(learned('Robe of the Void', [18458])).toBe(false)
 })

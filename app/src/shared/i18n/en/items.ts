@@ -414,6 +414,12 @@ export default {
     making: 'Making · {count}',
     makeFirst: 'Make first · {count}',
     missing: 'Missing · {count}',
+    // Between missing and ready: what is wanted from the bosses of dungeons and raids (M10-F20).
+    fromDungeons: 'From dungeons · {count}',
+    // Small, under such an item: a button that opens the map of the dungeon on the boss. {boss}, {dungeon}: their names.
+    bossIn: '{boss}, {dungeon}',
+    // Small, under a recipe wanted, among what is ready: the character knows it already.
+    learned: 'Recipe learned',
     ready: 'Ready · {count}',
     // At the right of the missing heading, small. {price}: gold, silver and copper with their coins.
     toBuy: 'to buy {price}',
@@ -445,6 +451,8 @@ export default {
     more: 'One more',
     // The + on a recipe of a trainer's panel and on an item the search finds: read aloud and as the pointer rests. {item}: its name.
     add: 'Add {item} to the shopping list',
+    // The cross of an item wanted from a boss, and the same + once the item is on the list. {item}: its name.
+    remove: 'Remove {item} from the shopping list',
     // Two buttons under the list, for the vendors of what is missing (the nearest of each). onMap shows their pins on the map
     // whatever its filters, pressed while on; toRoute puts them at the end of the route, in the order to walk them.
     onMap: 'Vendors on the map',

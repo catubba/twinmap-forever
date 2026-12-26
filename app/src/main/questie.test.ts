@@ -9,7 +9,7 @@ import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-f
 import { sentKeys } from './keys'
 import type { GameMap } from '../shared/maps'
 import { CATCHES, POOL_GROUPS, POOLS } from '../shared/fishing'
-import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps } from './questie'
+import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps, type Questie } from './questie'
 
 // Writes a value the way QuestieDB does: CBOR, then base64. Only what these tests need.
 function enc(v: unknown): Buffer {
@@ -588,4 +588,14 @@ test('the steps the players placed: an objective icon for a quest of the log Que
   // Nothing to add: the same, untouched.
   const none = { ...shown, active: active.slice(1) }
   expect(withSteps(none, {}, steps)).toBe(none)
+})
+
+test('an item that a boss drops is found by its name, told by its boss, unless someone sells it', () => {
+  // Cruel Barb, of VanCleef; Bonechill Hammer, which no creature drops by QuestieDB; Linen Cloth, of no boss and with no place.
+  const names: Record<number, string> = { 5191: 'Cruel Barb', 14487: 'Bonechill Hammer', 2589: 'Linen Cloth' }
+  const db = { ids: { Npc: [], Quest: [], Item: [5191, 14487, 2589] }, get: (kind: string, id: number, field: number) => (kind === 'Item' && field === ITEM.name ? names[id] : null), places: () => ({}) } as unknown as Questie
+  const index = searchIndex(db)
+  expect(search(db, index, 'cruel barb')).toEqual([expect.objectContaining({ item: 5191, area: 0, boss: expect.objectContaining({ map: 36, boss: 'Edwin VanCleef' }) })])
+  expect(search(db, index, 'bonechill')[0]!.boss).toMatchObject({ map: 289, boss: 'Ras Frostwhisper' })
+  expect(search(db, index, 'linen')).toEqual([])
 })
