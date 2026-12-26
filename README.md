@@ -204,7 +204,7 @@ Here is what is planned, in no particular order. These are plans, not promises: 
 
 ## For addon authors
 
-Your addon can put its own data on the second screen: panels, one-line feeds, guides, marks on the map and buttons. You describe them in Lua as plain data, and Twinmap draws them on the monitor and on phones, in the player's theme. Start with [the API documentation](docs/api.md); [an example addon](docs/api/TwinmapForever_Example) shows every part of it.
+Your addon can put its own data on the second screen: panels, one-line feeds, guides, marks on the map and buttons. You describe them in Lua as plain data, and Twinmap draws them on the monitor and on phones, in the player's theme. Start with [the API documentation](docs/api.md); [an example addon](docs/api/TwinmapForever_Example) shows every part of it. [Addons that work with Twinmap](docs/addons.md) lists the ones we know of.
 
 ## Feedback
 

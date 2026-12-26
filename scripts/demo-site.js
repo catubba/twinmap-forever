@@ -1,6 +1,7 @@
 // Gathers the live demo of the site (M31) into site/demo/, before node scripts/deploy-site.js: the app's page built for a
 // browser (npm run build:demo in app/), the recorded sessions (made by the maintainer's recording script: demo.json is
-// Castor's, beside it those for the visitor's own character and what is the same in all of them, demo-fixed.json), the
+// Castor's, beside it those for the visitor's own character), what is the same in all of them (demo-fixed.json, made here
+// from the game's QuestieDB by the code of the page itself, app/scripts/demo-fixed.ts, and left beside the sessions too), the
 // QuestieDB the search and the visitor's quests read, with what of Questie is not in it (scripts/demo-quests.js, which
 // needs npm ci in addon/ and Questie in the game), the walking grids the app ships, and what the server answers for a file
 // of the map it does not have. site/demo/ is never in the repository. The map itself is not copied here: it goes up apart,
@@ -18,7 +19,7 @@ if (!recording || !game || !fs.existsSync(recording)) {
   process.exit(1)
 }
 // The names of app/src/renderer/src/demo-run.ts.
-const beside = ['fixed', 'horde-20', 'alliance-40', 'horde-40', 'alliance-60', 'horde-60'].map((name) => path.join(path.dirname(recording), `demo-${name}.json`))
+const beside = ['horde-20', 'alliance-40', 'horde-40', 'alliance-60', 'horde-60'].map((name) => path.join(path.dirname(recording), `demo-${name}.json`))
 const absent = beside.filter((file) => !fs.existsSync(file))
 if (absent.length) {
   console.error(`not there: ${absent.join(', ')}`)
@@ -30,11 +31,16 @@ if (!fs.existsSync(questie)) {
   process.exit(1)
 }
 
+// Never kept from an earlier time: the kinds it names change with the code, and the page stops at one it does not know.
+const fixed = path.join(path.dirname(recording), 'demo-fixed.json')
+execSync('npx vite build --ssr scripts/demo-fixed.ts --outDir out/demo-fixed --logLevel warn', { cwd: path.join(ROOT, 'app'), stdio: 'inherit' })
+fs.writeFileSync(fixed, JSON.stringify(require('../app/out/demo-fixed/demo-fixed.mjs').demoFixed(game)))
+
 execSync('npm run build:demo', { cwd: path.join(ROOT, 'app'), stdio: 'inherit' })
 fs.rmSync(OUT, { recursive: true, force: true })
 fs.cpSync(path.join(ROOT, 'app', 'out', 'demo'), OUT, { recursive: true })
 fs.copyFileSync(recording, path.join(OUT, 'demo.json'))
-for (const file of beside) fs.copyFileSync(file, path.join(OUT, path.basename(file)))
+for (const file of [fixed, ...beside]) fs.copyFileSync(file, path.join(OUT, path.basename(file)))
 // As text, so that the server sends it compressed: 17 MB become under 8.
 fs.copyFileSync(questie, path.join(OUT, 'questie.txt'))
 execFileSync(process.execPath, [path.join(__dirname, 'demo-quests.js'), game, path.join(OUT, 'quests.json')], { stdio: 'inherit' })
