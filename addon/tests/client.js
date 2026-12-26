@@ -93,6 +93,9 @@ const STUB = `
       for _, c in pairs(GAME.bags or {}) do for _, it in pairs(c.items) do if it[1] == item then n = n + (it[2] or 1) end end end
       return n
     end,
+    -- GAME.unloadedItems[item]: the game has not loaded it, until it is asked for.
+    IsItemDataCachedByID = function(item) return not (GAME.unloadedItems and GAME.unloadedItems[item]) end,
+    RequestLoadItemDataByID = function(item) if GAME.unloadedItems then GAME.unloadedItems[item] = nil end end,
   }
   -- The server's clock, in seconds since 1970, a whole second: GAME.serverOffset seconds ahead of GetTime.
   function GetServerTime() return math.floor(now + (GAME.serverOffset or 1700000000)) end
@@ -142,6 +145,9 @@ const STUB = `
   C_TooltipInfo = {
     GetBagItem = function(bag, slot) local c = GAME.bags and GAME.bags[bag] local it = c and c.items[slot] return it and tipOf(it[1]) end,
     GetInventoryItem = function(_, slot) local w = GAME.worn and GAME.worn[slot] return w and tipOf(w[1]) end,
+    -- An item never met, by number and by link (GAME.tips by the whole link): GAME.asked lists the reads.
+    GetItemByID = function(item) GAME.asked = GAME.asked or {} table.insert(GAME.asked, item) return tipOf(item) end,
+    GetHyperlink = function(link) GAME.asked = GAME.asked or {} table.insert(GAME.asked, link) return tipOf(link) end,
     GetSpellByID = function(spell) return linesOf(GAME.spellTips and GAME.spellTips[spell], spell) end,
     GetTraitEntry = function(entry, rank)
       local node = entry // 10

@@ -171,6 +171,7 @@ test('the window is given only the files the converter writes', () => {
   expect(servedFile(base, '/azeroth/ground/31/49.bin')).toBe(join(base, 'azeroth', 'ground', '31', '49.bin'))
   expect(servedFile(base, '/travel.json')).toBe(join(base, 'travel.json'))
   expect(servedFile(base, '/items.json')).toBe(join(base, 'items.json'))
+  expect(servedFile(base, '/item-lines.json')).toBe(join(base, 'item-lines.json'))
   // The insides: the list, a room's picture, the ground of a dungeon.
   expect(servedFile(base, '/interiors.json')).toBe(join(base, 'interiors.json'))
   expect(servedFile(base, '/rooms/211409.dxt')).toBe(join(base, 'rooms', '211409.dxt'))

@@ -63,6 +63,9 @@ export function talentLines(tips: Tips, who: string, talent: { node: number; nam
   return out
 }
 
+/** Whether a key is one the addon can be asked the tooltip of (Sheet.lua, the part "tips"): a plain item, or a whole link. */
+export const askable = (key: unknown): key is string => typeof key === 'string' && key.length <= 160 && /^item:\d+[\d:-]*$/.test(key)
+
 /** The key of an item held: the one the sheet carries, or "item:ID". */
 export const tipKey = (item: number, key?: unknown): string => (typeof key === 'string' && key.startsWith(`item:${item}`) ? key : `item:${item}`)
 

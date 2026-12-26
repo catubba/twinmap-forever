@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { expect, test } from 'vitest'
 import { logFrom, progressFrom, shownFrom } from '../shared/quests'
-import { gameItemFacts, shopRows } from '../shared/items'
+import { gameItemRows, itemFacts, shopRows } from '../shared/items'
 import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-files'
 import { sentKeys } from './keys'
 import type { GameMap } from '../shared/maps'
@@ -501,7 +501,7 @@ test.skipIf(!real)('the innkeeper of Ironforge sells his 17 goods at the prices 
   const caches = join(real!, '_forever_', 'Cache', 'ADB')
   const sent = readdirSync(caches).map((language) => join(caches, language, 'DBCache.bin')).filter((f) => existsSync(f)).map((f) => readFileSync(f))
   const files = openClientFiles(real!, sentKeys(real!))
-  const facts = gameItemFacts(files, sent)!
+  const facts = itemFacts(gameItemRows(files, sent)!)
   const sold = shops(db)
   const firebrew = shopRows(sold.get(5111)!, facts).map((r) => `${r.name} ${r.buy}/${r.perBuy}`)
   expect(firebrew).toEqual([
@@ -513,11 +513,11 @@ test.skipIf(!real)('the innkeeper of Ironforge sells his 17 goods at the prices 
   expect(facts[19019]!.slice(8)).toEqual([80, 60, 13, 1])
   expect(facts[2589]![11]).toBe(20)
   // Toxic Skullcap, from Tawny Grisette: the game has no row of it, the server sent one.
-  expect(gameItemFacts(files, [])![281246]).toBeUndefined()
+  expect(itemFacts(gameItemRows(files, [])!)[281246]).toBeUndefined()
   expect(shopRows(sold.get(4554)!, facts).find((r) => r.id === 281246)).toEqual({ id: 281246, name: 'Toxic Skullcap', quality: expect.any(Number), buy: 150, perBuy: 1 })
   // A game in Russian with the cache of English only: the game's own names in Russian, and the server's English row for
   // the item only it knows, rather than nothing. (Skipped where the PC holds no Russian.)
-  const russian = gameItemFacts(openClientFiles(real!, sentKeys(real!), 'ruRU'), [], sent)!
+  const russian = itemFacts(gameItemRows(openClientFiles(real!, sentKeys(real!), 'ruRU'), [], sent)!)
   if (russian[2589]![0] !== 'Linen Cloth') {
     expect(russian[2589]![0]).toBe('Льняной материал')
     expect(russian[281246]![0]).toBe('Toxic Skullcap')

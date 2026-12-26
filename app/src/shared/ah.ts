@@ -537,6 +537,13 @@ export function keyOfLink(item: number, link?: unknown): string {
   return n > 0 ? `${item}:${f.slice(14, 14 + n).join('.')}` : `${item}`
 }
 
+/** The other way: the link of a kind on sale, for its tooltip; undefined for one that is only its item. */
+export function linkOfKey(key: string): string | undefined {
+  const [item, suffix] = key.split(':')
+  const ids = suffix?.split('.') ?? []
+  return ids.length ? ['item', item, ...Array<string>(11).fill(''), ids.length, ...ids].join(':') : undefined
+}
+
 /** The lowest price of one of a kind on sale; undefined for what is not on sale. */
 export function lowestOf(listing: Listing | null | undefined, key: string): number | undefined {
   const lots = listing?.items[key]

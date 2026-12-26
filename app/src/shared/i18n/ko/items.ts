@@ -275,6 +275,7 @@ export default {
     inBags: '가방에 {count}개',
     inBank: '은행에 {count}개',
     noneHeld: '이 아이템을 가진 캐릭터가 없습니다',
+    restFromGame: '나머지는 게임에서 정보를 받으면 여기에 표시됩니다.',
     // The NPC after a colon, like "상인: {npc}" in the glossary.
     soldBy: '상인: {npc}',
     soldByIn: '상인: {npc}, {zone}',

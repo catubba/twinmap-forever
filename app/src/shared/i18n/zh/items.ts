@@ -275,6 +275,7 @@ export default {
     inBags: '背包里有{count}个',
     inBank: '银行里有{count}个',
     noneHeld: '你的角色都没有这件物品',
+    restFromGame: '其余内容会在游戏传来后显示在这里。',
     // The NPC after a colon, like GS MERCHANT "商人".
     soldBy: '商人：{npc}',
     soldByIn: '商人：{npc}，{zone}',

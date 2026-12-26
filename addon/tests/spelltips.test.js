@@ -152,3 +152,40 @@ test('a skill-up reads no tooltip again; a talent taken reads them again', () =>
   addon.run(10);
   assert.equal(addon.lua('return GAME.spellReads'), '4', 'both spells, and the talent at its new rank and the other one');
 });
+
+// The tooltips the app asks for (M10-F21): items no character has met, on the part "tips".
+const ASKED = WORLD + `
+  GAME.tips = {
+    [5191] = { { "Cruel Barb", "0070dd" }, { "30 - 57 Damage", "", "Speed 2.80", "" }, { "Equip: +12 Attack Power.", "00ff00" } },
+    ["item:15212::::::::::::1:1200"] = { { "Fighter Broadsword of the Monkey", "1eff00" }, { "+3 Agility" } },
+  }`;
+const ask = (addon, ...keys) => addon.lua(`local ns = ...; ns.receivers.tips({ ${keys.map((k) => JSON.stringify(k)).join(', ')} })`);
+
+test('an item the app asks for goes with its tooltip, one of a kind by its whole link', () => {
+  const addon = enterWorld(ASKED + '\nGAME.unloadedItems = { [5191] = true }');
+  addon.run(10);
+  const holds = () => ((s) => appHolds(addon, s.code, s.rev))(sheets(addon).at(-1)); // the next batch may go
+  holds();
+  ask(addon, 'item:5191', 'item:15212::::::::::::1:1200');
+  addon.run(10);
+  holds(); // the one already loaded went first
+  addon.run(10);
+  const tips = sentTips(addon);
+  assert.deepEqual(tips['item:5191'], [['Cruel Barb', '0070dd'], ['30 - 57 Damage', '', 'Speed 2.80', ''], ['Equip: +12 Attack Power.', '00ff00']]);
+  assert.deepEqual(tips['item:15212::::::::::::1:1200']?.[1], ['+3 Agility', '']);
+});
+
+test('asked again, the game is not read again; never in a fight; what is no item is left', () => {
+  const addon = enterWorld(ASKED + '\nGAME.combat = true');
+  addon.run(5);
+  ask(addon, 'item:5191', 'spell:709', 'item:5191|h', 'item:');
+  addon.run(5);
+  const reads = () => Number(addon.lua('return GAME.asked and #GAME.asked or 0'));
+  assert.equal(reads(), 0);
+  addon.lua('GAME.combat = false');
+  addon.run(5);
+  assert.equal(reads(), 2);
+  ask(addon, 'item:5191');
+  addon.run(5);
+  assert.equal(reads(), 2);
+});

@@ -321,6 +321,9 @@ export default {
     inBags: '{count} in the bags',
     inBank: '{count} in the bank',
     noneHeld: 'None of your characters has it',
+    // Small and gray under the numbers of an item none of the player's characters has had, when it does more than they say (a
+    // special effect, the stats of its suffix): the app asks the game, and the game's own lines take the place of these.
+    restFromGame: 'The rest shows here once the game has told it.',
     // {npc}: a vendor's name, in its colour; {zone}: where it stands. Followed by its price.
     soldBy: 'Sold by {npc}',
     soldByIn: 'Sold by {npc}, {zone}',

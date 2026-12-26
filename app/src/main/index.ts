@@ -10,11 +10,12 @@ import { keep, keptFrom } from '../shared/kept'
 import { burnt } from '../shared/hdr'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
+import { ITEM_LINES_FILE } from '../shared/item-stats'
 import { ITEMS_FILE, type ItemFacts } from '../shared/items'
 import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
 import { headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
-import { tipsFrom, type ItemSources, type Tips } from '../shared/tips'
+import { askable, tipsFrom, type ItemSources, type Tips } from '../shared/tips'
 import type { BossDrops } from '../shared/loot'
 import { groupFrom } from '../shared/group'
 import { arrived, inboxFrom, marksNews, pinFrom, routeNewsFrom, stepFrom, takenFrom } from '../shared/send'
@@ -586,7 +587,7 @@ function createWindow(): void {
     // before the map is ready (the Character panels, at the start) waits for it: answered missing, the page would drop it.
     // So do the items' facts, made again at most starts and asked for once by the panels that show names (inbox issue 43).
     const item = /^\/(items|pictures)\/(\d+)\.png$/.exec(path)
-    if (item || path === `/${ITEMS_FILE}`) await tiles.settled()
+    if (item || path === `/${ITEMS_FILE}` || path === `/${ITEM_LINES_FILE}`) await tiles.settled()
     const status = tiles.status()
     const file = status.state === 'ready' ? servedFile(status.folder, path) : null
     let bytes = file ? await readFile(file).catch(() => null) : null
@@ -884,6 +885,24 @@ function createWindow(): void {
     }
     tellTips()
   }
+  // The tooltip of an item no character has had (M10-F21), asked of the game while it is linked: the part "tips", the last
+  // items a popup showed without one, a send every ASK_EVERY at most (each send takes a name of the bank of fonts). The
+  // answer comes with the sheet, as the others do. One asked is not asked again while it is among the last.
+  const ASK_EVERY = 2000, ASK_MOST = 20
+  let wanted: string[] = [], asking: ReturnType<typeof setTimeout> | null = null
+  asks('ask-tip', (key: unknown): void => {
+    if (!askable(key) || tips[key] || wanted.includes(key) || !gameFolder || !channel || !addonHearsFonts(gameFolder)) return
+    if (linkStatus(link.snapshot(), Date.now()).kind !== 'connected') return
+    wanted = [...wanted.filter((k) => !tips[k]), key].slice(-ASK_MOST)
+    asking ??= setTimeout(() => {
+      asking = null
+      try {
+        send(addonsFolder(gameFolder!), { tips: wanted }, true)
+      } catch {
+        wanted = [] // the way to the game is not there: asked again at the next look
+      }
+    }, ASK_EVERY)
+  })
   // What the app holds of each sheet, told to the addon. A character whose book is here without the tooltips of its spells
   // (an app from before M20-F16 took them and left them out: the addon will not send them again) is told it is held at
   // revision 0, so that the addon sends it all again; until a sheet with its book comes, once a run.

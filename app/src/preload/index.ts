@@ -87,6 +87,8 @@ contextBridge.exposeInMainWorld('twinmap', {
   // My auctions (M26-F9): whether an auction undercut is told as an alert; set when given, the choice now in answer.
   ahUndercut: (on?: boolean): Promise<boolean> => ipcRenderer.invoke('ah-undercut', on),
   // Who sells an item, who drops it, where it is found.
+  // The tooltip of an item no character has had, asked of the game: it comes with onTips, if the game is linked.
+  askTip: (key: string): Promise<void> => ipcRenderer.invoke('ask-tip', key),
   itemSources: (item: number): Promise<ItemSources> => ipcRenderer.invoke('item-sources', item),
   bossDrops: (npc: number, items: number[]): Promise<BossDrops> => ipcRenderer.invoke('boss-drops', npc, items),
   // The panels of other addons, checked: told at load and at every change; those this window has in sight, for the game to

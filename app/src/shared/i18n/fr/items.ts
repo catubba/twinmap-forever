@@ -266,6 +266,7 @@ export default {
     inBags: '{count} dans les sacs',
     inBank: '{count} à la banque',
     noneHeld: 'Aucun de vos personnages n’a cet objet',
+    restFromGame: 'Le reste s’affichera ici dès que le jeu l’aura transmis.',
     soldBy: 'Vendu par {npc}',
     soldByIn: 'Vendu par {npc}, {zone}',
     // As a shop writes it: "2 a les 5".

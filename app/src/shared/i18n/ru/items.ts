@@ -278,6 +278,7 @@ export default {
     inBags: '{count} в сумках',
     inBank: '{count} в банке',
     noneHeld: 'Ни у одного из ваших персонажей нет этого предмета',
+    restFromGame: 'Остальное появится здесь, когда игра это сообщит.',
     // The NPC after a colon: GS MERCHANT.
     soldBy: 'Торговец: {npc}',
     soldByIn: 'Торговец: {npc}, {zone}',

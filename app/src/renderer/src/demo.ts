@@ -325,6 +325,7 @@ window.twinmap = {
   retakePortrait: nothing,
   savePortrait: nothing, // a browser downloads the picture by itself (Items.svelte)
   onTips: on('tips'),
+  askTip: nothing, // no game to ask
   itemSources: recalled('item-sources', { sold: [], drops: [], found: [] }),
   bossDrops: recalled('boss-drops', { drops: [], many: [] }),
   onPrices: on('prices'),

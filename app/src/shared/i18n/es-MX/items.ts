@@ -269,6 +269,7 @@ export default {
     inBags: '{count} en las bolsas',
     inBank: '{count} en el banco',
     noneHeld: 'Ninguno de tus personajes tiene este objeto',
+    restFromGame: 'El resto aparecerá aquí en cuanto el juego lo comunique.',
     // The NPC after a colon, like the game's "Vendedor" source line: "Vendido por" would agree with the item's gender.
     soldBy: 'Mercader: {npc}',
     soldByIn: 'Mercader: {npc}, {zone}',
