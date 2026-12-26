@@ -18,6 +18,18 @@ export default {
     mine: { other: '{class}，{count} 个专业' },
     parts: { classes: '职业', professions: '专业', rest: '其他' },
     weaponMasters: '武器大师',
+    loop: {
+      title: '环形路线：{zone}',
+      minutes: '{count} 分钟',
+      make: '生成环形路线',
+      replace: '替换当前路线',
+      making: '正在生成环形路线',
+      places: { other: '显示 {count} 处' },
+      none: '此地没有所显示的种类',
+      passedMounted: '途经 {places} 处中的 {passed} 处，{minutes} 分钟（坐骑）',
+      passedOnFoot: '途经 {places} 处中的 {passed} 处，{minutes} 分钟（步行）',
+      noWay: '此处没有可步行的环形路线',
+    },
     groups: {
       // The character (glossary), never 你: "隐藏全部你" would not read.
       you: '角色',

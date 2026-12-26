@@ -36,6 +36,28 @@ export default {
     parts: { classes: 'Classes', professions: 'Professions', rest: 'Other' },
     // In the list of Trainers: those who teach the use of a kind of weapon, as the game titles them.
     weaponMasters: 'Weapon masters',
+    // At the foot of the list of Ore and of Herbs: makes a loop to gather along, the stops of a route that starts over after the last.
+    loop: {
+      // The heading. {zone}: the zone in the middle of the map, as the game names it. One line of about 30 letters, else it wraps.
+      title: 'Loop in {zone}',
+      // Three buttons side by side: how long the loop may take. Very short.
+      minutes: '{count} min',
+      // The button that makes it. Short.
+      make: 'Make the loop',
+      // In its place while the player has a route of their own, which the loop takes the place of.
+      replace: 'Replace the route',
+      // In its place while the loop is worked out, a few seconds.
+      making: 'Making the loop',
+      // Under the button, small: how many places of the kinds ticked the zone has.
+      places: { one: '{count} place shown', other: '{count} places shown' },
+      // In its place where it has none.
+      none: 'None of the kinds shown are here',
+      // In its place once made: how many of those places the way passes, and how long it takes.
+      passedMounted: 'Passes {passed} of {places} places, {minutes} min mounted',
+      passedOnFoot: 'Passes {passed} of {places} places, {minutes} min on foot',
+      // In its place when no loop could be made.
+      noWay: 'No loop on foot here',
+    },
     // The groups: a heading in the menu, over its layers. Short.
     groups: {
       you: 'You',
