@@ -51,7 +51,7 @@ export const readRowLater = (window: WindowHandle, edge?: Edge): Promise<Buffer 
 export const captureAllowed = (): boolean => capture?.captureAllowed?.() ?? true
 export const requestCapture = (): boolean => capture?.requestCapture?.() ?? true
 export const stopCapture = (): void => capture?.stopCapture?.()
-/** Where the reader's problems go besides stderr: only the Linux reader tells them so far. Call after loadCapture. */
+/** Where the reader's problems go besides stderr: the Mac and Linux readers tell them. Call after loadCapture. */
 export const onCaptureProblem = (listener: (message: string) => void): void => capture?.onProblem?.(listener)
 // For the line the app's log gets when the link is lost (link.ts): only the Windows reader tells these so far.
 export const clientSize = (window: WindowHandle): { width: number; height: number } | null => capture?.clientSize?.(window) ?? null

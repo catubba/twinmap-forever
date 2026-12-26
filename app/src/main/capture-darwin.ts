@@ -11,6 +11,7 @@ import koffi from 'koffi'
 import type { Rect } from '../shared/window'
 import type { Edge } from './capture'
 import { contentTop, FOREVER_PROGRAM, inContent, windowRecord, type WindowRecord } from './capture-darwin-frame'
+import { problemList } from './capture-linux-frame'
 
 const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
 const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')
@@ -147,14 +148,12 @@ type Capture = { id: WindowHandle; geometry: string; child: ChildProcess; lockFd
 
 let active: Capture | undefined
 let retryAt = 0
-let lastProblem = ''
 let swept = false
 
-function problem(message: string): void {
-  if (lastProblem === message) return
-  lastProblem = message
-  console.error(`Twinmap capture: ${message}`)
-}
+const problems = problemList((line) => console.error(line))
+const problem = problems.say
+/** The app's record hears every problem once, those before it listened included. */
+export const onProblem = problems.listen
 
 function forgetFile(dir: string): void {
   try { unlinkSync(join(dir, 'frame')) } catch {}
