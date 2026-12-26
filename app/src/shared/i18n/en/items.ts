@@ -390,6 +390,18 @@ export default {
     bankUnseen: 'Bank not seen yet: open it in game once · {name}',
   },
 
+  // The panel of what a boss drops, at the top of the side panel (BossPanel.svelte, M10-F18). Its fold ends with npc.show or npc.hide.
+  loot: {
+    // Under the boss's name. {place}: the dungeon's name; {count}: how many items are its own.
+    place: { one: '{place} · {count} item', other: '{place} · {count} items' },
+    // The fold at the foot with the items that ten creatures or more drop. {count}: how many items.
+    shared: 'Dropped by many others too · {count}',
+    // Small, at the foot.
+    chance: 'The chance to drop shows where it is known.',
+    // In place of the list.
+    none: 'No loot known yet for this boss.',
+  },
+
   // The shopping list in the side panel, above Now (ShoppingList.svelte, M10-F4), and the + that puts things on it.
   shopping: {
     // On the band at its top.

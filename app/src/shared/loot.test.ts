@@ -1,0 +1,41 @@
+import { expect, test } from 'vitest'
+import { bossDrops, ITEM, type Questie } from '../main/questie'
+import { BOSS_LOOT } from './boss-loot'
+import { DUNGEON_PINS } from './dungeon-pins'
+import type { ItemFacts } from './items'
+import { lootOf, lootRows } from './loot'
+import { NEW_DUNGEON_PINS } from './new-dungeon-pins'
+
+test('a boss of the map is found in the table by its name, by its fight, or by its creature alone', () => {
+  const [, npc, items] = BOSS_LOOT[36]!.find(([name]) => name === 'Edwin VanCleef')!
+  expect(lootOf(36, 'Edwin VanCleef')).toEqual({ npc, items: new Map(items.map((i) => (typeof i === 'number' ? [i, 0] : i))) })
+  expect(npc).toBe(639)
+  expect(lootOf(289, 'Ras Frostwhisper')!.items.has(14487)).toBe(true) // Bonechill Hammer; the table says Ras Frostwhisperer
+  expect(lootOf(48, 'Gelihast')!.npc).toBe(6243)
+  expect(lootOf(349, 'Noxxion')).toEqual({ npc: 13282, items: new Map() })
+  expect(lootOf(36, 'Ras Frostwhisper')).toBeNull() // of another dungeon
+})
+
+test('most bosses on the maps of the dungeons have their loot', () => {
+  const pins = [...DUNGEON_PINS, ...NEW_DUNGEON_PINS].flatMap((d) => d.bosses.map(([name]) => ({ map: d.map, name })))
+  expect(pins.filter((p) => lootOf(p.map, p.name)).length / pins.length).toBeGreaterThan(0.95)
+  expect(BOSS_LOOT[289]!.length).toBeGreaterThanOrEqual(10) // Scholomance, which QuestieDB lacks most of
+  for (const [name, npc, items] of Object.values(BOSS_LOOT).flat()) {
+    expect(npc > 0 && items.length > 0, name).toBe(true)
+    for (const item of items) if (typeof item !== 'number') expect(item[1] > 0 && item[1] <= 100, `${name} ${item}`).toBe(true)
+  }
+})
+
+test("the boss's own items come first, the rarest at the top, and what ten creatures drop apart", () => {
+  // Item 1: this boss and another; 2: twelve creatures; 3: another boss; 4: in the table alone.
+  const drops: Record<number, number[]> = { 1: [639, 7], 2: Array.from({ length: 12 }, (_, i) => 639 + i), 3: [7] }
+  const db = { ids: { Item: [1, 2, 3] }, get: (_: string, id: number, field: number) => (field === ITEM.npcDrops ? drops[id] : null) } as unknown as Questie
+  const told = bossDrops(db, 639, [4, 1])
+  expect(told).toEqual({ drops: [1, 2], many: [2] })
+  expect(bossDrops(db, 5, [2])).toEqual({ drops: [], many: [2] }) // of the table, and many drop it
+  const fact = (name: string, quality: number): ItemFacts[string] => [name, quality, 0, 0, 0, 0, 0, 0]
+  const facts: ItemFacts = { 1: fact('Cape', 2), 2: fact('Cloth', 1), 4: fact('Barb', 3) }
+  expect(lootRows(new Map([[4, 1.5], [1, 0], [99, 5]]), told, facts)).toEqual({ own: [{ id: 4, name: 'Barb', quality: 3, chance: 1.5 }, { id: 1, name: 'Cape', quality: 2 }], shared: [{ id: 2, name: 'Cloth', quality: 1 }] })
+  // Without QuestieDB: the table alone.
+  expect(lootRows(new Map([[4, 0]]), { drops: [], many: [] }, facts).own.map((r) => r.id)).toEqual([4])
+})

@@ -50,6 +50,8 @@
   import ItemPopup from './ItemPopup.svelte'
   import SpellPopup from './SpellPopup.svelte'
   import NpcPanel from './NpcPanel.svelte'
+  import BossPanel from './BossPanel.svelte'
+  import type { Boss } from '../../shared/loot'
   import ShoppingList from './ShoppingList.svelte'
   import { addTo, shoppingFrom } from '../../shared/shopping'
   import { firstName, knownOf, shownOf } from '../../shared/characters'
@@ -355,6 +357,8 @@
   const china = $derived(inApp && (scanned(String(char?.region ?? '')) || Object.values(homes).some((h) => scanned(h.region))))
   // The vendor or trainer whose label is open on the map: its panel tops the side panel until closed.
   let npc = $state.raw<FixedPin | null>(null)
+  // The boss clicked inside a dungeon: what it drops, in the same place.
+  let boss = $state.raw<Boss | null>(null)
   const shown = $derived(shownOf(characters, picked))
   // An accent of the side or the class (M29-F6) follows the character shown.
   $effect(() => showWho(shown?.side, shown?.class ? shown.color : undefined))
@@ -632,7 +636,7 @@
 <div class="stash" inert bind:this={stashBox}>
   <div class="mapbox" style:--readout="{readoutWidth}px" use:section={'map'}>
     {#if mapReady}
-      <Stops id="map"><Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onunroute={unstop} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
+      <Stops id="map"><Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onunroute={unstop} onnpc={(pin) => (npc = pin)} onboss={(b) => (boss = b)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
     {:else if tiles}
       <div class="making" class:failed={tiles.state === 'failed' || tiles.state === 'no-game'}>
         <p>{tilesLine(tiles)}</p>
@@ -690,6 +694,9 @@
     {/if}
     {#if npc}
       {#key npc}<Stops id="now"><NpcPanel pin={npc} {sheets} {shown} {now} {listing} onclose={() => (npc = null)} onadd={addToList} /></Stops>{/key}
+    {/if}
+    {#if boss}
+      {#key boss}<Stops id="now"><BossPanel {boss} onclose={() => (boss = null)} /></Stops>{/key}
     {/if}
     <!-- The shopping list (M10-F4), above Now: a block taken out into a panel of its own as the others are. -->
     <div class="block-home"><div class="block surface" use:section={'shopping'}>

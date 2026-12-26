@@ -9,6 +9,7 @@ import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, Quest
 import { wowheadOf } from '../shared/wowhead'
 import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
+import { MANY, type BossDrops } from '../shared/loot'
 import { goodsOf, resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
 import { t, type Key } from '../shared/i18n'
 import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
@@ -713,6 +714,25 @@ export function questMoney(gameFolder: string, locale = gameLocale(gameFolder) ?
   }
   moneyRead = { file, at, money }
   return money
+}
+
+// What each creature drops, and how many drop each item: QuestieDB has it by item, so it is turned round once.
+const turned = new WeakMap<Questie, { by: Map<number, number[]>; droppers: Map<number, number> }>()
+
+/** What a creature drops, from QuestieDB, and which of that and of the items given many others drop too (the loot of a boss, M10-F18). */
+export function bossDrops(db: Questie, npc: number, items: number[]): BossDrops {
+  let made = turned.get(db)
+  if (!made) {
+    made = { by: new Map(), droppers: new Map() }
+    for (const item of db.ids.Item) {
+      const from = list(db.get('Item', item, ITEM.npcDrops)).filter((n): n is number => typeof n === 'number')
+      if (from.length) made.droppers.set(item, from.length)
+      for (const who of from) (made.by.get(who) ?? made.by.set(who, []).get(who)!).push(item)
+    }
+    turned.set(db, made)
+  }
+  const { by, droppers } = made, drops = by.get(npc) ?? []
+  return { drops, many: [...new Set([...items, ...drops])].filter((item) => (droppers.get(item) ?? 0) >= MANY) }
 }
 
 /** Who sells an item, who drops it and where it is found, from QuestieDB: with a place each, a few of each (the popup of an item, M10-F15). */

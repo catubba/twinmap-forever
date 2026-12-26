@@ -332,6 +332,13 @@ export default {
     bankUnseen: '银行尚未查看：在游戏中打开一次 · {name}',
   },
 
+  loot: {
+    place: { other: '{place} · {count}件物品' },
+    shared: '许多其他敌人也会掉落 · {count}',
+    chance: '掉落几率仅在已知时显示。',
+    none: '尚不知道这个首领的掉落。',
+  },
+
   // The shopping list (M10-F4): en/items.ts says where each text shows.
   shopping: {
     title: '购物清单',

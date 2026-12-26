@@ -342,6 +342,13 @@ export default {
     bankUnseen: 'Банк еще не открывали: откройте его один раз в игре · {name}',
   },
 
+  loot: {
+    place: { one: '{place} · {count} предмет', few: '{place} · {count} предмета', many: '{place} · {count} предметов', other: '{place} · {count} предмета' },
+    shared: 'Падает и со многих других · {count}',
+    chance: 'Шанс выпадения указан там, где он известен.',
+    none: 'Добыча этого босса пока неизвестна.',
+  },
+
   // The shopping list (M10-F4): en/items.ts says where each text shows.
   shopping: {
     title: 'Список покупок',

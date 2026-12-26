@@ -329,6 +329,13 @@ export default {
     bankUnseen: 'Bank noch nicht gesehen: öffnet sie einmal im Spiel · {name}',
   },
 
+  loot: {
+    place: { one: '{place} · {count} Gegenstand', other: '{place} · {count} Gegenstände' },
+    shared: 'Auch bei vielen anderen · {count}',
+    chance: 'Die Dropchance steht dort, wo sie bekannt ist.',
+    none: 'Für diesen Boss ist noch keine Beute bekannt.',
+  },
+
   // The shopping list (M10-F4): en/items.ts says where each text shows.
   shopping: {
     title: 'Einkaufsliste',

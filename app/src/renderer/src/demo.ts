@@ -326,6 +326,7 @@ window.twinmap = {
   savePortrait: nothing, // a browser downloads the picture by itself (Items.svelte)
   onTips: on('tips'),
   itemSources: recalled('item-sources', { sold: [], drops: [], found: [] }),
+  bossDrops: recalled('boss-drops', { drops: [], many: [] }),
   onPrices: on('prices'),
   onPricesBeside: () => {},
   ...auction.calls,

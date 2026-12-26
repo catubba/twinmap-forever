@@ -28,6 +28,7 @@ declare global {
       savePortrait: (key: string) => Promise<void>
       onTips: (listener: (tips: import('../../shared/tips').Tips) => void) => void
       itemSources: (item: number) => Promise<import('../../shared/tips').ItemSources>
+      bossDrops: (npc: number, items: number[]) => Promise<import('../../shared/loot').BossDrops>
       onPrices: (listener: (told: import('../../shared/ah').PricesTold) => void) => void
       onPricesBeside: (listener: (i: number, told: import('../../shared/ah').PricesTold) => void) => void
       ahHouse: (region: string, house: number, beside: number[]) => Promise<void>

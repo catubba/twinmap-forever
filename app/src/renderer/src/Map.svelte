@@ -28,6 +28,7 @@
   import { wayOf, whereIs, zonesByArea } from '../../shared/now'
   import type { ExtTold } from '../../shared/ext'
   import { MORE_BOSS_PINS } from '../../shared/more-boss-pins'
+  import { lootOf, type Boss } from '../../shared/loot'
   import { PIN_HEIGHTS } from '../../shared/pin-heights'
   import { DUNGEON_ROUTES } from '../../shared/dungeon-routes'
   import { FIRST_ENTRANCE, MORE_DOORS } from '../../shared/dungeon-doors'
@@ -76,7 +77,7 @@
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
-  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onunroute, onnpc, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
+  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onunroute, onnpc, onboss, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onboss?: (boss: Boss | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -173,6 +174,13 @@
   let insideNpc = $state<FixedPin | null>(null)
   const labelledNpc = $derived(labelled?.npc ?? insideNpc)
   $effect(() => onnpc?.(labelledNpc))
+  // A boss clicked inside a dungeon: the panel of what it drops (BossPanel.svelte), one panel at a time with a trainer's.
+  let insideBoss = $state.raw<Boss | null>(null)
+  $effect(() => onboss?.(insideBoss))
+  const openBoss = (map: number, name: string, place: string): void => {
+    insideNpc = null
+    insideBoss = { map, name, shown: gameName(name), place }
+  }
   // Where the character is on the world map, for the distance on the label.
   let me = $state<{ units: Point; continent: Continent } | null>(null)
   // The yards and the time are those of the way on foot, where one is found: asked for the one point, again every few dozen yards.
@@ -771,7 +779,7 @@
     if (!map) return
     ground(WORLDS.find((w) => w.continent === which)!.name)
     inside = null
-    insideNpc = null
+    insideNpc = insideBoss = null
     browsing = null
     if (labelled && labelled.continent !== which) labelled = null
     showRooms([])
@@ -875,7 +883,7 @@
       name.append(p.name, document.createElement('br'), Object.assign(document.createElement('small'), { textContent: p.sub ?? t('app.now.trainer') }))
       L.marker(atYards(p.inside), { keyboard: false, icon: trainerIcon(p) })
         .bindTooltip(name, { permanent: true, direction: 'bottom', offset: [0, 11], className: 'boss-name trainer-name' })
-        .on('click', () => (insideNpc = { ...p }))
+        .on('click', () => ((insideBoss = null), (insideNpc = { ...p })))
         .addTo(insideTrainers)
     }
     insideTrainers.addTo(map)
@@ -890,7 +898,7 @@
     pins.clearLayers()
     inside = m
     labelled = null
-    insideNpc = null
+    insideNpc = insideBoss = null
     showCities()
     showCaves()
     levels = Math.max(0, ...m.pieces.filter((p) => ofDungeon(m.id, p)).map((p) => p.level))
@@ -901,14 +909,14 @@
     pinned = dungeons.length > 0
     // A boss: its skull, and its name written under it, there without the pointer on it. On a second
     // screen nobody hovers while playing. Those of the pins, then the ones the pins lacked.
-    const all = [...dungeons.flatMap((d) => d.bosses), ...MORE_BOSS_PINS.filter(([map]) => map === m.id).map(([, name, u, v]) => [name, u, v] as const)]
+    const all = [...dungeons.flatMap((d) => d.bosses.map(([name, u, v]) => [name, u, v, d.name] as const)), ...MORE_BOSS_PINS.filter(([map]) => map === m.id).map(([, name, u, v]) => [name, u, v, m.name] as const)]
     // How high each stands, where that is known: the 3D view puts it on its own floor (pins3d.ts). The 2D map has no use for it.
     const high = PIN_HEIGHTS[m.id] ?? {}
     const pinAt = (u: number, v: number, name: string): L.LatLng => L.latLng(atYards({ u, v }).lat, atYards({ u, v }).lng, high[name])
-    for (const [name, u, v] of all) {
+    for (const [name, u, v, place] of all) {
       // A rare boss is not there in every run: a silver ring, and said in its name.
       const rare = RARE_BOSSES.has(nameOfBoss(name)), shown = gameName(name)
-      bossMarks.push({ name, rare, u, v, gone: false, marker: L.marker(pinAt(u, v, name), { keyboard: false, icon: bossIcon(false, rare) }).bindTooltip(rare ? t('map.pins.rareBoss', { name: shown }) : shown, { permanent: true, direction: 'bottom', offset: [0, rare ? 11 : 9], className: 'boss-name' }).addTo(pins) })
+      bossMarks.push({ name, rare, u, v, gone: false, marker: L.marker(pinAt(u, v, name), { keyboard: false, icon: bossIcon(false, rare) }).bindTooltip(rare ? t('map.pins.rareBoss', { name: shown }) : shown, { permanent: true, direction: 'bottom', offset: [0, rare ? 11 : 9], className: 'boss-name' }).on('click', () => openBoss(m.id, name, gameName(place))).addTo(pins) })
     }
     // The entrances: each wing's, and the other doors of the map where the app knows where they put the player in
     // (Uldaman's back door). Where there are several, each is named as its door on the world map is.
@@ -1672,7 +1680,7 @@
     // there is nothing to say of a point yet.
     made.on('click', (e) => {
       if (labelled) return void (labelled = null)
-      if (inside) return void (insideNpc = null)
+      if (inside) return void (insideNpc = insideBoss = null)
       if (holder.clientWidth < 640) layersOpen = false // on a narrow map the menu would lie over the label
       const units = { x: e.latlng.lng, y: -e.latlng.lat }, found = zoneAt(maps, continent, units)
       labelled = {
@@ -2988,7 +2996,9 @@
   {#if inside && inside.bosses.length && !pinned}
     <ol class="menu bosses" in:fly={drop()} out:fade={gone}>
       {#each bossList as boss (boss)}
-        <li class:dead={dead.has(nameOfBoss(boss))}>{gameName(boss)}</li>
+        <li class:dead={dead.has(nameOfBoss(boss))}>
+          {#if lootOf(inside.id, boss)}<button onclick={() => openBoss(inside!.id, boss, gameName(inside!.name))}>{gameName(boss)}</button>{:else}{gameName(boss)}{/if}
+        </li>
       {/each}
     </ol>
   {/if}
@@ -3637,6 +3647,19 @@
   .map :global(.boss-name.dead) {
     color: var(--map-dead);
     text-decoration: line-through;
+  }
+  .bosses button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-decoration: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .bosses button:hover {
+    color: var(--gold);
   }
   .bosses .dead {
     color: var(--text-dim);

@@ -326,6 +326,13 @@ export default {
     bankUnseen: 'Banco aún sin ver: ábrelo una vez en el juego · {name}',
   },
 
+  loot: {
+    place: { one: '{place} · {count} objeto', many: '{place} · {count} objetos', other: '{place} · {count} objetos' },
+    shared: 'También lo sueltan muchos otros · {count}',
+    chance: 'La probabilidad aparece donde se conoce.',
+    none: 'Aún no se conoce el botín de este jefe.',
+  },
+
   // The shopping list (M10-F4): en/items.ts says where each text shows.
   shopping: {
     title: 'Lista de la compra',

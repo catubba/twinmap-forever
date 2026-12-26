@@ -336,6 +336,13 @@ export default {
     bankUnseen: '은행을 아직 열어 보지 않았습니다: 게임에서 한 번 여십시오 · {name}',
   },
 
+  loot: {
+    place: { other: '{place} · 아이템 {count}개' },
+    shared: '다른 여러 적도 떨어뜨림 · {count}',
+    chance: '획득 확률은 알려진 경우에만 표시됩니다.',
+    none: '이 우두머리의 전리품은 아직 알려지지 않았습니다.',
+  },
+
   // The shopping list (M10-F4): en/items.ts says where each text shows.
   shopping: {
     title: '구매 목록',

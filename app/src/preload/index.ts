@@ -12,6 +12,7 @@ import type { Kept, KeptKey } from '../shared/kept'
 import type { PortraitsTold } from '../shared/portrait'
 import type { Sheets } from '../shared/sheet'
 import type { ItemSources, Tips } from '../shared/tips'
+import type { BossDrops } from '../shared/loot'
 import type { LinkSnapshot } from '../shared/link'
 import type { Updating } from '../main/update'
 import type { QuestsStatus } from '../shared/quests'
@@ -87,6 +88,7 @@ contextBridge.exposeInMainWorld('twinmap', {
   ahUndercut: (on?: boolean): Promise<boolean> => ipcRenderer.invoke('ah-undercut', on),
   // Who sells an item, who drops it, where it is found.
   itemSources: (item: number): Promise<ItemSources> => ipcRenderer.invoke('item-sources', item),
+  bossDrops: (npc: number, items: number[]): Promise<BossDrops> => ipcRenderer.invoke('boss-drops', npc, items),
   // The panels of other addons, checked: told at load and at every change; those this window has in sight, for the game to
   // send them, answered with what there is now (the window may have mounted after it was told); an addon turned on or off, and a
   // feed chosen or not.
