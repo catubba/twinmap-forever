@@ -157,6 +157,19 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         }
     }
 
+    // The sums in steps, each with its type: the compiler gives up on them in one piece.
+    private func storeShot(_ image: CVPixelBuffer, x: Int, y: Int, width: Int, height: Int, at: Double) {
+        let before: Int = layout.width * (layout.topRows + 1) + 2 * layout.height // pixels: the band, the bottom row, the columns
+        let shot: UnsafeMutableRawPointer = memory + (headerBytes + before * 4)
+        let row: Int = width * 4
+        let place: [Int32] = [Int32(x), Int32(y), Int32(width), Int32(height)]
+        _ = locked(image) { (source: UnsafeMutableRawPointer, stride: Int) in
+            for line in 0..<height { memcpy(shot + line * row, source + line * stride, row) }
+            for i in 0..<place.count { memory.storeBytes(of: place[i], toByteOffset: 4 + i * 4, as: Int32.self) }
+            memory.storeBytes(of: at, toByteOffset: 24, as: Double.self)
+        }
+    }
+
     private func keep(_ image: CVPixelBuffer?, x: Int, y: Int, width: Int, height: Int) {
         let at = Date().timeIntervalSince1970 * 1000
         queue.async { [self] in
@@ -166,14 +179,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                 warn("ScreenCaptureKit shot: another size than asked")
                 return
             }
-            let shot = memory + headerBytes + (layout.width * (layout.topRows + 1) + 2 * layout.height) * 4
-            _ = locked(image) { source, stride in
-                for line in 0..<height { memcpy(shot + line * width * 4, source + line * stride, width * 4) }
-                for (i, value) in [x, y, width, height].enumerated() {
-                    memory.storeBytes(of: Int32(value), toByteOffset: 4 + i * 4, as: Int32.self)
-                }
-                memory.storeBytes(of: at, toByteOffset: 24, as: Double.self)
-            }
+            storeShot(image, x: x, y: y, width: width, height: height, at: at)
         }
     }
 }
