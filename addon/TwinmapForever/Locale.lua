@@ -79,6 +79,10 @@ ns.texts = {
     ["strip.tipInside"] = "Inside dungeons and battlegrounds the app finds your place from this minimap.",
     ["strip.tipHideInside"] = "Right-click to hide it until the next dungeon or battleground.",
 
+    -- A window in the middle of the screen, once, with an OK button, when Twinmap sees a filter spoil the strip (Strip.lua).
+    -- The last line is where the setting options.shield is: Options and AddOns as the game's menu names them, Strip as options.strip.
+    ["strip.filter"] = "A filter on the game's picture (NVIDIA game filter, ReShade) keeps Twinmap from reading the addon's strip. The addon has added a still gray line beside it: 2 pixels instead of 1. If the link is still lost, turn the filter off.\n\nTo remove the line: Options > AddOns > Twinmap Forever > Strip.",
+
     -- The addon's page in the game's settings (Options.lua). A button reads options.row: "Strip: On". Buttons are 180 wide.
     -- At the top of the strip's page; the button below is the Strip one (On, Paused).
     ["options.flicker"] = "Photosensitivity warning: Twinmap sends data to the app by changing the colors of a one pixel line at the edge of the game window, many times per second. If flickering light affects you, pause the strip with the button below, or at any time with /twinmap pause.",
@@ -94,6 +98,11 @@ ns.texts = {
     ["options.position.left"] = "Left edge",
     ["options.position.right"] = "Right edge",
     ["options.position.hint"] = "The edge of the game window the line sits on.",
+    -- The still line of strip.filter, on or off. This button is 300 wide.
+    ["options.shield"] = "Gray line beside the strip",
+    ["options.shield.on"] = "On",
+    ["options.shield.off"] = "Off",
+    ["options.shield.hint"] = "Helps Twinmap read the strip through filters on the game's picture. Twinmap turns it on by itself when it needs it.",
     -- The addon's own settings page (Options.lua): a heading, the box for Alt and a left click on the game's world map (Marks.lua),
     -- then the commands. options.command is one line of them: {command} is "/twinmap pause", {what} what it does.
     ["options.map"] = "Game map",

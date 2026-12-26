@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { createGame } from './game'
-import { decodeRow, PROTOCOL, readStrip, rowLooks, startHidden, stretchAfter, type Block } from './strip'
+import { decodeRow, PROTOCOL, readStrip, rowLooks, sharpened, startHidden, stretchAfter, type Block } from './strip'
 
 // Strips the addon really drew, recorded in the simulated game by addon/tests/record.js.
 // Each is a string of cells, one digit 0 to 7 (R*4 + G*2 + B) per pixel.
@@ -340,6 +340,41 @@ test('a strip at rest whose start is past the screens is told from the picture a
   expect(startHidden(row([960, 0], [2500, 25], [60, 90]))).toBe(false) // the game's picture
   expect(startHidden(pixels(strips.session[0]!))).toBe(false)
   expect(startHidden(new Uint8Array())).toBe(false)
+})
+
+// The edge of the game's window, line by line, as a filter that sharpens leaves its first line: each pixel away from the mean of
+// its neighbours. A strip (its cells, then the even grey), a still line beside it or not, then a picture dark to bright.
+function edgeOf(cells: string, shield: boolean, strength: number, picture = (x: number): number => 20 + (x / 1920) * 200): [Uint8Array, Uint8Array] {
+  const wide = 1920, grey = [25, 25, 25], lines: number[][][] = []
+  if (cells) lines.push(Array.from({ length: wide }, (_, x) => (x < cells.length ? [4, 2, 1].map((bit) => (Number(cells[x]) & bit ? 50 : 0)) : grey)))
+  if (shield) lines.push(Array.from({ length: wide }, () => grey))
+  while (lines.length < 3) lines.push(Array.from({ length: wide }, (_, x) => [1, 0.9, 0.6].map((c) => picture(x) * c)))
+  const at = (y: number, x: number): number[] => lines[Math.max(0, y)]![Math.min(wide - 1, Math.max(0, x))]!
+  const line = (y: number): Uint8Array =>
+    Uint8Array.from(Array.from({ length: wide }, (_, x) => [0, 1, 2].map((c) => {
+      let sum = 0
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) sum += at(y + dy, x + dx)[c]!
+      return Math.max(0, Math.min(255, Math.round(at(y, x)[c]! + strength * (at(y, x)[c]! - sum / 9))))
+    })).flat())
+  return [line(0), line(1)]
+}
+
+test('a filter that sharpens the picture is told from the line it leaves of the strip, and the still line beside the strip keeps it out', () => {
+  const block = strips.narrow[0]!, asRow = (rgb: Uint8Array): Uint8Array => Uint8Array.from(Array.from({ length: rgb.length / 3 }, (_, i) => [rgb[i * 3 + 2]!, rgb[i * 3 + 1]!, rgb[i * 3]!, 0]).flat())
+  for (const strength of [0.5, 1, 2]) {
+    expect(sharpened(...edgeOf('7', false, strength))).toBe(true) // at rest
+    expect(sharpened(...edgeOf(block, false, strength))).toBe(true)
+    expect(sharpened(...edgeOf('7', true, strength))).toBe(false)
+  }
+  const bright = (): number => 220
+  expect(readStrip(asRow(edgeOf(block, false, 1, bright)[0])).reading.kind).not.toBe('block')
+  expect(readStrip(asRow(edgeOf(block, true, 1, bright)[0])).reading.kind).toBe('block')
+  // No filter: the strip, the game's picture with or without one, a black border.
+  expect(sharpened(...edgeOf('7', false, 0))).toBe(false)
+  expect(sharpened(...edgeOf(block, false, 0))).toBe(false)
+  expect(sharpened(...edgeOf('', false, 0))).toBe(false)
+  expect(sharpened(...edgeOf('', false, 1, (x) => (x / 1920) * 60))).toBe(false)
+  expect(sharpened(new Uint8Array(5760), edgeOf('', false, 0)[0])).toBe(false)
 })
 
 test('the log says what an edge shows when no strip reads there', () => {

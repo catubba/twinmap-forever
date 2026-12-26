@@ -73,6 +73,11 @@ test('the corner the strip starts at off the screens or covered: said once the l
   expect(linkStatus({ ...link('open', heard(3000)), cornerHidden: true }, NOW).kind).toBe('connected')
 })
 
+test('the strip spoiled by a filter says so once the link is lost', () => {
+  expect(linkStatus({ ...link('open'), filtered: true }, NOW)).toEqual({ kind: 'unreadable', word: 'Link lost', tone: 'objective', line: t('app.link.unreadable') })
+  expect(linkStatus({ ...link('open', heard(3000)), filtered: true }, NOW).kind).toBe('connected')
+})
+
 test('a different protocol says which of the two to update, whatever else is true', () => {
   expect(linkStatus(link('open', { ...heard(1000), protocol: protocolMismatch(3) }), NOW)).toMatchObject({ kind: 'update-app', word: 'Update the app', tone: 'objective' })
   const older = linkStatus(link('open', { protocol: protocolMismatch(0) }, 5), NOW)
@@ -150,6 +155,6 @@ test('the window and the phones get the sections the window reads, and only thos
 test('a snapshot is worth sending when a section came or the link changed, not for its clock', () => {
   const base = link('open', heard(1000))
   expect(linkKey({ ...base, seconds: 999, reads: 12345, cpu: 3.2 })).toBe(linkKey(base))
-  for (const other of [link('open', heard(500)), link('minimized', heard(1000)), { ...base, paused: true }, { ...base, resumedAt: NOW }, { ...base, cornerHidden: true as const }, { ...base, inside: { why: 'no rooms' } }])
+  for (const other of [link('open', heard(500)), link('minimized', heard(1000)), { ...base, paused: true }, { ...base, resumedAt: NOW }, { ...base, cornerHidden: true as const }, { ...base, filtered: true as const }, { ...base, inside: { why: 'no rooms' } }])
     expect(linkKey(other)).not.toBe(linkKey(base))
 })

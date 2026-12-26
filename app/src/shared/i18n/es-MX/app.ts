@@ -61,7 +61,7 @@ export default {
     olderAddon: 'El addon Twinmap Forever es más antiguo que esta aplicación (protocolo {addon}, esta aplicación usa el {app}). Actualiza el addon desde CurseForge y reinicia el juego.',
     connecting: 'Conectando',
     lost: 'Conexión perdida',
-    lostLine: 'No llega ninguna señal del juego. Inicia sesión y verifica que el addon Twinmap Forever esté activado y que su franja no esté en pausa.',
+    noSignal: 'No llega ninguna señal del juego. Inicia sesión y verifica que el addon Twinmap Forever esté activado y que su franja no esté en pausa. Si sigue sin conectarse, desactiva los filtros de la imagen del juego (filtros de juego de NVIDIA, ReShade).',
     unreadable: 'Twinmap ve la franja del addon en el borde de la ventana del juego, pero no puede leerla: algo cambia sus colores o la cubre. Desactiva los filtros de la imagen del juego (filtros de juego de NVIDIA, ReShade) y quita otras ventanas de ese borde.',
     cornerHidden: 'La esquina superior izquierda de la ventana del juego está fuera de tus pantallas o cubierta, y la franja del addon empieza ahí: Twinmap no puede leerla. En el juego, abre Opciones, AddOns, Twinmap Forever y pon Posición en "Borde derecho". Si ya está ahí, verifica que la franja no esté en pausa.',
     screenRecording: 'Twinmap aún no puede leer la ventana del juego. Activa Twinmap en "Configuración del Sistema > Privacidad y seguridad > Grabación de audio del sistema y pantalla" (agrégalo con + si no aparece en la lista), y luego vuelve a abrir Twinmap.',

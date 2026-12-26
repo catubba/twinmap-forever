@@ -1,5 +1,5 @@
 -- The addon's pages in the game's settings. Its own: what it does on the game's map, and its commands. Under it, the
--- strip's: its pause and where it sits.
+-- strip's: its pause, where it sits, and the still line beside it.
 local _, ns = ...
 
 local L = ns.L
@@ -9,6 +9,7 @@ local L = ns.L
 local ROWS = {
   { key = "paused", text = "strip", values = { false, true }, names = { "on", "paused" } },
   { key = "position", text = "position", values = { "TOP", "BOTTOM", "LEFT", "RIGHT" }, names = { "top", "bottom", "left", "right" } },
+  { key = "shield", text = "shield", values = { false, true }, names = { "off", "on" }, width = 300 },
 }
 
 local function IndexOf(row)
@@ -88,7 +89,7 @@ end
 
 for i, row in ipairs(ROWS) do
   local button = CreateFrame("Button", "TwinmapForeverOption" .. i, panel, "UIPanelButtonTemplate")
-  button:SetSize(180, 24)
+  button:SetSize(row.width or 180, 24)
   button:SetPoint("TOPLEFT", warning, "BOTTOMLEFT", 0, -20 - (i - 1) * 56)
   button:SetScript("OnClick", function()
     ns.db[row.key] = row.values[IndexOf(row) % #row.values + 1]

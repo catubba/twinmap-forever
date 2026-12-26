@@ -237,6 +237,22 @@ export function startHidden(row: Uint8Array): boolean {
 }
 
 /**
+ * Whether the line at the edge is the strip spoiled by a filter that sharpens the picture (NVIDIA's game filters, ReShade).
+ * Such a filter takes each line away from the ones next to it: the strip's even grey comes out darker where the picture
+ * beside it is bright, down to black, and with it every block. Nothing else does that: two lines of a picture are bright
+ * and dark together, and a strip or a border that no filter touches is the same all along.
+ * edge, beside: the line at the edge and the next one in, three bytes a pixel.
+ */
+export function sharpened(edge: Uint8Array, beside: Uint8Array): boolean {
+  if (edge.length !== beside.length || edge.length < 300 || edge.some((v) => v > REST * 6)) return false
+  const light = (line: Uint8Array, i: number): number => (line[i * 3]! + line[i * 3 + 1]! + line[i * 3 + 2]!) / 3
+  const order = Array.from({ length: edge.length / 3 }, (_, i) => i).sort((a, b) => light(beside, a) - light(beside, b))
+  const quarter = order.length >> 2, mean = (line: Uint8Array, of: number[]): number => of.reduce((sum, i) => sum + light(line, i), 0) / of.length
+  const dark = order.slice(0, quarter), bright = order.slice(-quarter)
+  return mean(beside, bright) - mean(beside, dark) >= 20 && mean(beside, bright) - mean(edge, bright) >= 20 && mean(edge, dark) - mean(edge, bright) >= 3
+}
+
+/**
  * What a row read off an edge of the game's window shows, in a few words for the app's log: when no strip reads,
  * why. One colour is a window or a black bar over the edge, or nothing drawn there; many colours and wide ranges
  * are the game's picture; a strip changed on the way (a filter) shows as a few colours in each channel's range. The

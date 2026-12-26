@@ -18,6 +18,7 @@ function ns.InRange(v) return type(v) == "number" and v >= 0 and v <= 100 end
 local DEFAULTS = {
   paused = false,    -- true: nothing is drawn
   position = "TOP",  -- edge of the window the strip sits on: "TOP", "BOTTOM", "LEFT" or "RIGHT"
+  -- shield: true, the still line beside the strip (Strip.lua). No default: nil until the app turns it on or the player chooses.
   altClick = true,   -- Alt and a left click on the game's map sets a pin (Marks.lua); false leaves it to other addons
 }
 -- The choices of the camouflage trials, saved up to 1.3.0: how the strip is drawn is fixed now (Strip.lua).

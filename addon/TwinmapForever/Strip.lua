@@ -358,6 +358,7 @@ local function Encode(id, payload)
 end
 
 local strip, anchored, sized
+local shield, shielded -- the still line beside the strip, and the edge it was last placed on
 -- A block's two looks, "plain" and "negative", are painted once and then only shown and hidden:
 -- showing one costs nothing, so they can swap every frame. "flat" is one even cell.
 local layers = {}
@@ -382,6 +383,32 @@ end
 
 local POINTS = { TOP = "TOPLEFT", BOTTOM = "BOTTOMLEFT", LEFT = "TOPLEFT", RIGHT = "TOPRIGHT" }
 
+-- The still line beside the strip, towards the picture, as even a gray as the strip at rest. A filter that sharpens the
+-- picture mixes each line with the ones next to it, and a bright picture turns the strip all black: this line keeps them
+-- apart. Only for who has such a filter (ns.db.shield), as it makes the edge two pixels thick instead of one.
+local SHIELD_POINTS = { TOP = { "TOPLEFT", "BOTTOMLEFT" }, BOTTOM = { "BOTTOMLEFT", "TOPLEFT" }, LEFT = { "TOPLEFT", "TOPRIGHT" }, RIGHT = { "TOPRIGHT", "TOPLEFT" } }
+-- resized: the strip has another length or another edge.
+local function PlaceShield(resized)
+  local edge = ns.db.shield and (ns.db.position or "TOP") or nil
+  if edge == shielded and not resized then return end
+  shielded = edge
+  if not edge then
+    if shield then shield:Hide() end
+    return
+  end
+  if not shield then
+    shield = CreateFrame("Frame", "TwinmapForeverShield", strip)
+    local t, mid = shield:CreateTexture(nil, "OVERLAY"), (OFF + ON) / 2
+    t:SetAllPoints(shield)
+    t:SetColorTexture(mid, mid, mid, 1)
+  end
+  local at = SHIELD_POINTS[edge] or SHIELD_POINTS.TOP
+  shield:ClearAllPoints()
+  shield:SetPoint(at[1], strip, at[2], 0, 0)
+  if Side() then shield:SetSize(CELL, RowCells() * CELL) else shield:SetSize(RowCells() * CELL, CELL) end
+  shield:Show()
+end
+
 local function Place()
   if not strip then
     strip = CreateFrame("Frame", "TwinmapForeverStrip", UIParent)
@@ -395,13 +422,15 @@ local function Place()
     strip:SetPoint(point, UIParent, point, 0, 0)
     anchored, sized = ns.db.position, nil
   end
-  if not sized then -- again whenever the window changes size, or the strip goes to another edge
+  local resized = not sized
+  if resized then -- again whenever the window changes size, or the strip goes to another edge
     -- One UI unit = one physical pixel.
     local _, physH = GetPhysicalScreenSize()
     strip:SetScale(768 / physH)
     if Side() then strip:SetSize(CELL, RowCells() * CELL) else strip:SetSize(RowCells() * CELL, CELL) end
     sized = true
   end
+  PlaceShield(resized)
 end
 
 local function Layer(key)
@@ -514,6 +543,24 @@ ns.receivers = ns.receivers or {} -- the files after this one add theirs; Inbox.
 ns.receivers.pause = function(value, _, again)
   if again then return end
   ns.linkPaused = type(value) == "number"
+end
+
+-- The app sees a filter on the game's picture spoil the strip (NVIDIA's game filters, ReShade): the still line beside the
+-- strip goes on, and a window says so, once and not in a fight. A player who has turned the line on or off is not overruled.
+local function TellFilter()
+  if not StaticPopup_Show then return end
+  StaticPopupDialogs.TWINMAP_FOREVER_FILTER = { text = "Twinmap Forever\n\n" .. ns.L["strip.filter"], button1 = OKAY or "OK", timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3 }
+  StaticPopup_Show("TWINMAP_FOREVER_FILTER")
+end
+local fightOver = CreateFrame("Frame")
+fightOver:SetScript("OnEvent", function(self)
+  self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+  TellFilter()
+end)
+ns.receivers.filter = function(value)
+  if value ~= true or ns.db.shield ~= nil then return end
+  ns.db.shield = true
+  if InCombatLockdown() then fightOver:RegisterEvent("PLAYER_REGEN_ENABLED") else TellFilter() end
 end
 
 -- What is on screen while no block is: the even line.
@@ -661,6 +708,7 @@ driver:SetScript("OnUpdate", function(_, elapsed)
     if cutFor then Recut() end
     cutFor = ns.db.position
   end
+  if strip and (ns.db.shield and true or false) ~= (shielded ~= nil) then Place() end -- turned on or off
   if not startAt then return end
   if ns.db.paused or ns.linkPaused then
     if not paused then

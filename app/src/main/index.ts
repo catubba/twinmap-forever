@@ -474,6 +474,16 @@ function createWindow(): void {
     },
     updatesItself() && settings.noUpdates !== true,
     () => flightMasters() === true,
+    // The addon adds a still line beside its strip, unless the player has chosen without, and tells the player (Strip.lua).
+    (edge) => {
+      record.say(`filter: the strip at the ${edge} edge comes sharpened, the addon is asked for the line beside it`)
+      if (!gameFolder || !addonHearsFonts(gameFolder)) return
+      try {
+        send(addonsFolder(gameFolder), { filter: true }, true)
+      } catch {
+        record.say('filter: not told, the way to the addon is not ready')
+      }
+    },
   )
   // The Pause button: the app stops reading the strip and asks the addon to stop drawing it, for this run
   // of the app and that session of the game's interface alone. The part "pause" is a number new at every
