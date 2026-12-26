@@ -27,6 +27,14 @@ const title = 'Twinmap capture probe'
 const started = performance.now()
 console.log(`CGPreflightScreenCaptureAccess: ${capture.captureAllowed()}`)
 
+async function until(read, problem = 'nothing read') {
+  for (const deadline = performance.now() + 5000; performance.now() < deadline; await sleep(15)) {
+    const got = read()
+    if (got) return got
+  }
+  throw new Error(problem)
+}
+
 async function probe() {
   process.env.TWINMAP_CAPTURE_TEST_PROGRAM = realpathSync(process.execPath)
   const window = new BrowserWindow({ title, width: 900, height: 160, useContentSize: true })
@@ -48,6 +56,12 @@ async function probe() {
     ctx.putImageData(strip, 0, 0)
     ctx.fillStyle = '#00ff00'
     ctx.fillRect(0, canvas.height - 1, canvas.width, 1)
+    // Something always moves in the game: without it ScreenCaptureKit may send no frame after a change of what it captures.
+    let on = false
+    setInterval(() => {
+      ctx.fillStyle = (on = !on) ? '#804020' : '#804021'
+      for (const [x, y] of [[canvas.width / 2, 8], [canvas.width / 2, canvas.height - 8], [8, canvas.height / 2], [canvas.width - 8, canvas.height / 2]]) ctx.fillRect(x, y, 2, 2)
+    }, 16)
     </script>`))
   const deadline = performance.now() + 5000
   let id = null, row = null
@@ -82,10 +96,25 @@ async function probe() {
   assert.ok(time.length, 'no rows returned during the timing run')
   console.log(`row reads (${time.length}/120, ${missed} missed): median ${time[Math.floor(time.length * 0.5)].toFixed(3)} ms, p95 ${time[Math.floor(time.length * 0.95)].toFixed(3)} ms`)
 
-  const bottom = capture.readRow(id, 'bottom')
-  const box = capture.readRect(id, 8, 8, 1, 1, true)
-  assert.ok(bottom)
-  assert.ok(box)
+  // The reads above narrowed the capture to the top edge: the others are not captured any more.
+  assert.equal(capture.readRow(id, 'bottom'), null, 'the whole window is still captured')
+  assert.equal(decodeRow(await until(() => capture.readRow(id))).kind, 'block')
+  // A picture is asked for at the first reading and there at a later one.
+  const box = await until(() => capture.readRect(id, 8, 8, 1, 1, true), 'no picture of a rectangle')
+  // Each other edge from a new start, read while the whole window is captured and then alone.
+  const edges = {}
+  for (const edge of ['bottom', 'left', 'right']) {
+    capture.stopCapture()
+    const wide = await until(() => capture.readRow(id, edge), `the ${edge} edge gave nothing`)
+    for (let i = 0; i < 60; i++) capture.readRow(id, edge), await sleep(15)
+    assert.equal(capture.readRow(id, 'top'), null, `the whole window is still captured beside the ${edge} edge`)
+    edges[edge] = await until(() => capture.readRow(id, edge), `the ${edge} edge alone gave nothing`)
+    assert.equal(edges[edge].length, wide.length)
+    const middle = (wide.length >> 3) * 4
+    assert.deepEqual([...edges[edge].subarray(middle, middle + 3)], [...wide.subarray(middle, middle + 3)], `the ${edge} edge alone is not the ${edge} edge of the window`)
+    console.log(`${edge} edge: ${wide.length >> 2} pixels, the same alone`)
+  }
+  const { bottom } = edges
   const sample = (bottom.length >> 3) * 4 // away from the window's rounded bottom corners
   const bottomRgb = [...bottom.subarray(sample, sample + 3)]
   console.log(`top BGRA: ${[...row.subarray(0, 24)]}\nbottom BGR: ${bottomRgb}\ninterior RGB: ${[...box.rgb]}`)
