@@ -232,6 +232,13 @@ export default {
     hearth: 'Hearthstone: {inn}',
     // On one of My pins that the game's arrow is following. {name}: the name the player gave it.
     followed: '{name}, followed in the game',
+    // The second line of the tooltip of a flag or a stop, dim, under its name: what the label a click opens can do with it. Short.
+    // On one of My pins.
+    howSaved: 'Click to rename or remove',
+    // On a stop of the route, and on a temporary pin set in the game.
+    howRemove: 'Click to remove',
+    // On a point sent to the game and followed there, not one of My pins.
+    howFollowed: 'Click to save or stop following',
     // On the end of the journey Shortest Path shows in the game. {name}: the place it goes to.
     journey: '{name}, the journey in the game',
     // Under the name on the label of a quest pin, by the kind of pin.

@@ -197,7 +197,7 @@ const SHARED = join(__dirname, '..')
 const SPOKEN = ['link.ts', 'setup.ts', 'tiles-status.ts', 'send.ts', 'feedback.ts', 'layers.ts', 'point-label.ts', 'now.ts', 'death.ts', 'journey.ts', 'items.ts', 'characters.ts', 'ah.ts', 'saved.ts', 'game.ts']
 // Lines that may hold English: what goes to the log, errors and details for the developer (marked so at the end of
 // the line), imports, comments, files fetched, fonts, CSS classes and selectors, Leaflet events, codes compared.
-const QUIET = /^\s*(\/\/|\*|\/\*|import )|record\.say|\bsay\(|console\.|throw new|new Error|log\(|querySelector|\.toBe\(|matchMedia|\/\/ for the developer\s*$|fetch\(|fonts\.load|className|\.matches\(|\.on\('|[!=]== '|charCodeAt|names: \[/
+const QUIET = /^\s*(\/\/|\*|\/\*|import )|record\.say|\bsay\(|console\.|throw new|new Error|log\(|querySelector|\.toBe\(|matchMedia|\/\/ for the developer\s*$|fetch\(|fonts\.load|className|\.matches\(|\.closest[(<]|\.on\('|[!=]== '|charCodeAt|names: \[/
 test('no English written by hand in the scripts that speak to the player', () => {
   const found: string[] = []
   const scripts = [

@@ -152,6 +152,9 @@ export default {
     hearth: 'Pierre de foyer : {inn}',
     // "suivi": a pin (repère) is masculine.
     followed: '{name}, suivi en jeu',
+    howSaved: 'Cliquez pour renommer ou supprimer',
+    howRemove: 'Cliquez pour supprimer',
+    howFollowed: 'Cliquez pour enregistrer ou ne plus suivre',
     journey: '{name}, destination du trajet en jeu',
     quest: {
       available: 'Quête disponible',

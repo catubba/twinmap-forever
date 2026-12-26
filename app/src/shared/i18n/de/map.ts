@@ -152,6 +152,9 @@ export default {
     veinMay: 'Oder stattdessen:',
     hearth: 'Ruhestein: {inn}',
     followed: '{name}, im Spiel verfolgt',
+    howSaved: 'Klicken zum Umbenennen oder Entfernen',
+    howRemove: 'Klicken zum Entfernen',
+    howFollowed: 'Klicken, um sie zu speichern oder ihr nicht mehr zu folgen',
     journey: '{name}, Ziel der Reise im Spiel',
     quest: {
       available: 'Verfügbare Quest',

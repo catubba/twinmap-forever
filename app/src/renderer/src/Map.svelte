@@ -1653,6 +1653,14 @@
     holder.addEventListener('pointerup', untwist)
     holder.addEventListener('pointercancel', untwist)
     holder.addEventListener('contextmenu', (e) => e.preventDefault()) // the right button is for turning, here and in 3D
+    // The right button on a flag or a stop, 2D or 3D, is a click on it, unless it dragged: then it turned the map. Not the
+    // contextmenu event, which a Mac sends as the button goes down, before it is known to drag.
+    let pressed: { x: number; y: number } | null = null
+    over.addEventListener('pointerdown', (e) => (pressed = e.button === 2 ? { x: e.clientX, y: e.clientY } : null), heard)
+    over.addEventListener('pointerup', (e) => {
+      if (e.button !== 2 || !pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 3) return
+      document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.mine,.stop')?.click()
+    }, heard)
     made.on('move', look)
     made.on('zoomend', layout)
     made.on('moveend', layoutSoon)
@@ -2303,13 +2311,19 @@
       pin: kept.pin && { ...kept.pin },
     }
   }
+  /** The tooltip of a flag or a stop: its name, as text, and under it what a click is for. */
+  const nameAndHow = (name: string, how: string): HTMLElement => {
+    const tip = document.createElement('span')
+    tip.append(name, document.createElement('br'), Object.assign(document.createElement('span'), { className: 'how', textContent: how }))
+    return tip
+  }
   const myPinsLayer = L.layerGroup()
   $effect(() => {
     myPinsLayer.clearLayers()
-    const flag = (saved: SavedPin, gold: boolean): void => {
+    const flag = (saved: SavedPin, gold: boolean, how: string): void => {
       if (saved.continent !== continent) return
       L.marker(at(saved.at), { keyboard: false, zIndexOffset: gold ? 450 : 400, icon: L.divIcon({ className: 'door mine', iconSize: [16, 16], html: gold ? pin('flag').replaceAll(COLOURS.text, COLOURS.mine) : pin('flag') }) })
-        .bindTooltip(Object.assign(document.createElement('span'), { textContent: gold ? t('map.pins.followed', { name: saved.name }) : saved.name }), { direction: 'top', offset: [0, -8], className: 'tip' })
+        .bindTooltip(nameAndHow(gold ? t('map.pins.followed', { name: saved.name }) : saved.name, how), { direction: 'top', offset: [0, -8], className: 'tip' })
         .on('click', () => labelKept(saved))
         .addTo(myPinsLayer)
     }
@@ -2317,11 +2331,11 @@
     for (const saved of myPins) {
       const gold = !!saved.pin && markPart(saved.pin) === followedPart
       met ||= gold
-      flag(saved, gold)
+      flag(saved, gold, t(saved.temp ? 'map.pins.howRemove' : 'map.pins.howSaved'))
     }
     // Followed but not saved: a point sent with Send to game. Named as the game names it.
     const loose = gameFollows && !met && maps.length > 0 ? pinOfMark(maps, gameFollows) : null
-    if (loose && gameFollows) flag({ ...loose, name: gameFollows.name }, true)
+    if (loose && gameFollows) flag({ ...loose, name: gameFollows.name }, true, t('map.pins.howFollowed'))
   })
   $effect(() => {
     if (map && layers.mypins && !inside) myPinsLayer.addTo(map)
@@ -2659,7 +2673,7 @@
       const done = i < route.next, last = i === route.stops.length - 1
       const html = `<i></i>${done ? '' : `<b>${i + 1}</b>`}`
       L.marker(at(stop.at), { keyboard: false, zIndexOffset: 600, icon: L.divIcon({ className: `stop${done ? ' done' : ''}${last ? ' last' : ''}`, iconSize: [16, 16], html }) })
-        .bindTooltip(Object.assign(document.createElement('span'), { textContent: stop.name }), { direction: 'top', offset: [0, -8], className: 'tip' })
+        .bindTooltip(nameAndHow(stop.name, t('map.pins.howRemove')), { direction: 'top', offset: [0, -8], className: 'tip' })
         .on('click', () => labelKept(stop))
         .addTo(routeLayer)
     })
@@ -3700,6 +3714,7 @@
     gap: 4px;
     color: var(--text-dim);
   }
+  .map :global(.tip .how),
   .map :global(.tip .reward) {
     color: var(--text-dim);
   }

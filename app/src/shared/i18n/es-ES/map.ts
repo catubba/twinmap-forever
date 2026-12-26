@@ -152,6 +152,9 @@ export default {
     hearth: 'Piedra de hogar: {inn}',
     // "seguida": a pin (marca) is feminine.
     followed: '{name}, seguida en el juego',
+    howSaved: 'Haz clic para cambiarle el nombre o quitarla',
+    howRemove: 'Haz clic para quitar',
+    howFollowed: 'Haz clic para guardarla o dejar de seguirla',
     journey: '{name}, destino del trayecto en el juego',
     quest: {
       available: 'Misión disponible',

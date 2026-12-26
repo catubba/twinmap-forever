@@ -151,6 +151,9 @@ export default {
     hearth: 'Piedra de hogar: {inn}',
     // "seguido": a pin (marcador) is masculine.
     followed: '{name}, seguido en el juego',
+    howSaved: 'Haz clic para cambiarle el nombre o quitarlo',
+    howRemove: 'Haz clic para quitar',
+    howFollowed: 'Haz clic para guardarlo o dejar de seguirlo',
     journey: '{name}, destino del trayecto en el juego',
     quest: {
       available: 'Misión disponible',
