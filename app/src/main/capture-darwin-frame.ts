@@ -63,11 +63,13 @@ const WIDEN_AFTER = 15_000
 /** What was asked of readRow: the last edge, how many times in a row, the edge captured alone, and since when others are read. */
 export type Aiming = { edge: Edge; reads: number; narrow?: Edge; awaySince?: number }
 
-/** Follows the edges asked for. Gives what the helper is to capture from now on, or null to go on as it is. */
-export function nextAim(aiming: Aiming, edge: Edge, now: number): Edge | 'all' | null {
+/** Follows the edges asked for. Gives what the helper is to capture from now on, or null to go on as it is.
+ * sure: whether the row the edge starts at is known. The top's is a guess until the strip was seen there (contentTop), and only
+ * the whole window shows where it really is: the capture is not narrowed to a guess. */
+export function nextAim(aiming: Aiming, edge: Edge, now: number, sure = true): Edge | 'all' | null {
   aiming.reads = edge === aiming.edge ? aiming.reads + 1 : 1
   aiming.edge = edge
-  if (aiming.reads >= NARROW_AFTER && (aiming.narrow ?? edge) === edge) {
+  if (aiming.reads >= NARROW_AFTER && (aiming.narrow ? aiming.narrow === edge : sure)) {
     aiming.awaySince = undefined
     return aiming.narrow === edge ? null : (aiming.narrow = edge)
   }

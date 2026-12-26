@@ -118,8 +118,10 @@ async function probe() {
   const sample = (bottom.length >> 3) * 4 // away from the window's rounded bottom corners
   const bottomRgb = [...bottom.subarray(sample, sample + 3)]
   console.log(`top BGRA: ${[...row.subarray(0, 24)]}\nbottom BGR: ${bottomRgb}\ninterior RGB: ${[...box.rgb]}`)
-  assert.deepEqual(bottomRgb, [0, 255, 0])
-  assert.deepEqual([...box.rgb], [128, 64, 32])
+  // The screen's color profile moves the colors: pure green comes as 68, 255, 57 on a Studio Display.
+  const near = (got, wanted, by) => assert.ok(got.every((v, i) => Math.abs(v - wanted[i]) <= by), `${got} is not ${wanted}`)
+  near(bottomRgb, [0, 255, 0], 90)
+  near([...box.rgb], [128, 64, 32], 20)
   assert.equal(capture.showsOnly(id, 8, 8, 1), true)
   assert.equal(capture.showsOnly(id, -1, 0, 1), false)
 }

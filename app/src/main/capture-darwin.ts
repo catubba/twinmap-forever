@@ -362,7 +362,7 @@ export const readRow = (id: WindowHandle, edge: Edge = 'top'): Buffer | null =>
     const live = liveEdge(shared(frame, 0, 4))
     // Widened again, and no frame of the whole window yet: another edge must wait for it. A frame of the top and one of the
     // bottom are of the same size, and the helper would take one for the other.
-    const aim = !frame.aiming.narrow && live !== 'all' ? null : nextAim(frame.aiming, edge, performance.now())
+    const aim = !frame.aiming.narrow && live !== 'all' ? null : nextAim(frame.aiming, edge, performance.now(), edge !== 'top' || frame.confirmed)
     if (aim) active?.child.stdin?.write(`aim ${aim} ${Math.min(frame.top, frame.topRows - 1)}\n`)
     if (live !== 'all' && live !== edge) return null
     if (edge === 'top') return topRow(frame, frame.top)

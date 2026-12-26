@@ -66,3 +66,12 @@ test('only the edge the strip is on is captured, and the whole window again once
   expect(inTurn(20_000)).toEqual(['all'])
   expect(stay('left')).toEqual(['left'])
 })
+
+test('the top is not captured alone while its row is a guess: a window moved with the strip not there yet', () => {
+  const aiming: Aiming = { edge: 'top', reads: 0 }
+  let now = 0
+  const stay = (sure: boolean): ReturnType<typeof nextAim>[] => Array.from({ length: 100 }, () => nextAim(aiming, 'top', (now += 20), sure)).filter(Boolean)
+  expect(stay(false)).toEqual([])
+  expect(stay(true)).toEqual(['top'])
+  expect(stay(true)).toEqual([])
+})
