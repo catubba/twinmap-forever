@@ -327,3 +327,16 @@ test('the prices of the Chinese servers: the typical is the one of the scans, no
   expect(new Date(nextScans(Date.parse('2026-12-23T05:20:00Z'))).toISOString()).toBe('2026-12-23T05:46:00.000Z')
   expect(new Date(nextScans(Date.parse('2026-12-23T05:46:00Z'))).toISOString()).toBe('2026-12-23T06:46:00.000Z')
 })
+
+test('the prices read since the last whole scan of a Chinese house have their own time, and are no price of its hour', () => {
+  const told = { region: 'cn', house: 111, name: '', snapshot: '2026-12-25T10:00:00.000Z', items: { '1': [[100, 3]], '2:7': [[50, 1]], '2': [[60, 1]] }, newer: { '2:7': Date.parse('2026-12-26T09:00:00Z') / 1000 }, part: true }
+  const l = listingFrom(told)!
+  expect([l.newer, l.part]).toEqual([told.newer, true])
+  expect(Object.keys(listingFrom({ ...told, newer: 5, part: 1 })!)).toEqual(['region', 'house', 'name', 'snapshot', 'items'])
+  expect([ah.priceAt(l, '1'), ah.priceAt(l, '2:7')]).toEqual([Date.parse('2026-12-25T10:00:00Z'), Date.parse('2026-12-26T09:00:00Z')])
+  expect(withListing(null, l)!.keys).toEqual({ '1': [[100, 0, 3]], '2:7': [null], '2': [[60, 0, 1]] })
+  // An alert is met at the time of the price that met it.
+  const alert = { t: 1, who: 'A', region: 'CN', house: 111, item: 2, key: null, name: '', when: 'below' as const, price: 55, game: false, met: null, at: null, away: false }
+  expect(ah.alertAfter(alert, l)).toMatchObject({ met: '2026-12-26T09:00:00.000Z', at: 50 })
+  expect(ah.alertAfter({ ...alert, item: 1, price: 101 }, l)).toMatchObject({ met: '2026-12-25T10:00:00.000Z', at: 100 })
+})

@@ -149,6 +149,10 @@ export default {
   },
 
   scans: {
+    newer: '另有{count}个较新的价格，最近{time}',
+    readAt: '{time}读取',
+    read: '读取时间',
+    part: '此拍卖行目前只读取了一部分。',
     typicalTip: '过去24小时内各次扫描最低价的中位数，每小时最多计一次。不足4次时留空。',
     typicalNote: '常见价：按过去24小时的扫描计算，每小时最多计一次。不足4次时留空。',
     onSale: '上次扫描时在售',

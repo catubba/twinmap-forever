@@ -146,6 +146,10 @@ export default {
   },
 
   scans: {
+    newer: '{count} Preise neuer, bis {time}',
+    readAt: 'Gelesen: {time}',
+    read: 'Gelesen',
+    part: 'Von diesem Auktionshaus ist bisher nur ein Teil gelesen.',
     typicalTip: 'Der Median der Tiefstpreise aus den Scans der letzten 24 Stunden, höchstens einer pro Stunde. Leer bei weniger als 4.',
     typicalNote: 'Üblich: aus den Scans der letzten 24 Stunden, höchstens einer pro Stunde. Leer bei weniger als 4.',
     onSale: 'Beim letzten Scan im Angebot',

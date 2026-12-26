@@ -87,6 +87,10 @@ export interface Listing {
   items: Record<string, [number, number][]>
   /** Of a scanned region alone: the typical price of each kind, from the hours; none or 0 where there are too few scans. */
   typ?: Record<string, number>
+  /** Of a scanned region alone: the kinds read after the snapshot, by scans stopped before their end, and when (seconds). */
+  newer?: Record<string, number>
+  /** Of a scanned region alone: no whole scan yet, only a part of the house is here. */
+  part?: true
 }
 
 /** A listing read from the bucket or the disk, checked; null for anything else. */
@@ -94,8 +98,11 @@ export function listingFrom(v: unknown): Listing | null {
   const l = v as Listing | null
   if (!l || typeof l !== 'object' || typeof l.region !== 'string' || !Number.isInteger(l.house) || typeof l.snapshot !== 'string' || Number.isNaN(Date.parse(l.snapshot))) return null
   if (!l.items || typeof l.items !== 'object' || Array.isArray(l.items)) return null
-  return { region: l.region, house: l.house, name: typeof l.name === 'string' ? l.name : '', snapshot: l.snapshot, items: l.items }
+  return { region: l.region, house: l.house, name: typeof l.name === 'string' ? l.name : '', snapshot: l.snapshot, items: l.items, ...(l.newer && typeof l.newer === 'object' ? { newer: l.newer } : {}), ...(l.part === true ? { part: true as const } : {}) }
 }
+
+/** When the price of a kind was read (ms): with the snapshot, or by a scan stopped before its end since. */
+export const priceAt = (listing: Listing, key: string): number => (listing.newer?.[key] ? listing.newer[key]! * 1000 : Date.parse(listing.snapshot))
 
 /** What the window is told of the prices: the house asked for, its listing, when it was last asked for and what went wrong then. */
 export interface PricesTold {
@@ -159,7 +166,7 @@ export function withListing(hours: HoursFile | null, listing: Listing | null): H
   if (!listing || (hours && hours.hours.at(-1)! >= listing.snapshot)) return hours
   const before = hours ?? { hours: [], keys: {} }
   const point = (key: string, lots: unknown): Point | null => {
-    if (!Array.isArray(lots) || !lots.length) return null
+    if (!Array.isArray(lots) || !lots.length || listing.newer?.[key]) return null // read since: not a price of this hour
     const [low, typ, n] = pointOf(lots as [number, number][])
     return [low, scanned(listing.region) ? (listing.typ?.[key] ?? 0) : typ, n]
   }
@@ -924,5 +931,5 @@ export function alertAfter(a: Alert, listing: Listing | null | undefined): Alert
   const lowest = alertLowest(a, listing)
   if (lowest === undefined) return a.when === 'appears' && !a.away ? { ...a, away: true } : a
   const met = a.when === 'appears' ? a.away : a.when === 'below' ? lowest < a.price : lowest > a.price
-  return met ? { ...a, met: listing.snapshot, at: lowest } : a
+  return met ? { ...a, met: listing.newer ? new Date(Math.max(...Object.keys(listing.items).filter((key) => (a.key ? key === a.key : Number.parseInt(key, 10) === a.item)).map((key) => priceAt(listing, key)))).toISOString() : listing.snapshot, at: lowest } : a
 }

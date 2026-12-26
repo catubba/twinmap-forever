@@ -12,6 +12,8 @@
 --   side: "A", "H", or "N" for the neutral house. rs is left out when the game does not tell it.
 --   items: "6567 0:100,3 12718:250,2;2589 0:12,400": an item, then each kind of it as bonus:lowest price in copper,how many.
 --   Bonus 0 is the item alone; with the item's number the others make the key of the server's prices ("6567:12718").
+-- A scan stopped before its end (the player searches, or closes the house) is kept too, for the prices it had read: under
+-- PART and the house, with "scan":2, beside the last whole one and until the next whole one.
 local _, ns = ...
 
 local AGAIN = 15 * 60       -- seconds from the end of a scan to the next one of the same house
@@ -19,6 +21,8 @@ local DELAY = 3             -- seconds from the opening: the favorites the game 
 local WAIT = 30             -- seconds without a page: given up
 local ROWS_A_FRAME = 100    -- rows read, or kinds written, in one frame at most: 0.4 ms (500 took 2 in the game, 23 December 2026)
 local LARGEST = 1000000     -- bytes of all the scans kept: past them the oldest goes
+local PART = "part "        -- before the house, of a scan stopped before its end
+local PART_KEPT = 60 * 60   -- seconds a longer one is not replaced by a shorter one
 local EMPTY = { searchString = "", sorts = {}, filters = {}, itemClassFilters = {} }
 local LIST = { "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE" }
 
@@ -63,6 +67,14 @@ local function Stop()
   Line()
 end
 
+-- The scan ends here, with the pages it has: what they hold is still to be read and written. Not with the first page alone:
+-- it may be the answer to the favorites.
+local function Cut(r)
+  if r.pages < 2 then return Stop() end
+  r.part, r.open = true, false
+  Line()
+end
+
 -- The bonus of a kind, as the server's prices tell it, from the suffix of the search (AuctionBonus.lua). nil for a suffix
 -- not known: its row is left out, because under the item alone it would give the item a price that is not its own.
 local others -- by item, its bonuses where they are not the usual ones
@@ -104,9 +116,12 @@ end
 local function Keep(r, items)
   local _, rs = House()
   rs = r.rs or rs
-  local house, at, scans = r.side .. (rs and " " .. rs or ""), GetServerTime(), type(ns.db.scans) == "table" and ns.db.scans or {}
-  scans[house] = { at = at, pages = r.pages, text = ('{"scan":1,"v":"%s","at":%.0f,"region":"%s",%s"side":"%s","items":"%s"}'):format(
-    ns.VERSION, at, Str(Try(GetCurrentRegionName)) or "", rs and '"rs":"' .. rs .. '",' or "", r.side, items) }
+  local house, at, scans = (r.part and PART or "") .. r.side .. (rs and " " .. rs or ""), GetServerTime(), type(ns.db.scans) == "table" and ns.db.scans or {}
+  local old = r.part and scans[house]
+  if old and old.pages > r.pages and at - old.at < PART_KEPT then return end
+  if not r.part then scans[PART .. house] = nil end
+  scans[house] = { at = at, pages = r.pages, text = ('{"scan":%d,"v":"%s","at":%.0f,"region":"%s",%s"side":"%s","items":"%s"}'):format(
+    r.part and 2 or 1, ns.VERSION, at, Str(Try(GetCurrentRegionName)) or "", rs and '"rs":"' .. rs .. '",' or "", r.side, items) }
   ns.db.scans = scans
   while true do
     local total, oldest = 0, nil
@@ -133,7 +148,7 @@ local function Work(r)
         Row(r, row)
         Pause()
       end
-    elseif r.full then break
+    elseif r.full or r.part then break
     else coroutine.yield() end
   end
   local out, part = {}, {}
@@ -174,15 +189,15 @@ local function Page(r, rows)
   end
 end
 
--- Every row is here. A house that ends within its first page is believed only after a while: the short list may be the answer
--- to the favorites, come late, and ours is then told after it.
-local function Whole(r) return r.full and (r.pages > 1 or GetTime() - r.since >= DELAY) end
+-- Every row there will be is here. A house that ends within its first page is believed only after a while: the short list
+-- may be the answer to the favorites, come late, and ours is then told after it.
+local function Whole(r) return r.part or r.full and (r.pages > 1 or GetTime() - r.since >= DELAY) end
 
 local function Tick()
   local r, now = run, GetTime()
   if not r or now < r.start or r.full and not Whole(r) then return end
-  if not r.full then
-    if now - r.since > WAIT then return Stop() end
+  if not (r.full or r.part) then
+    if now - r.since > WAIT then return Cut(r) end
     if not r.asked and C_AuctionHouse.IsThrottledMessageSystemReady() then Ask(r) end
     if run ~= r then return end
   end
@@ -194,25 +209,25 @@ local function Tick()
   end
 end
 
--- A search that is not ours, seen as it leaves. It goes before ours: the scan stops, keeps nothing and starts again the next
--- time the house opens. Before ours has left, the favorites are the game's own search at the opening: ours waits for them.
--- ponytail: an addon that took these functions for itself before this hook is not seen, and its search would leave the
--- scan short. The server throws away a scan with too few items; count the rows at the end if that happens.
+-- A search that is not ours, seen as it leaves. It goes before ours: the scan stops with what it has and starts again the
+-- next time the house opens. Before ours has left, the favorites are the game's own search at the opening: ours waits for them.
+-- ponytail: an addon that took these functions for itself before this hook is not seen, and its search would leave a
+-- scan told as whole short. The server throws away a scan with too few items; count the rows at the end if that happens.
 local function Searched(favorites)
   if mine then return end
   Still(false)
   if not run then return Line() end
-  if Whole(run) then return end -- all of ours is here: what is left is only writing it
+  if Whole(run) then return end -- all there will be of ours is here: what is left is only writing it
   if run.pages == 0 and not run.asked then
     if favorites then run.start = GetTime() + DELAY run.since = run.start else Stop() end
     return
   end
-  Stop()
+  Cut(run)
   print(ns.L["auction.stopped"])
 end
 
 local function Opened()
-  if run or not (C_AuctionHouse and Agreed() and InChina()) then return end
+  if run and not run.part or not (C_AuctionHouse and Agreed() and InChina()) then return end
   local side, rs, house = House()
   if not side then return end
   local last = type(ns.db.scans) == "table" and ns.db.scans[house]
@@ -244,7 +259,7 @@ frame:SetScript("OnEvent", function(_, event, rows)
   if event == "AUCTION_HOUSE_CLOSED" then
     Still(false)
     Line()
-    if run and Whole(run) then run.open = false else run = nil end
+    if run and Whole(run) then run.open = false elseif run then Cut(run) end
     return
   end
   local r = run
