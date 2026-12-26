@@ -31,6 +31,7 @@ export default {
     names: {
       arrow: 'Стрелка',
       route: 'Маршрут',
+      guideline: 'Линия гайда',
       mypins: 'Мои точки',
       death: 'Тело и кладбище',
       available: 'Доступные',
@@ -132,6 +133,8 @@ export default {
       library: 'Библиотека',
       armory: 'Оружейная',
       cathedral: 'Собор',
+      winterspring: 'Вход со стороны Зимних Ключей',
+      mountHyjal: 'Вход со стороны горы Хиджал',
     },
     shipTo: 'Корабль: {place}',
     zeppelinTo: 'Дирижабль: {place}',

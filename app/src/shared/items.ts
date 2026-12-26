@@ -5,7 +5,7 @@
 import { keyOfLink } from './ah'
 import { langTag, t, type Key } from './i18n'
 import type { Sheet, Sheets } from './sheet'
-import { readHotfixes, readTable, type Table } from './wdc5'
+import { readHotfixes, readTable, type Row, type Table } from './wdc5'
 
 export const ITEMS_FILE = 'items.json'
 const ITEM_FILE = 841626 // class column 0, subclass column 1
@@ -24,8 +24,14 @@ export type ItemFacts = Record<string, [string, number, number, number, number, 
 /** How many facts an item has: a file with fewer was made by an older app. */
 export const FACTS = 12
 
-/** What the game's tables say of every item. hotfixes: the server's rows of ItemSparse (null where taken away). */
-export function itemFacts(item: Table, sparse: Table, hotfixes: Map<number, Buffer | null>): ItemFacts {
+/** The items of the game: each one's row of ItemSparse, and its class and subclass. */
+export interface ItemRows {
+  rows: Map<number, Row>
+  kind: Map<number, readonly [number, number]>
+}
+
+/** The rows of every item. hotfixes: the server's rows of ItemSparse (null where taken away). */
+function rowsOf(item: Table, sparse: Table, hotfixes: Map<number, Buffer | null>): ItemRows {
   const kind = new Map(item.rows.map((r) => [r.id, [r.int(0), r.int(1)] as const]))
   const rows = new Map(sparse.rows.map((r) => [r.id, r]))
   for (const [id, record] of hotfixes) {
@@ -37,6 +43,11 @@ export function itemFacts(item: Table, sparse: Table, hotfixes: Map<number, Buff
         // A row of some other shape: the game's own stays.
       }
   }
+  return { rows, kind }
+}
+
+/** What the game's tables say of every item. */
+export function itemFacts({ rows, kind }: ItemRows): ItemFacts {
   const out: ItemFacts = {}
   for (const [id, r] of rows) {
     try {
@@ -70,18 +81,18 @@ export function shopRows(items: number[], facts: ItemFacts): ShopRow[] {
 }
 
 /**
- * The facts of the player's game (ClientFiles of main), with the rows of the server's caches (DBCache.bin) over them; null without the tables.
+ * The items of the player's game (ClientFiles of main), with the rows of the server's caches (DBCache.bin) over them; null without the tables.
  * sent: the caches in the game's language. elsewhere: those of other languages, for the items neither the tables nor sent have (new on
  * Forever, before the game has run in its language): a name in another language rather than none, never over one in the game's own.
  */
-export function gameItemFacts(files: { read(id: number, skipHidden?: boolean): Buffer | null; opens(keyName: string): boolean }, sent: Buffer[], elsewhere: Buffer[] = []): ItemFacts | null {
+export function gameItemRows(files: { read(id: number, skipHidden?: boolean): Buffer | null; opens(keyName: string): boolean }, sent: Buffer[], elsewhere: Buffer[] = []): ItemRows | null {
   const item = files.read(ITEM_FILE, true), sparse = files.read(ITEM_SPARSE_FILE, true)
   if (!item || !sparse) return null
   const hotfixes = new Map(sent.flatMap((cache) => [...readHotfixes(cache, ITEM_SPARSE_TABLE)]))
   const opens = (keyName: string): boolean => files.opens(keyName)
   const names = readTable(sparse, opens, ITEM_SPARSE_TEXTS), known = new Set(names.rows.map((r) => r.id))
   for (const cache of elsewhere) for (const [id, row] of readHotfixes(cache, ITEM_SPARSE_TABLE)) if (!known.has(id) && !hotfixes.has(id)) hotfixes.set(id, row)
-  return itemFacts(readTable(item, opens), names, hotfixes)
+  return rowsOf(readTable(item, opens), names, hotfixes)
 }
 
 // The names the game gives the classes of items, and the subclasses of weapons and armour: their keys, by the game's numbers.

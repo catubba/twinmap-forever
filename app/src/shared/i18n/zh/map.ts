@@ -33,6 +33,7 @@ export default {
     names: {
       arrow: '箭头',
       route: '路线',
+      guideline: '指南连线',
       mypins: '我的标记',
       death: '尸体和墓地',
       // AVAILABLE_QUESTS shortened as MAP_LEGEND_HUB_TOOLTIP "可接的任务".
@@ -135,6 +136,8 @@ export default {
       library: '图书馆',
       armory: '武器库',
       cathedral: '大教堂',
+      winterspring: '冬泉谷入口',
+      mountHyjal: '海加尔山入口',
     },
     shipTo: '船：{place}',
     zeppelinTo: '飞艇：{place}',

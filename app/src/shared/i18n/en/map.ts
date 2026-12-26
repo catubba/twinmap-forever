@@ -50,6 +50,8 @@ export default {
     names: {
       arrow: 'Arrow',
       route: 'Route',
+      // The blue line on the map to the step of the guide the player follows in another addon (app.guide), and on through the next ones.
+      guideline: 'Guide line',
       mypins: 'My pins',
       death: 'Corpse and graveyard',
       // Quests to take.
@@ -201,6 +203,9 @@ export default {
       library: 'Library',
       armory: 'Armory',
       cathedral: 'Cathedral',
+      // The two entrances of The Barrow Deeps, by the zone each is in, named as the game names the zone.
+      winterspring: 'Winterspring entrance',
+      mountHyjal: 'Mount Hyjal entrance',
     },
     // On a dock, where a ship or a zeppelin goes from there. {place}: the game's name of each place, with commas.
     shipTo: 'Ship to {place}',

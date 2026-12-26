@@ -1,13 +1,13 @@
 // The link with the game: finds its window, reads the strip off it many times a second, and
 // keeps the character's state up to date.
 import { createGame, type GameState } from '../shared/game'
-import type { LinkSnapshot } from '../shared/link'
-import { decodeRow, readStrip, rowLooks, stretchAfter } from '../shared/strip'
+import { LOST_AFTER, type LinkSnapshot } from '../shared/link'
+import { decodeRow, readStrip, rowLooks, sharpened, startHidden, stretchAfter } from '../shared/strip'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { worldOfYards } from '../shared/inside'
 import type { Box } from '../shared/minimap'
-import { captureAllowed, clientSize, findGameWindow, findWindow, overEdges, programOf, readBox, readRect, readRowLater, screensInHdr, showsOnly, windowState, type Edge, type WindowHandle } from './capture'
+import { captureAllowed, clientSize, findGameWindow, findWindow, overEdges, placeOf, programOf, readBox, readRect, readRowLater, screensInHdr, showsOnly, windowState, type Edge, type WindowHandle } from './capture'
 import { look } from './health'
 import { startInside, type Inside, type InsideReport } from './minimap'
 
@@ -24,6 +24,11 @@ const REPLAY_EVERY = Number(process.env.TWINMAP_REPLAY_EVERY) || 5000 // ms betw
 // every 10 s, so one row now and then would miss it; a whole second catches what a login sends.
 const PAUSED_EVERY = 5000
 const PAUSED_FOR = 1000
+// No block for this long, longer than the 10 s a character standing still lets pass: a filter on the picture is looked for,
+// once a second, one edge at a time, and believed at the third look in a row that shows it.
+const FILTER_AFTER = 12_000
+const FILTER_EVERY = 1000
+const FILTER_LOOKS = 3
 // Files beside Wow.exe that a program changing the game's picture puts there (ReShade and its kind load as one of these).
 const BESIDE = ['dxgi.dll', 'd3d11.dll', 'd3d12.dll', 'opengl32.dll', 'ReShade.ini', 'reshade-shaders']
 
@@ -65,6 +70,14 @@ function withInside(state: GameState, found: (Inside & { at: number }) | null): 
   return { ...state, sections: { ...state.sections, pos: { ...pos, facing, inst: { ...pos.inst, ...worldOfYards(found), level: found.level, ...(found.open ? { open: true } : {}), ...(found.z !== undefined ? { z: found.z } : {}) } } }, updatedAt: { ...state.updatedAt, pos: Math.max(state.updatedAt.pos ?? 0, found.at) } }
 }
 
+/** The two lines of a rectangle two pixels wide or high, three bytes a pixel: the top and the bottom one, or the left and the right. */
+function twoLines(rgb: Uint8Array, side: boolean): [Uint8Array, Uint8Array] {
+  if (!side) return [rgb.subarray(0, rgb.length / 2), rgb.subarray(rgb.length / 2)]
+  const lines: [Uint8Array, Uint8Array] = [new Uint8Array(rgb.length / 2), new Uint8Array(rgb.length / 2)]
+  for (let i = 0; i < rgb.length; i++) lines[Math.floor(i / 3) % 2]![Math.floor(i / 6) * 3 + (i % 3)] = rgb[i]!
+  return lines
+}
+
 /**
  * looked: told what each look at the minimap inside a dungeon came to, once each, with the square it looked at, and null once
  * out of there; own says whether that square shows the game and nothing over it (the samples of samples.ts are taken from this);
@@ -79,6 +92,8 @@ export function startLink(
   automaticUpdates = process.platform === 'win32',
   // Whether the player lets the arrow take the place the addon finds from the flight masters (minimap.ts).
   far: () => boolean = () => true,
+  // A filter on the game's picture spoils the strip: told once in a run of the app, with the edge.
+  filterFound: (edge: Edge) => void = () => {},
 ): { snapshot: () => LinkSnapshot; strip: () => string | null; inside: () => ReturnType<ReturnType<typeof startInside>['report']>; cut: (x: number, y: number, width: number, height: number) => ReturnType<typeof readRect>; pause: (on: boolean) => void; stop: () => void } {
   const game = createGame(automaticUpdates)
   // Inside a dungeon the game tells addons no place: there, and only there, it is found from the minimap on the screen.
@@ -93,6 +108,38 @@ export function startLink(
   let lookAgainAt = 0, reads = 0
   // The player chooses the edge in the game. Until a strip shows which, each is read in turn.
   let edge: Edge = 'top', edgeSeenAt = 0
+  // When the top row was last seen as the strip with its start hidden, and whether the top left corner of the window, where the
+  // strip starts, is out of reach while the right edge, which the player is told to take, starts on a screen. Looked at once a second.
+  let hiddenAt = -Infinity, cornerAt = -Infinity, cornerHidden = false
+  const lookAtCorner = (now: number): boolean => {
+    if (status !== 'open' || hwnd === null || now - edgeSeenAt <= EDGE_KEPT) return false
+    if (now - cornerAt >= 1000) {
+      const off = placeOf(hwnd)?.off
+      cornerHidden = !!off && !off.includes('right') && (off.includes('top') || now - hiddenAt < LOST_AFTER)
+      cornerAt = now
+    }
+    return cornerHidden
+  }
+  // When the last block was read, or could first have been, and the looks for a filter: the edge looked at, how many in a row showed it.
+  let blockAt = 0, filterLookedAt = 0, filterEdge = 0, filterLooks = 0, filterTold = false, filteredAt = -Infinity
+  const lookForFilter = (window: WindowHandle, now: number): void => {
+    if (now - blockAt < FILTER_AFTER || now - filterLookedAt < FILTER_EVERY) return
+    filterLookedAt = now
+    const size = clientSize(window) // only Windows tells it
+    if (!size) return
+    const at = EDGES[filterEdge]!, side = at === 'left' || at === 'right'
+    const read = readRect(window, at === 'right' ? size.width - 2 : 0, at === 'bottom' ? size.height - 2 : 0, side ? 2 : size.width, side ? size.height : 2)
+    const lines = read && twoLines(read.rgb, side)
+    if (lines && at !== 'top' && at !== 'left') lines.reverse()
+    if (!lines || !sharpened(lines[0], lines[1])) {
+      filterLooks = 0
+      filterEdge = (filterEdge + 1) % EDGES.length
+      return
+    }
+    if (++filterLooks < FILTER_LOOKS) return
+    filteredAt = now
+    if (!filterTold) (filterTold = true), filterFound(at)
+  }
   let drew: number | undefined // how wide the game drew the last strip read
   let stretch = 1 // pixels of the screen for each pixel the game drew: more than 1 on a game stretched to fill its monitor
   // The Pause button: nothing is read but a look for the strip now and then, nothing changes the state, the minimap is not read.
@@ -147,6 +194,7 @@ export function startLink(
       lookAgainAt = now + FIND_EVERY
       hwnd = findGameWindow()
       if (hwnd === null) return FIND_EVERY
+      blockAt = now
     }
     const state = windowState(hwnd)
     if (state === 'gone') {
@@ -164,6 +212,7 @@ export function startLink(
       }
     }
     if (waiting) return READ_EVERY
+    if (!paused) lookForFilter(hwnd, now)
     if (now - edgeSeenAt > EDGE_KEPT) edge = EDGES[(EDGES.indexOf(edge) + 1) % EDGES.length]!
     waiting = true
     const window = hwnd
@@ -191,7 +240,9 @@ export function startLink(
     const read = readStrip(row, drew)
     const reading = read.reading
     if (read.drew) drew = read.drew
+    if (reading.kind === 'block') blockAt = now
     if (reading.kind !== 'none') edgeSeenAt = now
+    else if (edge === 'top' && startHidden(row)) hiddenAt = now
     game.feed(reading, now)
     stretch = stretchAfter(stretch, row, read.drew)
     lookInside(hwnd, now)
@@ -213,6 +264,8 @@ export function startLink(
         seconds: elapsed / 1000,
         reads,
         cpu: elapsed ? ((cpu.user + cpu.system) / 1000 / elapsed) * 100 : 0,
+        ...(lookAtCorner(now) ? { cornerHidden: true as const } : {}),
+        ...(now - filteredAt < LOST_AFTER && blockAt < filteredAt ? { filtered: true as const } : {}),
         ...(paused ? { paused: true } : {}),
         ...(resumedAt !== undefined ? { resumedAt } : {}),
       }
@@ -221,7 +274,7 @@ export function startLink(
       if (on === paused) return
       paused = on
       if (on) pausedAt = 0
-      else resumedAt = Date.now()
+      else resumedAt = blockAt = Date.now()
       if (timer !== undefined) again(0) // read at once, not at the end of the paused wait
     },
     // What is at the edges of the game's window, for the app's log when the link is lost: what each edge shows, what lies
@@ -238,10 +291,11 @@ export function startLink(
         for (let i = 0; i < row.length / 4; i++) row.set([read.rgb[i * 3 + 2]!, read.rgb[i * 3 + 1]!, read.rgb[i * 3]!, 0], i * 4) // blue, green, red, unused
         return `${at}: ${rowLooks(row)}`
       })
-      const over = overEdges(window), screens = screensInHdr(), exe = programOf(window)
+      const place = placeOf(window), over = overEdges(window), screens = screensInHdr(), exe = programOf(window)
       const beside = exe ? BESIDE.filter((name) => existsSync(join(dirname(exe), name))) : []
       return [
-        `window ${width}x${height}`,
+        `window ${width}x${height}${place ? ` at ${place.x},${place.y}` : ''}`,
+        ...(place?.off.length ? [`starts off the screens: ${place.off.join(', ')}`] : []),
         ...edges,
         ...(over ? [`over the edges: ${over.map((w) => `${w.program} (${w.edges.join(', ')})`).join('; ') || 'nothing'}`] : []),
         ...(screens ? [`HDR on ${screens.hdr} of ${screens.screens} screens`] : []),

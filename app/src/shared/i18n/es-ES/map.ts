@@ -31,6 +31,7 @@ export default {
     names: {
       arrow: 'Flecha',
       route: 'Ruta',
+      guideline: 'Línea de la guía',
       mypins: 'Mis marcas',
       death: 'Cadáver y cementerio',
       available: 'Disponibles',
@@ -130,6 +131,8 @@ export default {
       library: 'Biblioteca',
       armory: 'Armería',
       cathedral: 'Catedral',
+      winterspring: 'Entrada de Cuna del Invierno',
+      mountHyjal: 'Entrada del Monte Hyjal',
     },
     shipTo: 'Barco: {place}',
     zeppelinTo: 'Zepelín: {place}',

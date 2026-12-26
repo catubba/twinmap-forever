@@ -84,6 +84,8 @@ const FIGHTS: Record<string, string[]> = {
 export const RARE_BOSSES = new Set(['Miner Johnson', 'Ragglesnout', 'Pyromancer Loregrain', 'Skul', 'Stonespine', 'Hearthsinger Forresten', 'Lordaeron Captain'].map(nameOfBoss))
 
 const KILL_OF = new Map(Object.entries(FIGHTS).map(([fight, creatures]) => [nameOfBoss(fight), creatures.map(nameOfBoss)]))
+/** The creatures a fight is the kill of, where the game names it otherwise: as nameOfBoss gives them. */
+export const creaturesOf = (fight: string): string[] => KILL_OF.get(nameOfBoss(fight)) ?? []
 
 /**
  * The bosses killed in the instance of this map, from the "kills" section as it came off the strip:

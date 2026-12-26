@@ -12,6 +12,7 @@ import type { Kept, KeptKey } from '../shared/kept'
 import type { PortraitsTold } from '../shared/portrait'
 import type { Sheets } from '../shared/sheet'
 import type { ItemSources, Tips } from '../shared/tips'
+import type { BossDrops } from '../shared/loot'
 import type { LinkSnapshot } from '../shared/link'
 import type { Updating } from '../main/update'
 import type { QuestsStatus } from '../shared/quests'
@@ -86,7 +87,10 @@ contextBridge.exposeInMainWorld('twinmap', {
   // My auctions (M26-F9): whether an auction undercut is told as an alert; set when given, the choice now in answer.
   ahUndercut: (on?: boolean): Promise<boolean> => ipcRenderer.invoke('ah-undercut', on),
   // Who sells an item, who drops it, where it is found.
+  // The tooltip of an item no character has had, asked of the game: it comes with onTips, if the game is linked.
+  askTip: (key: string): Promise<void> => ipcRenderer.invoke('ask-tip', key),
   itemSources: (item: number): Promise<ItemSources> => ipcRenderer.invoke('item-sources', item),
+  bossDrops: (npc: number, items: number[]): Promise<BossDrops> => ipcRenderer.invoke('boss-drops', npc, items),
   // The panels of other addons, checked: told at load and at every change; those this window has in sight, for the game to
   // send them, answered with what there is now (the window may have mounted after it was told); an addon turned on or off, and a
   // feed chosen or not.
@@ -144,6 +148,7 @@ contextBridge.exposeInMainWorld('twinmap', {
   // Shows the map to the other devices of the home network, or stops showing it.
   setLan: (on: boolean): Promise<void> => ipcRenderer.invoke('set-lan', on),
   setParticipate: (on: boolean): Promise<void> => ipcRenderer.invoke('set-participate', on),
+  setShareAuction: (on: boolean): Promise<void> => ipcRenderer.invoke('set-share-auction', on),
   setFar: (on: boolean): Promise<void> => ipcRenderer.invoke('set-far', on),
   setUpdates: (on: boolean): Promise<void> => ipcRenderer.invoke('set-updates', on),
   // The Pause button: stops reading the game and asks the addon to stop drawing its strip, until Resume.

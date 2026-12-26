@@ -13,6 +13,8 @@ interface Hovered {
   wear?: { now?: number; most?: number }
   /** How many in the stack: the sell price is of all of them. */
   n?: number
+  /** Only the popup: the row does its own thing at a click (the auction's). */
+  still?: boolean
   box: DOMRect
 }
 
@@ -28,7 +30,7 @@ export function itemTip(node: HTMLElement, given: Omit<Hovered, 'box'>): { updat
   let params = given
   // An item of number 0: nothing to show (a recipe that makes no item).
   const enter = (): void => {
-    node.style.cursor = params.item > 0 && choosable() ? 'pointer' : ''
+    if (!params.still) node.style.cursor = params.item > 0 && choosable() ? 'pointer' : ''
     if (params.item > 0) hover.now = { ...params, box: node.getBoundingClientRect() }
   }
   const leave = (): void => {
@@ -36,6 +38,7 @@ export function itemTip(node: HTMLElement, given: Omit<Hovered, 'box'>): { updat
   }
   // A button inside the row (a + of the shopping list, of a trainer's recipe) does its own thing, not this.
   const click = (e: MouseEvent): void => {
+    if (params.still) return
     const control = (e.target as Element | null)?.closest?.('button, a, input, select')
     if (control && control !== node && node.contains(control)) return
     if (params.item > 0 && choosable()) Object.assign(chosen, { item: params.item, key: params.key, n: chosen.n + 1 })

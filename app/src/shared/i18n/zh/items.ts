@@ -275,6 +275,7 @@ export default {
     inBags: '背包里有{count}个',
     inBank: '银行里有{count}个',
     noneHeld: '你的角色都没有这件物品',
+    restFromGame: '其余内容会在游戏传来后显示在这里。',
     // The NPC after a colon, like GS MERCHANT "商人".
     soldBy: '商人：{npc}',
     soldByIn: '商人：{npc}，{zone}',
@@ -332,6 +333,13 @@ export default {
     bankUnseen: '银行尚未查看：在游戏中打开一次 · {name}',
   },
 
+  loot: {
+    place: { other: '{place} · {count}件物品' },
+    shared: '许多其他敌人也会掉落 · {count}',
+    chance: '掉落几率仅在已知时显示。',
+    none: '尚不知道这个首领的掉落。',
+  },
+
   // The shopping list (M10-F4): en/items.ts says where each text shows.
   shopping: {
     title: '购物清单',
@@ -340,6 +348,9 @@ export default {
     making: '制作 · {count}',
     makeFirst: '先制作 · {count}',
     missing: '缺少 · {count}',
+    fromDungeons: '来自地下城 · {count}',
+    bossIn: '{boss}，{dungeon}',
+    learned: '已学会配方',
     ready: '已备齐 · {count}',
     toBuy: '需购买 {price}',
     youKnow: '{profession} · 已学会',
@@ -359,6 +370,7 @@ export default {
     fewer: '减少一个',
     more: '增加一个',
     add: '加入购物清单：{item}',
+    remove: '从购物清单中移除：{item}',
     onMap: '在地图上显示商人',
     toRoute: '加入路线',
   },

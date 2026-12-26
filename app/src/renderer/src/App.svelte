@@ -26,6 +26,7 @@
   import Feedback from './Feedback.svelte'
   import Participate from './Participate.svelte'
   import LangAsk from './LangAsk.svelte'
+  import Sure from './Sure.svelte'
   import WhatsNew from './WhatsNew.svelte'
   import { newsFor, type Go } from '../../shared/news'
   import FirstRun from './FirstRun.svelte'
@@ -46,12 +47,14 @@
   import Feeds from './Feeds.svelte'
   import { addonOf, extOf, keptPanels, layoutId, type ExtTold } from '../../shared/ext'
   import Auction from './Auction.svelte'
-  import { besideOf, homeOf, houseFrom, houseNumber, houseOf, type Alert, type Home, type House, type Listing, type PricesTold } from '../../shared/ah'
+  import { besideOf, homeOf, houseFrom, houseNumber, houseOf, scanned, type Alert, type Home, type House, type Listing, type PricesTold } from '../../shared/ah'
   import ItemPopup from './ItemPopup.svelte'
   import SpellPopup from './SpellPopup.svelte'
   import NpcPanel from './NpcPanel.svelte'
+  import BossPanel from './BossPanel.svelte'
+  import { dropperFor, type Boss, type Dropper } from '../../shared/loot'
   import ShoppingList from './ShoppingList.svelte'
-  import { addTo, shoppingFrom } from '../../shared/shopping'
+  import { addTo, setGoal, shoppingFrom, wantFrom } from '../../shared/shopping'
   import { firstName, knownOf, shownOf } from '../../shared/characters'
   import type { PortraitsTold } from '../../shared/portrait'
   import { exploredOf, type Sheets } from '../../shared/sheet'
@@ -103,7 +106,14 @@
   // The shopping lists (M10-F4), kept the same way: a + puts a recipe or an item on the list of the character picked.
   const keptShopping = kept('shopping', shoppingFrom)
   const addToList = (item: number, spell?: number): void => {
-    if (shown) keptShopping.value = addTo(keptShopping.value, shown.key, item, spell)
+    if (!shown) return
+    // Found by the search, an item that a boss drops is wanted from it (M10-F20).
+    const from = spell === undefined ? dropperFor(item) : null
+    keptShopping.value = from ? wantFrom(keptShopping.value, shown.key, item, [from.map, from.boss]) : addTo(keptShopping.value, shown.key, item, spell)
+  }
+  const showBoss = (at: Dropper): void => {
+    reach('map')
+    mapView?.showBoss(at.map, at.boss, at.place)
   }
   // The vendors of the list whose pins the map shows whatever its filters (M10-F19): turned on, the map comes in view.
   let shopVendors = $state.raw<number[]>([])
@@ -351,9 +361,19 @@
     homes = { ...homes, [name]: home }
     if (!demo) localStorage.setItem('ahHomes', JSON.stringify(homes))
   })
+  // Someone plays on a Chinese server (M30): asked whether to share the prices of its auction houses, in the Auction House and in Settings.
+  const china = $derived(inApp && (scanned(String(char?.region ?? '')) || Object.values(homes).some((h) => scanned(h.region))))
   // The vendor or trainer whose label is open on the map: its panel tops the side panel until closed.
   let npc = $state.raw<FixedPin | null>(null)
+  // The boss clicked inside a dungeon: what it drops, in the same place.
+  let boss = $state.raw<Boss | null>(null)
   const shown = $derived(shownOf(characters, picked))
+  // The + of the panel of a boss: puts an item on the list, wanted from that boss, or takes it off.
+  const listed = $derived(new Set((keptShopping.value[shown?.key ?? ''] ?? []).filter((g) => !g.spell).map((g) => g.item)))
+  const wantIt = (item: number, from: Boss): void => {
+    if (!shown) return
+    keptShopping.value = listed.has(item) ? setGoal(keptShopping.value, shown.key, { item, n: 1 }, 0) : wantFrom(keptShopping.value, shown.key, item, [from.map, from.name])
+  }
   // An accent of the side or the class (M29-F6) follows the character shown.
   $effect(() => showWho(shown?.side, shown?.class ? shown.color : undefined))
   const mapReady = $derived(tiles?.state === 'ready')
@@ -401,13 +421,13 @@
     onSettings = false
     openSpace(n - 1)
   }
-  // The bar of Edit layout: the list of Add panel open, the question before Restore default workspaces.
+  // The bar of Edit layout: the list of Add panel open, and what is asked about before a layout is lost (Sure.svelte): a
+  // workspace deleted, by its id, the open one put back, or all of them.
   let adding = $state(false)
-  let sure = $state(false)
-  // The workspaces at the top, while the layout is unlocked: the one whose name is a field, the one asked about before it
-  // is deleted, the one dragged and where it would land (before or after the tab under the pointer).
+  let asking = $state<{ what: 'delete'; id: string } | { what: 'reset' | 'restore' } | null>(null)
+  // The workspaces at the top, while the layout is unlocked: the one whose name is a field,
+  // the one dragged and where it would land (before or after the tab under the pointer).
   let naming = $state<string | null>(null)
-  let deleting = $state<string | null>(null)
   let dragged = $state<number | null>(null)
   let landing = $state<{ at: number; after: boolean } | null>(null)
   // The glyph of a default workspace; one the player made has the first letter of its name.
@@ -415,9 +435,17 @@
   const letterOf = (name: string): string => ([...name][0] ?? '').toLocaleUpperCase()
   $effect(() => {
     if (frame.editing) return
-    deleting = dragged = null
+    asking = dragged = null
     landing = null
   })
+  function askedOf(sure: boolean): void {
+    const about = asking
+    asking = null
+    if (!sure || !about) return
+    if (about.what === 'delete') removeSpace(frame.spaces.findIndex((s) => s.id === about.id))
+    else if (about.what === 'reset') resetSpace()
+    else restoreSpaces()
+  }
   function named(i: number, value: string | null): void {
     if (naming === null) return
     naming = null
@@ -514,7 +542,7 @@
           >
         {/if}
         {#if frame.editing && frame.spaces.length > 1 && naming !== space.id}
-          <button class="unspace" title={t('app.layout.deleteSpace')} aria-label="{t('app.layout.deleteSpace')}: {name}" onclick={() => ((sure = adding = false), (deleting = space.id))}><Glyph name="close" size={12} /></button>
+          <button class="unspace" title={t('app.layout.deleteSpace')} aria-label="{t('app.layout.deleteSpace')}: {name}" onclick={() => ((adding = false), (asking = { what: 'delete', id: space.id }))}><Glyph name="close" size={12} /></button>
         {/if}
       {/each}
       {#if phone && extHere}
@@ -532,7 +560,7 @@
     {/if}
   {/if}
   {#if onSetup === false && mapReady}
-    <Search ready={mapReady} {pos} side={char?.side} onadd={shown ? addToList : undefined} onpick={(place) => (reach('map'), mapView?.goTo(place))} />
+    <Search ready={mapReady} {pos} side={char?.side} onadd={shown ? addToList : undefined} onpick={(place) => (place.boss ? showBoss(place.boss) : (reach('map'), mapView?.goTo(place)))} />
   {/if}
   {#if status}
     <!-- The state of the link is the Pause button too: two bars to pause, the arrow of play to resume. -->
@@ -577,45 +605,42 @@
 {/if}
 <!-- Settings is a window over what is on screen: the map, Items or the Auction House stay under it. -->
 {#if onSettings && setup && onSetup === false}
-  <Settings {setup} {tiles} {ext} onback={() => (onSettings = false)} onfeedback={() => (onFeedback = true)} onfirstrun={() => ((onSettings = false), (onSetup = true))} onnews={() => (newsAll = true)} />
+  <Settings {setup} {tiles} {ext} {china} onback={() => (onSettings = false)} onfeedback={() => (onFeedback = true)} onfirstrun={() => ((onSettings = false), (onSetup = true))} onnews={() => (newsAll = true)} />
 {/if}
 {#if onSetup === false}
 <!-- The workspaces; the sections made once, in the stash until a panel of the open workspace takes them (frame.svelte.ts). -->
 {#if frame.editing}
   <!-- Edit layout: what can be done while the open workspace is unlocked. -->
   <div class="editbar" role="toolbar" aria-label={t('app.layout.editKey')} in:fly={drop(8)}>
-    {#if deleting !== null}
-      {@const gone = frame.spaces.findIndex((s) => s.id === deleting)}
-      <span class="hint">{t('app.layout.deleteSure', { name: gone >= 0 ? nameOf(frame.spaces[gone]!) : '' })}</span>
-      <button class="btn" onclick={() => (removeSpace(gone), (deleting = null))}>{t('app.layout.deleteYes')}</button>
-      <button class="btn" onclick={() => (deleting = null)}>{t('app.layout.deleteNo')}</button>
-    {:else if sure}
-      <span class="hint">{t('app.layout.restoreSure')}</span>
-      <button class="btn" onclick={() => ((sure = false), restoreSpaces())}>{t('app.layout.restoreYes')}</button>
-      <button class="btn" onclick={() => (sure = false)}>{t('app.layout.restoreNo')}</button>
-    {:else}
-      <span class="hint">{t('app.layout.hint')} {t('app.layout.hintSpaces')}</span>
-      <span class="adding">
-        <button class="btn" title={t('app.layout.addPanel')} aria-expanded={adding} disabled={!frame.missing.length && !offered.length} onclick={() => (adding = !adding)}><Glyph name="plus" /><span>{t('app.layout.addPanel')}</span></button>
-        {#if adding && (frame.missing.length || offered.length)}
-          <ul class="menu" in:fly={drop()}>
-            {#each frame.missing as id (id)}
-              <li><button class="item" onclick={() => ((adding = false), addPanel(id))}>{titleOf(id)}</button></li>
+    <span class="hint">{t('app.layout.hint')} {t('app.layout.hintSpaces')}</span>
+    <span class="adding">
+      <button class="btn" title={t('app.layout.addPanel')} aria-expanded={adding} disabled={!frame.missing.length && !offered.length} onclick={() => (adding = !adding)}><Glyph name="plus" /><span>{t('app.layout.addPanel')}</span></button>
+      {#if adding && (frame.missing.length || offered.length)}
+        <ul class="menu" in:fly={drop()}>
+          {#each frame.missing as id (id)}
+            <li><button class="item" onclick={() => ((adding = false), addPanel(id))}>{titleOf(id)}</button></li>
+          {/each}
+          {#if offered.length}
+            <li class="group">{t('app.ext.fromAddons')}</li>
+            {#each offered as p (p.id)}
+              <li><button class="item two" onclick={() => ((adding = false), addPanel(layoutId(p.id)))}><span><span>{p.title}</span><small>{p.addon}{p.about ? `: ${p.about}` : ''}</small></span></button></li>
             {/each}
-            {#if offered.length}
-              <li class="group">{t('app.ext.fromAddons')}</li>
-              {#each offered as p (p.id)}
-                <li><button class="item two" onclick={() => ((adding = false), addPanel(layoutId(p.id)))}><span><span>{p.title}</span><small>{p.addon}{p.about ? `: ${p.about}` : ''}</small></span></button></li>
-              {/each}
-            {/if}
-          </ul>
-        {/if}
-      </span>
-      <button class="btn" title={t('app.layout.reset')} onclick={() => ((adding = false), resetSpace())}><span>{t('app.layout.reset')}</span></button>
-      <button class="btn" title={t('app.layout.restore')} onclick={() => ((adding = false), (deleting = null), (sure = true))}><span>{t('app.layout.restore')}</span></button>
-    {/if}
-    <button class="btn done" onclick={() => ((adding = sure = false), (deleting = null), edit(false))}><Glyph name="check" />{t('app.layout.done')}</button>
+          {/if}
+        </ul>
+      {/if}
+    </span>
+    <button class="btn" title={t('app.layout.reset')} aria-haspopup="dialog" onclick={() => ((adding = false), (asking = { what: 'reset' }))}><span>{t('app.layout.reset')}</span></button>
+    <button class="btn" title={t('app.layout.restore')} aria-haspopup="dialog" onclick={() => ((adding = false), (asking = { what: 'restore' }))}><span>{t('app.layout.restore')}</span></button>
+    <button class="btn done" onclick={() => ((adding = false), edit(false))}><Glyph name="check" />{t('app.layout.done')}</button>
   </div>
+{/if}
+{#if asking?.what === 'delete'}
+  {@const id = asking.id}
+  <Sure title={t('app.layout.deleteTitle', { name: nameOf(frame.spaces.find((s) => s.id === id)!) })} text={t('app.layout.deleteText')} no={t('app.layout.deleteNo')} yes={t('app.layout.deleteSpace')} onclose={askedOf} />
+{:else if asking?.what === 'reset'}
+  <Sure title={t('app.layout.resetTitle', { name: nameOf(frame.spaces[frame.open]!) })} text={t('app.layout.resetText')} no={t('app.layout.restoreNo')} yes={t('app.layout.resetYes')} onclose={askedOf} />
+{:else if asking}
+  <Sure title={t('app.layout.restoreTitle')} text={t('app.layout.restoreText')} no={t('app.layout.restoreNo')} yes={t('app.layout.restoreYes')} onclose={askedOf} />
 {/if}
 <div class="work" class:editing={frame.editing} class:shut={nowShut} class:map-right={layout.mapRight} in:fade={screen} style:--peek="{peek}px" bind:this={frameBox}></div>
 {#snippet other(id: string, seen: boolean)}
@@ -630,7 +655,7 @@
 <div class="stash" inert bind:this={stashBox}>
   <div class="mapbox" style:--readout="{readoutWidth}px" use:section={'map'}>
     {#if mapReady}
-      <Stops id="map"><Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onunroute={unstop} onnpc={(pin) => (npc = pin)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
+      <Stops id="map"><Map explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onunroute={unstop} onnpc={(pin) => (npc = pin)} onboss={(b) => (boss = b)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
     {:else if tiles}
       <div class="making" class:failed={tiles.state === 'failed' || tiles.state === 'no-game'}>
         <p>{tilesLine(tiles)}</p>
@@ -689,11 +714,15 @@
     {#if npc}
       {#key npc}<Stops id="now"><NpcPanel pin={npc} {sheets} {shown} {now} {listing} onclose={() => (npc = null)} onadd={addToList} /></Stops>{/key}
     {/if}
+    {#if boss}
+      {@const from = boss}
+      {#key boss}<Stops id="now"><BossPanel {boss} {listed} onlist={shown ? (item) => wantIt(item, from) : undefined} onclose={() => (boss = null)} /></Stops>{/key}
+    {/if}
     <!-- The shopping list (M10-F4), above Now: a block taken out into a panel of its own as the others are. -->
     <div class="block-home"><div class="block surface" use:section={'shopping'}>
       {#if frame.editing}{@const pull = t('app.layout.pull')}<button class="block-pull" draggable="true" title={pull} aria-label="{pull}: {titleOf('shopping')}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, 'shopping')} onclick={() => addPanel('shopping')}><Glyph name="layout" size={14} /></button>{/if}
       <Stops id="shopping">
-      <ShoppingList lists={keptShopping.value} onchange={(to) => (keptShopping.value = to)} {sheets} {shown} side={char?.side} {pos} {now} onvendors={showVendors} onroute={(stops) => setRoute(stops.reduce(addStop, route))} />
+      <ShoppingList lists={keptShopping.value} onchange={(to) => (keptShopping.value = to)} {sheets} {shown} side={char?.side} {pos} {now} onboss={showBoss} onvendors={showVendors} onroute={(stops) => setRoute(stops.reduce(addStop, route))} />
       {#if !keptShopping.value[shown?.key ?? '']?.length}<p class="block-empty"><b>{t('items.shopping.title')}</b> {t('items.shopping.empty')}</p>{/if}
       </Stops>
     </div></div>
@@ -763,7 +792,7 @@
     <div class="sec" use:section={panel}>{#if ext}<Stops id="ext" title={titleOf(panel)}>{@render other(extOf(panel)!, frame.ext.seen.includes(panel))}</Stops>{/if}</div>
   {/each}
   <div class="sec" use:section={'talents'}><Stops id="talents"><Talents {sheets} {shown} ready={mapReady} /></Stops></div>
-  <div class="sec" use:section={'search'}><Stops id="search"><Auction {house} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></Stops></div>
+  <div class="sec" use:section={'search'}><Stops id="search"><Auction {house} {china} shares={setup?.shareAuction} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></Stops></div>
 </div>
 {/if}
 

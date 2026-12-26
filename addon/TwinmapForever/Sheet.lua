@@ -15,7 +15,8 @@
 --   gear  { { slot, item, durability, most, key }, ... } durability missing for what does not wear (0 and 0 before a key)
 --         key: the item's link (below) when it is more than "item:ID", as one with a suffix ("of the Bear") or an enchant
 --   tips  { [key] = { { left, colour, right, colour }, ... } } the lines of the game's own tooltips (C_TooltipInfo), sent
---         until the app holds them, then no more: the app keeps them all. Colour "rrggbb", "" for white; right and its
+--         until the app holds them, then no more: the app keeps them all. Those of items never met too, when the app asks
+--         for them (its part "tips", a list of keys). Colour "rrggbb", "" for white; right and its
 --         colour only where the line has a right side. Keys: "item:..." each item met, read once (lines the game adds
 --         itself, as the sell price, are not among them); "spell:ID" each spell of the book and "talent:node:rank" each
 --         talent at its rank and at the next, read again when they change. At most BATCH bytes of them in one sheet.
@@ -317,6 +318,44 @@ local function ReadSpells(now)
       spellLater[#spellLater + 1] = job
       spellAt = now + 1
     end
+  end
+end
+
+-- The tooltips the app asks for (its part "tips", M10-F21): a list of keys, of items a popup of the app showed and no
+-- character has met. Each is asked of the game once a session, one a frame and never in a fight. An item the game has not
+-- loaded is asked for and looked at again a second later, a few times at most. The first read only has the game load the
+-- words of its effects ("Use: ..."), which come late: the one a second later is kept.
+local asked, askedOnce = {}, {}
+ns.receivers.tips = function(value)
+  for _, key in ipairs(type(value) == "table" and value or {}) do
+    local item = type(key) == "string" and #key <= 160 and tonumber(key:match("^item:(%d+)[%d:%-]*$"))
+    if item and not askedOnce[key] then
+      askedOnce[key] = true
+      asked[#asked + 1] = { key = key, item = item, at = 0, tries = 0 }
+    end
+  end
+end
+
+local function ReadAsked(now)
+  local job, T, I = asked[1], C_TooltipInfo, C_Item
+  if not job or now < job.at or InCombatLockdown() then return end
+  table.remove(asked, 1)
+  if not T then return end
+  if I and I.IsItemDataCachedByID and not Try(I.IsItemDataCachedByID, job.item) then
+    Try(I.RequestLoadItemDataByID, job.item)
+  else
+    local plain = job.key == "item:" .. job.item
+    local lines = Lines(Try(plain and T.GetItemByID or T.GetHyperlink, plain and job.item or job.key))
+    if job.read then
+      if lines then tipsNew[job.key] = lines end
+      return
+    end
+    job.read = true
+  end
+  job.tries = job.tries + 1
+  if job.tries <= TRIES then
+    job.at = now + 1
+    asked[#asked + 1] = job
   end
 end
 
@@ -868,13 +907,14 @@ end
 -- twice a second, until it is not.
 local trainerAt = 0
 frame:SetScript("OnUpdate", function()
-  if not (trainerDue or spellsDue or askAt or #spellJobs > 0 or #spellLater > 0) then return end -- nothing to read: the game is not asked
+  if not (trainerDue or spellsDue or askAt or #spellJobs > 0 or #spellLater > 0 or #asked > 0) then return end -- nothing to read: the game is not asked
   local now = GetTime()
   if askAt and now >= askAt then
     if auctionsAt < askAt - 3 and C_AuctionHouse and C_AuctionHouse.QueryOwnedAuctions then pcall(C_AuctionHouse.QueryOwnedAuctions, {}) end
     askAt = nil
   end
   ReadSpells(now)
+  ReadAsked(now)
   if not trainerDue then return end
   if now < trainerAt then return end
   trainerAt = now + 0.5

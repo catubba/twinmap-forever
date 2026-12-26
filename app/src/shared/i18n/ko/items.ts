@@ -275,6 +275,7 @@ export default {
     inBags: '가방에 {count}개',
     inBank: '은행에 {count}개',
     noneHeld: '이 아이템을 가진 캐릭터가 없습니다',
+    restFromGame: '나머지는 게임에서 정보를 받으면 여기에 표시됩니다.',
     // The NPC after a colon, like "상인: {npc}" in the glossary.
     soldBy: '상인: {npc}',
     soldByIn: '상인: {npc}, {zone}',
@@ -336,6 +337,13 @@ export default {
     bankUnseen: '은행을 아직 열어 보지 않았습니다: 게임에서 한 번 여십시오 · {name}',
   },
 
+  loot: {
+    place: { other: '{place} · 아이템 {count}개' },
+    shared: '다른 여러 적도 떨어뜨림 · {count}',
+    chance: '획득 확률은 알려진 경우에만 표시됩니다.',
+    none: '이 우두머리의 전리품은 아직 알려지지 않았습니다.',
+  },
+
   // The shopping list (M10-F4): en/items.ts says where each text shows.
   shopping: {
     title: '구매 목록',
@@ -344,6 +352,9 @@ export default {
     making: '제작 · {count}',
     makeFirst: '먼저 제작 · {count}',
     missing: '부족 · {count}',
+    fromDungeons: '던전에서 · {count}',
+    bossIn: '{boss}, {dungeon}',
+    learned: '제조법을 배움',
     ready: '준비됨 · {count}',
     toBuy: '구매 비용 {price}',
     youKnow: '{profession} · 배운 제조법',
@@ -363,6 +374,7 @@ export default {
     fewer: '하나 줄이기',
     more: '하나 늘리기',
     add: '구매 목록에 추가: {item}',
+    remove: '구매 목록에서 제거: {item}',
     onMap: '지도에 상인 표시',
     toRoute: '경로에 추가',
   },

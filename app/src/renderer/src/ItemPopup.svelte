@@ -1,16 +1,18 @@
 <script lang="ts">
   // The popup of the item under the pointer (M10-F15, mockup design/vendors/mockup/popups.html): the
-  // lines of the game's own tooltip where the addon sent them, what the game's files say otherwise,
+  // lines of the game's own tooltip where the addon sent them, else the numbers worked out from the game's files
+  // (M10-F21, shared/item-stats.ts) while the game is asked for its own,
   // and under a line what the app adds: who holds it, who sells it and where (the nearest first), who drops it.
   import { keyOfLink, lowestOf, type Listing } from '../../shared/ah'
   import { firstName, type Known } from '../../shared/characters'
+  import { ITEM_LINES_FILE, type ItemLines } from '../../shared/item-stats'
   import { coins, ITEMS_FILE, QUALITY_COLORS, typeOf, type ItemFacts } from '../../shared/items'
   import type { Position } from '../../shared/game'
   import type { GameMap } from '../../shared/maps'
   import { whereIs } from '../../shared/now'
   import type { Sheets } from '../../shared/sheet'
   import { around, t } from '../../shared/i18n'
-  import { holdersOf, piecesOf, sellersOf, shownLines, tipKey, type ItemSources } from '../../shared/tips'
+  import { holdersOf, piecesOf, sellersOf, shownLines, tipKey, type ItemSources, type TipLine } from '../../shared/tips'
   import { hover, kept } from './item-tip.svelte'
   import { TILES } from './web'
 
@@ -19,6 +21,7 @@
 
   // What the game says of every item, and the names of the zones: read once, when an item is first shown.
   let facts = $state.raw<ItemFacts>({})
+  let worked = $state.raw<{ lines: ItemLines['lines']; more: Set<number> }>({ lines: {}, more: new Set() })
   let zones = $state.raw<Map<number, GameMap>>(new Map())
   let maps = $state.raw<GameMap[]>([])
   let read = false
@@ -27,6 +30,7 @@
     if (!hover.now || read) return
     read = true
     void fetch(`${TILES}/${ITEMS_FILE}`).then((r) => (r.ok ? r.json() : {})).then((f: ItemFacts) => (facts = f)).catch(() => {})
+    void fetch(`${TILES}/${ITEM_LINES_FILE}`).then((r) => (r.ok ? r.json() : null)).then((f: ItemLines | null) => f && (worked = { lines: f.lines, more: new Set(f.more) })).catch(() => {})
     void fetch(`${TILES}/${MAPS_FILE}`)
       .then((r) => (r.ok ? r.json() : []))
       .then((list: GameMap[]) => ((maps = list), (zones = new Map(list.filter((m) => m.level === 'zone' && m.area).map((m) => [m.area, m])))))
@@ -47,7 +51,17 @@
 
   const shown = $derived(hover.now)
   const fact = $derived(shown ? facts[shown.item] : undefined)
-  const lines = $derived(shown ? kept.tips[tipKey(shown.item, shown.key)] : undefined)
+  const wantedKey = $derived(shown ? tipKey(shown.item, shown.key) : '')
+  const lines = $derived(shown ? kept.tips[wantedKey] : undefined)
+  // One of a kind ("of the Bear") has more than its item says.
+  const part = $derived(!!shown && !lines && (worked.more.has(shown.item) || keyOfLink(shown.item, shown.key).includes(':')))
+  // The game is asked for its own lines once the pointer rests on the item, not while it runs over a list.
+  const RESTS = 300
+  $effect(() => {
+    if (!wantedKey || lines) return
+    const key = wantedKey, timer = setTimeout(() => void window.twinmap.askTip(key), RESTS)
+    return () => clearTimeout(timer)
+  })
   const holders = $derived(shown ? holdersOf(sheets, shown.item) : [])
   // The vendors of the character's side, the nearest first where it is on a map; the others after, as QuestieDB lists them.
   const here = $derived(whereIs(maps, pos))
@@ -74,6 +88,13 @@
   {#each piecesOf(line, color) as p, i (i)}<span style:color={p.color ? `#${p.color}` : undefined}>{p.text}</span>{/each}
 {/snippet}
 
+{#snippet line(l: TipLine, name = false)}
+  <div class="tl" class:name>
+    <span>{@render text(l[0], l[1])}</span>
+    {#if l.length === 4}<span>{@render text(l[2], l[3])}</span>{/if}
+  </div>
+{/snippet}
+
 {#snippet money(copper: number)}
   {#each coins(copper) as [n, coin] (coin)}{n}<i class="coin {coin}"></i>{/each}
 {/snippet}
@@ -82,14 +103,14 @@
   <div class="tip" role="tooltip" style:left="{place.left}px" style:top="{place.top}px" bind:offsetWidth={width} bind:offsetHeight={height}>
     {#if lines}
       {#each shownLines(lines, shown.wear) as l, i (i)}
-        <div class="tl" class:name={i === 0}>
-          <span>{@render text(l[0], l[1])}</span>
-          {#if l.length === 4}<span>{@render text(l[2], l[3])}</span>{/if}
-        </div>
+        {@render line(l, i === 0)}
       {/each}
     {:else if fact}
       <div class="tl name"><span style:color={QUALITY_COLORS[fact[1]] ?? undefined}>{fact[0]}</span></div>
-      <div class="tl"><span>{typeOf(fact[3], fact[4])}</span></div>
+      {#each worked.lines[shown.item] ?? [[typeOf(fact[3], fact[4]), ''] as TipLine] as l, i (i)}
+        {@render line(l)}
+      {/each}
+      {#if part}<div class="tl rest"><span>{t('items.popup.restFromGame')}</span></div>{/if}
     {/if}
     {#if fact && fact[2] > 0}
       {@const sell = around('items.popup.sellPrice', 'price')}
@@ -147,6 +168,9 @@
     margin: 0;
     padding: 0;
     white-space: normal;
+  }
+  .tl.rest {
+    color: var(--text-dim);
   }
   .tl.name {
     font: 500 16px/20px var(--font);

@@ -9,11 +9,14 @@ export interface Goal {
   item: number
   n: number
   spell?: number
+  /** Wanted from a boss of a dungeon or a raid (M10-F20): the number of its map and its English name. */
+  boss?: [map: number, name: string]
 }
 
 /** By the character's full name. */
 export type ShoppingLists = Record<string, Goal[]>
 
+const isBoss = (v: unknown): v is [number, string] => Array.isArray(v) && isCount(v[0]) && typeof v[1] === 'string' && v[1].length > 0 && v[1].length <= 80
 const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0
 
 /** The lists as a file or a screen gives them, checked: what is not readable was never on a list. */
@@ -28,7 +31,7 @@ export function shoppingFrom(text: string | null): ShoppingLists {
   if (typeof read !== 'object' || read === null || Array.isArray(read)) return out
   for (const [key, list] of Object.entries(read)) {
     const goals = (Array.isArray(list) ? list : []).flatMap((g: Partial<Goal> | null): Goal[] =>
-      g && isCount(g.item) && isCount(g.n) ? [{ item: g.item, n: g.n, ...(isCount(g.spell) && { spell: g.spell }) }] : [],
+      g && isCount(g.item) && isCount(g.n) ? [{ item: g.item, n: g.n, ...(isCount(g.spell) && { spell: g.spell }), ...(isBoss(g.boss) && { boss: [g.boss[0], g.boss[1]] }) }] : [],
     )
     if (goals.length) out[key] = goals
   }
@@ -151,6 +154,22 @@ export function planOf(goals: Goal[], crafts: Record<string, number[]>, known: S
     else (n > have(item) ? plan.missing : plan.ready).push(line)
   }
   return plan
+}
+
+/** The lists with an item wanted from a boss on a character's list: once, however many times it is asked for. */
+export function wantFrom(lists: ShoppingLists, key: string, item: number, boss: [map: number, name: string]): ShoppingLists {
+  const list = lists[key] ?? []
+  return list.some((g) => same(g, item)) ? lists : { ...lists, [key]: [...list, { item, n: 1, boss }] }
+}
+
+/**
+ * Whether a recipe is learned already: it is in no bag any more then. Told by its name, "Pattern: Robe of the Void", against
+ * the names of what the recipes known make, both in the game's language.
+ * ponytail: an enchanting formula makes no item, and is not told; it would take the game's table of what each item teaches.
+ */
+export function recipeLearned(name: string, known: Set<number>, crafts: Record<string, number[]>, nameOf: (item: number) => string | undefined): boolean {
+  const makes = /[:\uff1a]\s*(.+)$/.exec(name)?.[1]
+  return !!makes && [...known].some((spell) => crafts[spell] && nameOf(crafts[spell]![1]!) === makes)
 }
 
 /** What a character holds of an item, from who holds it (shared/tips.ts, holdersOf). */
