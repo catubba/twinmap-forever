@@ -21,14 +21,16 @@ export interface Block {
   part: number
   total: number
   text: string
+  /** How much of the edge the block takes: told of one read off a row. */
+  cells?: number
 }
 
 export type Reading =
   | Block
   /** No strip on this row. */
   | { kind: 'none' }
-  /** A strip that did not survive: caught halfway through a redraw, or covered. */
-  | { kind: 'corrupt' }
+  /** A strip that did not survive: caught halfway through a redraw, or covered. id, cells: what its first bytes say, when the row holds it whole. */
+  | { kind: 'corrupt'; id?: number; cells?: number }
   /** A strip of a protocol this app does not read. Its contents are not read. */
   | { kind: 'protocol'; protocol: number }
 
@@ -111,13 +113,14 @@ function decodeAt(row: Uint8Array, capacity: number, line: number[], within: num
   }
   const end = HEADER + ((head[5]! << 8) | head[6]!)
   if (end + 2 > capacity) return { kind: 'corrupt' }
+  const id = (head[3]! << 8) | head[4]!, cells = Math.ceil(((end + 2) * 8) / 3)
   const bytes = read(end + 2, negative)
   let s1 = 0, s2 = 0
   for (let i = 2; i < end; i++) {
     s1 = (s1 + bytes[i]!) % 255
     s2 = (s2 + s1) % 255
   }
-  if (bytes[end] !== s1 || bytes[end + 1] !== s2) return { kind: 'corrupt' }
+  if (bytes[end] !== s1 || bytes[end + 1] !== s2) return { kind: 'corrupt', id, cells }
   // Believed only once the sum holds, which covers it: every protocol keeps this frame and changes only what the payload says. A
   // strip read halfway through a redraw told protocol 0, which no addon ever spoke, and the app said to update an addon already new.
   const protocol = head[2]!
@@ -136,13 +139,47 @@ function decodeAt(row: Uint8Array, capacity: number, line: number[], within: num
   }
   return {
     kind: 'block',
-    id: (head[3]! << 8) | head[4]!,
+    id,
     negative,
     section,
     version: numbers[0]!,
     part: numbers[1]!,
     total: numbers[2]!,
     text: text.join(US),
+    cells,
+  }
+}
+
+// Long blocks that never read, as many as this with no block as long read since, tell that something covers the strip.
+const COVERED_AFTER = 4
+// Under this many cells a block holds too little: the addon is not asked for shorter ones.
+const FEWEST_CELLS = 600
+
+/**
+ * Watches for a window over part of the strip (the bar of an overlay at the top of the screen): the short blocks, as the
+ * position, end before it and read, the long ones reach it and never do, so the link looks well and the character sheet
+ * never comes. Given each reading, it gives how many cells a block may take, once, when that is found: half the shortest
+ * that does not read, and half again if those do not either.
+ */
+export function watchCover(): (reading: Reading) => number | null {
+  const unread = new Map<number, number>() // the cells of each block seen that never read, by its number
+  let last = -1, short = false, told = Infinity
+  return (reading) => {
+    if (reading.kind === 'block') {
+      last = reading.id
+      for (const [id, cells] of unread) if (id === reading.id || cells <= (reading.cells ?? 0)) unread.delete(id)
+      short = unread.size > 0
+      return null
+    }
+    // One caught halfway through a redraw reads at another look: before this one (last), or after it.
+    if (reading.kind !== 'corrupt' || reading.id === undefined || !reading.cells || reading.id === last) return null
+    unread.set(reading.id, reading.cells)
+    if (unread.size < COVERED_AFTER || !short) return null
+    const most = Math.floor(Math.min(...unread.values()) / 2)
+    unread.clear()
+    short = false
+    if (most < FEWEST_CELLS || most >= told) return null
+    return (told = most)
   }
 }
 

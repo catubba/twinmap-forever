@@ -583,11 +583,15 @@ local function Begin(cells)
   steps[1], steps[2] = { "plain", SHOWN }, { "negative", SHOWN }
 end
 
+-- Something over the game's window (the bar of an overlay) may cover part of the edge: a block that reaches it never
+-- reads, and a long section never arrives. The app sees it and tells how many cells a block may take; false: all the edge.
+local most
+
 -- The blocks a section's text is cut in, as long as the edge holds, each ready to be encoded.
 local function Cut(name, json, combat)
   version = version % 9999 + 1
   local parts, items, pos = {}, {}, 1
-  local chunk = math.floor(RowCells() * 3 / 8) - RESERVED
+  local chunk = math.floor(math.min(RowCells(), most or math.huge) * 3 / 8) - RESERVED
   if chunk < 1 then return items end -- an edge of 109 cells or fewer holds no data: nothing to cut (a window being made or minimised)
   while pos <= #json do
     local stop = math.min(pos + chunk - 1, #json)
@@ -686,6 +690,14 @@ local function Recut()
   sized, paintedCells = nil, nil
   queue, steps, ahead, timer = {}, {}, nil, 0
   ns.ResendAll()
+end
+
+ns.receivers.cells = function(value)
+  value = Num(value)
+  if value and value < 200 then value = nil end -- too few to hold anything: no app asks for them
+  if value == most then return end
+  most = value
+  Recut()
 end
 
 local driver = CreateFrame("Frame")

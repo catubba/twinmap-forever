@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { createGame } from './game'
-import { decodeRow, PROTOCOL, readStrip, rowLooks, sharpened, startHidden, stretchAfter, type Block } from './strip'
+import { decodeRow, PROTOCOL, readStrip, rowLooks, sharpened, startHidden, stretchAfter, watchCover, type Block, type Reading } from './strip'
 
 // Strips the addon really drew, recorded in the simulated game by addon/tests/record.js.
 // Each is a string of cells, one digit 0 to 7 (R*4 + G*2 + B) per pixel.
@@ -153,7 +153,7 @@ test('a corrupted strip is refused and changes nothing', () => {
   // One wrong cell: in the id, in the data, in the checksum.
   for (const at of [10, 40, 200]) {
     const reading = decodeRow(pixels(flip(strips.session[2]!, at)))
-    expect(reading).toEqual({ kind: 'corrupt' })
+    expect(reading.kind).toBe('corrupt')
     game.feed(reading)
   }
   expect(game.state.sections).toEqual(before)
@@ -225,7 +225,7 @@ test('a strip whose protocol byte is misread is corrupt, not an addon to update'
   // Cell 7 holds the bit of protocol 2: off, the strip says protocol 0 and its sum no longer holds.
   const cells = strips.session[0]!, zero = cells.slice(0, 7) + '0' + cells.slice(8)
   expect(cells[7]).toBe('2')
-  expect(decodeRow(pixels(zero))).toEqual({ kind: 'corrupt' })
+  expect(decodeRow(pixels(zero)).kind).toBe('corrupt')
 })
 
 test('an addon with an older protocol: the app says to update the addon', () => {
@@ -385,4 +385,40 @@ test('the log says what an edge shows when no strip reads there', () => {
   expect(rowLooks(pixels('0'.repeat(strip.length), 255, 12).map((v, i) => (i % 4 === 3 ? 0 : v + (i % 3))))).toBe('one colour 14,14,14') // noise stays one colour
   const picture = Uint8Array.from({ length: 400 }, (_, i) => (i % 4 === 3 ? 0 : (i * 37) % 256))
   expect(rowLooks(picture)).toMatch(/^\d+ colours, red \d+-\d+, green \d+-\d+, blue \d+-\d+, starts( \d+,\d+,\d+){5}$/)
+})
+
+test('a window over part of the strip is found by the long blocks that never read, and the blocks asked for get shorter until they do', () => {
+  // Blocks as the addon draws them on an edge of 5120 cells: the position, then a long one, under an overlay from cell `from` on.
+  const run = (from: number, most = 5120, torn = false): (number | null)[] => {
+    const seen = watchCover(), told: (number | null)[] = []
+    let id = 0
+    const read = (cells: number, whole: boolean): void => {
+      const reading = (whole ? { kind: 'block', id, cells } : { kind: 'corrupt', id, cells }) as Reading
+      const say = seen(reading)
+      if (say !== null) told.push((most = say))
+    }
+    for (let i = 0; i < 40; i++) {
+      id++
+      read(300, true)
+      id++
+      if (torn) read(most, false) // caught halfway, then whole, then halfway again
+      read(most, most <= from)
+      if (torn) read(most, false)
+    }
+    return told
+  }
+  expect(run(2500)).toEqual([2560, 1280])
+  expect(run(4000)).toEqual([2560])
+  expect(run(5120)).toEqual([]) // nothing over it
+  expect(run(5120, 5120, true)).toEqual([])
+  expect(run(500)).toEqual([2560, 1280, 640]) // no shorter than that
+  // Nothing reads at all (a filter on the picture): shorter blocks would not help.
+  const seen = watchCover()
+  for (let id = 0; id < 40; id++) expect(seen({ kind: 'corrupt', id, cells: 5000 })).toBeNull()
+})
+
+test('a strip that does not read tells how long it is', () => {
+  const strip = strips.session[2]!, whole = decodeRow(pixels(strip)) as Block
+  expect(whole.cells).toBeLessThanOrEqual(strip.length)
+  expect(decodeRow(pixels(flip(strip, 40)))).toEqual({ kind: 'corrupt', id: whole.id, cells: whole.cells })
 })
