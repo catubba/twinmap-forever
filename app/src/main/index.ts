@@ -6,7 +6,9 @@ import { writeAtomic } from './atomic'
 import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { hostname, userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
-import { keep, keptFrom } from '../shared/kept'
+import { keep, keptBookFrom, keptBookOut, keptFor, keptMine } from '../shared/kept'
+import { routeNews } from '../shared/route'
+import type { GameMap } from '../shared/maps'
 import { burnt } from '../shared/hdr'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
@@ -635,12 +637,22 @@ function createWindow(): void {
   // The route and My pins: one copy for every screen, in a file beside the settings. A screen that
   // changes one tells it here, and every screen is told. Written whole to a file of its own and
   // then put in place of the old one: a write cut short never leaves half of the pins.
+  // Each character keeps its own route and pins, by the name the sheet uses. Until the first sheet
+  // the copy is the one kept before, as it was for the whole account.
   const keptFile = join(app.getPath('userData'), 'kept.json')
-  let kept = keptFrom(null)
+  let book = keptBookFrom(null)
   try {
-    kept = keptFrom(JSON.parse(readFileSync(keptFile, 'utf8')))
+    book = keptBookFrom(JSON.parse(readFileSync(keptFile, 'utf8')))
   } catch {
     // never kept: the window hands over what it kept by itself before this was shared
+  }
+  let kept = book.kept
+  const writeKept = (): void => {
+    try {
+      writeAtomic(keptFile, JSON.stringify(keptBookOut(book)))
+    } catch {
+      // kept for this run only
+    }
   }
   const tellKept = (): void => {
     if (!win.isDestroyed()) win.webContents.send('kept', kept)
@@ -651,13 +663,22 @@ function createWindow(): void {
     const now = keep(kept, key, value)
     if (JSON.stringify(now) === JSON.stringify(kept)) return
     kept = now
-    try {
-      writeAtomic(keptFile, JSON.stringify(kept))
-    } catch {
-      // kept for this run only
-    }
+    book = keptMine({ ...book, kept })
+    writeKept()
     tellKept()
   })
+  // The character in the game, from its sheet. The same one again, as after a /reload, keeps the copy in sight.
+  let tellGameKept = (): void => {}
+  const seeCharacter = (who: string): void => {
+    if (!who || book.who === who) return
+    const first = !book.who
+    book = keptFor(book, who)
+    kept = book.kept
+    writeKept()
+    if (first) return
+    tellKept()
+    tellGameKept()
+  }
   // The prices of the auction house the window shows (M18-F7): asked for by the window, which knows
   // the house, and kept beside the settings. TWINMAP_PRICES, for trials, names another address.
   // Alerts on those prices (M18-F10), checked at every new listing; a met one goes to the game too when asked (sendParts, below).
@@ -958,6 +979,7 @@ function createWindow(): void {
       record.note('sheet', `revision ${news.rev}: ${Object.keys(sent.p).sort().join(', ')}`) // which pieces came, never what is in them
       writeSheets()
     }
+    seeCharacter(news.key)
     tellHeld()
   }
   // The pictures of the characters, read off the game's window while its character window shows the
@@ -1059,6 +1081,35 @@ function createWindow(): void {
       if (!changed) return
       if (JSON.stringify(have.taken ?? []) !== JSON.stringify(takenAsked)) changed.taken = takenAsked.length > 0 ? takenAsked : false
       if (Object.keys(changed).length > 0) send(addons, changed, addonHearsFonts(gameFolder))
+    } catch {
+      // the way to the game is not there yet: they go once it is
+    }
+  }
+  // Another character: the game is to have that character's route and pins, and no pin of the one before.
+  tellGameKept = (): void => {
+    if (!gameFolder) return
+    try {
+      const addons = addonsFolder(gameFolder)
+      const pins = (kept.pins ?? []).flatMap((p) => (p.pin ? [{ ...p.pin, name: p.name }] : []))
+      marksAsked = pins
+      takenAsked = []
+      if (marksTimer) {
+        clearTimeout(marksTimer)
+        marksTimer = null
+      }
+      const have = sentParts(addons)
+      const marks = marksNews(pins, have) ?? {}
+      let maps: GameMap[] = []
+      const made = tiles.status()
+      if (made.state === 'ready') {
+        try {
+          maps = JSON.parse(readFileSync(join(made.folder, MAPS_FILE), 'utf8')) as GameMap[]
+        } catch {
+          maps = []
+        }
+      }
+      const news = kept.route?.sent && maps.length ? routeNews(kept.route, maps, kept.route.t ?? Date.now()) : null
+      send(addons, { pin: false, route: news ?? false, ...marks }, addonHearsFonts(gameFolder))
     } catch {
       // the way to the game is not there yet: they go once it is
     }

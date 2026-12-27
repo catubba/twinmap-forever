@@ -1,7 +1,7 @@
 // The main process as it starts, with Electron, the game's window and the three worker threads made up: what it does
 // with its workers when the language, the game folder or a portrait that cannot be written comes in its way.
 import { EventEmitter } from 'node:events'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
   served: null as ((request: { url: string }) => Promise<Response>) | null,
   picked: '',
   model: null as unknown,
+  sheet: null as unknown,
   cut: vi.fn(),
   sent: [] as Record<string, unknown>[],
   told: [] as [string, unknown][], // what the page is told
@@ -66,7 +67,7 @@ vi.mock('./alerts', () => ({ startAlerts: () => loose({ all: () => [] }) }))
 vi.mock('./link', () => ({
   startLink: () =>
     loose({
-      snapshot: () => ({ game: 'open', seconds: 1, reads: 1, cpu: 0, state: { sections: h.model ? { model: h.model } : {}, updatedAt: { model: 0 }, protocol: null, blocks: 0, lost: 0, corrupt: 0 } }),
+      snapshot: () => ({ game: 'open', seconds: 1, reads: 1, cpu: 0, state: { sections: { ...(h.model ? { model: h.model } : {}), ...(h.sheet ? { sheet: h.sheet } : {}) }, updatedAt: { model: 0 }, protocol: null, blocks: 0, lost: 0, corrupt: 0 } }),
       cut: h.cut,
       inside: () => null,
     }),
@@ -111,6 +112,7 @@ beforeEach(() => {
   h.handlers = {}
   h.served = null
   h.model = null
+  h.sheet = null
   h.cut.mockReset()
   h.sent = []
   h.told = []
@@ -266,4 +268,32 @@ test('a font held by another program as the app starts: the start send goes at a
   await vi.advanceTimersByTimeAsync(5000)
   expect(h.sent.filter((s) => 'sync' in s)).toHaveLength(1)
   expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 } } }])
+})
+
+test('the route and My pins stay with the character: another one has none, and a /reload of the same one keeps them', async () => {
+  const stop = { name: 'Goldshire', continent: 0, at: { x: 10, y: 20 }, pin: { m: 1429, x: 42, y: 65 } }
+  const shopping = { 'Catubbio Sucameli': [{ item: 2589, n: 2 }] }
+  writeFileSync(join(h.dir, 'kept.json'), JSON.stringify({ route: { stops: [stop], next: 0, sent: false }, pins: [stop], shopping }))
+  await start()
+  const file = (): { who?: string; pins: unknown; shopping: unknown; by?: Record<string, { pins: unknown }> } => JSON.parse(readFileSync(join(h.dir, 'kept.json'), 'utf8')) as { who?: string; pins: unknown; shopping: unknown; by?: Record<string, { pins: unknown }> }
+  const told = (): { route: unknown; pins: unknown; shopping: unknown } => h.told.filter(([channel]) => channel === 'kept').at(-1)?.[1] as { route: unknown; pins: unknown; shopping: unknown }
+  expect(file().pins).toEqual([stop]) // before the first sheet, as today
+  h.sheet = { key: 'Catubbio Sucameli', code: 'a1b2c3d4', rev: 1, p: { money: 1 } }
+  await vi.advanceTimersByTimeAsync(100)
+  expect(file().who).toBe('Catubbio Sucameli')
+  expect(file().pins).toEqual([stop])
+  h.sheet = { key: 'Brunilde Ferrozampa', code: '00000001', rev: 1, p: { money: 2 } }
+  await vi.advanceTimersByTimeAsync(100)
+  expect(told().route).toEqual({ stops: [], next: 0, sent: false })
+  expect(told().pins).toEqual([])
+  expect(told().shopping).toEqual(shopping)
+  expect(file().who).toBe('Brunilde Ferrozampa')
+  expect(file().by?.['Catubbio Sucameli']?.pins).toEqual([stop])
+  expect(file().shopping).toEqual(shopping)
+  h.sheet = { key: 'Catubbio Sucameli', code: 'a1b2c3d4', rev: 2, p: { money: 3 } }
+  await vi.advanceTimersByTimeAsync(100)
+  expect(told().pins).toEqual([stop])
+  h.sheet = { key: 'Catubbio Sucameli', code: 'a1b2c3d4', rev: 3, p: { money: 4 } } // the same character again, as after a /reload
+  await vi.advanceTimersByTimeAsync(100)
+  expect(told().pins).toEqual([stop])
 })
