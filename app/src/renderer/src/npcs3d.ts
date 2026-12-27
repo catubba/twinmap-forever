@@ -19,6 +19,8 @@ const LOADING = 3
 const LEFT = 200
 /** Milliseconds one takes to come in once its model is there. */
 const COMES = 300
+/** Milliseconds after which one that could not be made is asked for again, the player's character too (player3d.ts): the game may have been writing its files. */
+export const AGAIN = 30_000
 /** Milliseconds after which a still view looks again: the ground and the buildings they stand on come in meanwhile. */
 const LOOK_AGAIN = 500
 /** Yards under the ground from which one is in a city or a cave inside it, not in a dip of the ground. */
@@ -42,6 +44,8 @@ interface Person extends Pinned {
   /** The height of its feet, and whether that is inside the ground. */
   y: number
   sunk: boolean
+  /** When its model was last asked for. */
+  tried: number
   /** When its model came, and how much of it shows: 0 not at all. */
   came: number
   shown: number
@@ -108,7 +112,7 @@ export class Npcs {
         continue
       }
       const as = npcStanding(who, this.world!, MIDDLE_YARDS - z, MIDDLE_YARDS - x)
-      if (as && !as.roof) now.set(key, { who, x, z, as, state: 'waiting', y: 0, sunk: false, came: 0, shown: 0, moment: who * 977 })
+      if (as && !as.roof) now.set(key, { who, x, z, as, state: 'waiting', y: 0, sunk: false, tried: 0, came: 0, shown: 0, moment: who * 977 })
     }
     for (const [key, p] of this.people) if (now.get(key) !== p) this.leave(p)
     this.people = now
@@ -149,7 +153,7 @@ export class Npcs {
       let much = shown.get(p) ?? 0
       // in a city inside the ground: only while that is open, and under where it is cut
       if (much && p.sunk && !((this.place.cut(p.x, p.z) ?? -Infinity) > p.y)) much = 0
-      if (much && p.state === 'waiting') this.load(p)
+      if (much && (p.state === 'waiting' || (p.state === 'none' && now - p.tried > AGAIN))) this.load(p, now)
       if (p.state !== 'in') continue
       const came = Math.min(1, (now - p.came) / COMES)
       if (much && came < 1) this.again = true
@@ -184,9 +188,10 @@ export class Npcs {
     bones?.uPose.value.fromArray(frameAt(head.moves![0]!, p.moment))
   }
 
-  private load(p: Person): void {
+  private load(p: Person, now: number): void {
     if (this.loading >= LOADING) return void (this.again = true)
     p.state = 'loading'
+    p.tried = now
     this.loading++
     void this.models
       .load(`npcs/${p.who}`)
