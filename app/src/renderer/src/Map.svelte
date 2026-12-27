@@ -2,7 +2,7 @@
   // The map: the game's own pictures of the two continents, the names of the zones, and the
   // character as an arrow. It follows the character until the player drags the map away, and again a little after.
   // Inside a dungeon or a raid it shows that instead: its rooms, its bosses, its entrance.
-  import { TILES } from './web'
+  import { demo, TILES } from './web'
   import { battlePoints } from '../../shared/battleground'
   import { layout as sides, setMapRight } from './frame.svelte'
   import { arrow as arrowLook } from './arrow.svelte'
@@ -16,7 +16,7 @@
   import { Arrow3d } from './arrow3d'
   import type { Inside3d } from './inside3d'
   import { Names3d } from './names3d'
-  import { ARC, paintFixed, Pins3d, ROUTE } from './pins3d'
+  import { ARC, paintFixed, Pins3d, ROUTE, type Of } from './pins3d'
   import L from 'leaflet'
   import 'leaflet/dist/leaflet.css'
   import 'leaflet-rotate' // after Leaflet: it adds turning the map to the L that Leaflet puts on the page
@@ -1531,6 +1531,7 @@
         inside3d ??= new (await import('./inside3d')).Inside3d(terrain)
         terrain.showBuildings(graphics.buildings)
         terrain.showProps(graphics.trees, graphics.density, graphics.objects)
+        terrain.showNpcs(graphics.npcs && !demo)
         terrain.showGround(graphics.ground)
         terrain.showDaylight(graphics.daynight)
         daylight = terrain.daylight
@@ -1581,6 +1582,10 @@
   $effect(() => {
     const { trees, density, objects } = graphics
     untrack(() => terrain?.showProps(trees, density, objects))
+  })
+  $effect(() => {
+    const on = graphics.npcs && !demo
+    untrack(() => terrain?.showNpcs(on))
   })
   $effect(() => {
     const on = graphics.ground
@@ -1867,7 +1872,7 @@
       tip.append(Object.assign(document.createElement('b'), { textContent: p.name }))
       questLines(tip, p)
       const [size, html] = questPin(drawing)
-      L.marker(at(unitsOfPlace(zone.rect, p.x, p.y)), { keyboard: false, zIndexOffset: above, opacity: lit(p.quests), icon: L.divIcon({ className: 'door', iconSize: [size, size], html }) })
+      L.marker(at(unitsOfPlace(zone.rect, p.x, p.y)), { keyboard: false, zIndexOffset: above, opacity: lit(p.quests), icon: L.divIcon({ className: 'door', iconSize: [size, size], html }), ...(p.who && { who: p.who }) } as L.MarkerOptions & Of)
         .bindTooltip(tip, { direction: 'top', offset: [0, -size / 2], className: 'tip' })
         .on('click', () => label(p, zone))
         .addTo(questLayers[layer])
@@ -2086,7 +2091,7 @@
       if (hidden2d || this._empty()) return
       paintFixed(this._renderer._ctx, this._point.x, this._point.y, this.options)
     },
-  }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number; size?: number; count?: number; ring?: string }) => L.CircleMarker
+  }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number; size?: number; count?: number; ring?: string } & Of) => L.CircleMarker
   const fixedGroup = L.layerGroup()
   // The pins of the continent, where they lie on the map. Derived, so that what reads it right after the continent
   // changed (goTo, the ring of the label) sees the pins of the new one.
@@ -2145,7 +2150,7 @@
         const title = fish ? t('map.pins.catches') : p.name
         const lines = fish ? fish.map(([, name, count]) => `${name} (${count})`) : [...(p.sub ? [p.sub] : []), p.layers.includes('fishing') ? t('map.pins.poolMay') : p.layers.map(layerName).join(', '), ...(others.length ? [t('map.pins.veinMay'), ...others] : [])]
         // The radius is what the pointer feels, smaller than the picture: two people a few yards apart both answer.
-        new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(fish?.length ? `fish-${fish[0]![0]}` : iconOf(p, shownOf(p))), bubblingMouseEvents: false, ...(unlearned ? { alpha: UNLEARNED } : {}), ...(fish && { size: 16, count: fish.length }) })
+        new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(fish?.length ? `fish-${fish[0]![0]}` : iconOf(p, shownOf(p))), bubblingMouseEvents: false, ...(p.who && { who: p.who }), ...(unlearned ? { alpha: UNLEARNED } : {}), ...(fish && { size: 16, count: fish.length }) })
           // Made when the pointer comes over the pin, not for every pin. Names come from the
           // player's QuestieDB: written as text, never as markup.
           .bindTooltip(

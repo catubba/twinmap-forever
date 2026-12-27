@@ -11,7 +11,7 @@
   import Logo from './Logo.svelte'
   import type { GlyphName } from './marks'
   import qrcode from 'qrcode-generator'
-  import { chooses, inApp } from './web'
+  import { chooses, demo, inApp } from './web'
   import { ZOOMS } from '../../shared/window'
   import { frame, layout, setMapRight } from './frame.svelte'
   import { arrow, setArrow } from './arrow.svelte'
@@ -257,6 +257,11 @@
         <p class="hint">{t('settings.graphics.treesHint')}</p>
         <label class="choice"><input type="checkbox" class="check" checked={graphics.objects} onchange={(e) => setGraphics({ objects: e.currentTarget.checked })} />{t('settings.graphics.objects')}{@render cost(COSTS.objects)}</label>
         <p class="hint">{t('settings.graphics.objectsHint')}</p>
+        <!-- The NPCs at their pins (M36-F5); the site of the demo has no models of them. -->
+        {#if !demo}
+          <label class="choice"><input type="checkbox" class="check" checked={graphics.npcs} onchange={(e) => setGraphics({ npcs: e.currentTarget.checked })} />{t('settings.graphics.npcs')}{@render cost(COSTS.npcs)}</label>
+          <p class="hint">{t('settings.graphics.npcsHint')}</p>
+        {/if}
         <label class="choice"><input type="checkbox" class="check" checked={graphics.ground} onchange={(e) => setGraphics({ ground: e.currentTarget.checked })} />{t('settings.graphics.ground')}{@render cost(COSTS.ground)}</label>
         <p class="hint">{t('settings.graphics.groundHint')}</p>
         <label class="choice"><input type="checkbox" class="check" checked={graphics.daynight} onchange={(e) => setGraphics({ daynight: e.currentTarget.checked })} />{t('settings.graphics.daynight')}</label>

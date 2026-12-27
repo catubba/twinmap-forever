@@ -1,0 +1,215 @@
+// The NPCs of the 3D view (M36-F5): who has a pin on the map (a quest to take or to hand in, a service) stands there as in
+// the game, near the camera. Turned on and off in Settings > Graphics (graphics.svelte.ts). Each is one still model
+// (main/npcs.ts), made the first time it is asked for; where it stands, how high and which way it faces: shared/npc-stand.ts.
+// The user's choices on the prototype and its preview (design/ROADMAP.md, M36-F2 and F5): twice the size of the game, for
+// it to be told from the usual height; come in between NPC_FAR and NPC_NEAR yards from the camera, the pin rising from
+// the feet to over the head meanwhile; under a roof the pin alone, as before.
+import * as THREE from 'three'
+import { npcsShown, npcStanding, type Standing } from '../../shared/npc-stand'
+import { MIDDLE_YARDS } from '../../shared/inside'
+import { Models, type Model3d } from './models3d'
+
+/** How many times the size of the game. */
+const SIZE = 2
+const LOADING = 3
+/** Yards from the camera from which a model is let go: farther than it comes in, so a view that turns back reads nothing twice. */
+const LEFT = 200
+/** Milliseconds one takes to come in once its model is there. */
+const COMES = 300
+/** Milliseconds after which a still view looks again: the ground and the buildings they stand on come in meanwhile. */
+const LOOK_AGAIN = 500
+/** Yards under the ground from which one is in a city or a cave inside it, not in a dip of the ground. */
+const SUNK = 6
+
+/** An NPC with a pin: who, and where the pin is in the view's yards. */
+export interface Pinned {
+  who: number
+  x: number
+  z: number
+}
+
+interface Person extends Pinned {
+  as: Standing
+  state: 'waiting' | 'loading' | 'in' | 'none'
+  model?: Model3d
+  /** How much each piece shows by itself: a ghost less than the whole. */
+  own?: number[]
+  /** The height of its feet, and whether that is inside the ground. */
+  y: number
+  sunk: boolean
+  /** When its model came, and how much of it shows: 0 not at all. */
+  came: number
+  shown: number
+}
+
+const keyOf = (x: number, z: number): string => `${Math.round(x)} ${Math.round(z)}`
+
+/** What the view tells of a place: the ground, where one stands (a street, a floor), the height a building inside the ground there is cut at now (null: none on show), and whether the buildings are drawn. */
+export interface Place {
+  ground(x: number, z: number): number
+  stand(x: number, z: number): number
+  cut(x: number, z: number): number | null
+  buildings(): boolean
+}
+
+export class Npcs {
+  readonly group = new THREE.Group()
+  private readonly models: Models
+  private on = true
+  private world: number | null = null
+  private people = new Map<string, Person>()
+  private loading = 0
+  private from = new THREE.Vector3(Infinity, 0, 0)
+  private looked = 0
+  private again = false // chosen again though the camera is still: the list changed, a model came, one is coming in
+
+  constructor(
+    renderer: THREE.WebGLRenderer,
+    over: THREE.Plane,
+    private place: Place,
+  ) {
+    this.models = new Models(renderer, over)
+  }
+
+  /** The world on show by the game's number; null for a dungeon, which has none of them. */
+  show(world: number | null): void {
+    if (world === this.world) return
+    this.clear()
+    this.world = world
+  }
+
+  turn(on: boolean): void {
+    if (on === this.on) return
+    this.on = on
+    if (!on) for (const p of this.people.values()) this.leave(p)
+    this.again = true
+  }
+
+  /** The NPCs with a pin on the map now. One that was there stays as it is. */
+  set(pinned: Pinned[]): void {
+    const now = new Map<string, Person>()
+    for (const { who, x, z } of this.world === null ? [] : pinned) {
+      const key = keyOf(x, z)
+      if (now.has(key)) continue // two pins of one place: a quest and a shop of the same NPC
+      const had = this.people.get(key)
+      if (had?.who === who) {
+        now.set(key, had)
+        continue
+      }
+      const as = npcStanding(who, this.world!, MIDDLE_YARDS - z, MIDDLE_YARDS - x)
+      if (as && !as.roof) now.set(key, { who, x, z, as, state: 'waiting', y: 0, sunk: false, came: 0, shown: 0 })
+    }
+    for (const [key, p] of this.people) if (now.get(key) !== p) this.leave(p)
+    this.people = now
+    this.again = true
+  }
+
+  /** The NPC drawn at the place of a pin: the height of its feet, of the top of its head, and how much of it shows. null: none there, or none yet. */
+  at(x: number, z: number): { feet: number; head: number; shown: number } | null {
+    const p = this.people.get(keyOf(x, z))
+    return p?.shown ? { feet: p.y, head: p.y + this.tall(p), shown: p.shown } : null
+  }
+
+  private tall(p: Person): number {
+    const { low, tall } = p.model!.head
+    return (low + tall) * p.as.scale * SIZE
+  }
+
+  /** At each frame. True when the view must be drawn again. */
+  step(camera: THREE.Vector3, now: number): boolean {
+    if (!this.on || !this.people.size || (!this.again && this.from.equals(camera) && now - this.looked < LOOK_AGAIN)) return false
+    this.from.copy(camera)
+    this.looked = now
+    this.again = false
+    let changed = false
+    for (const p of this.people.values()) {
+      const { x, z } = p, ground = this.place.ground(x, z), high = p.as.height
+      p.sunk = high !== undefined && high < ground - SUNK
+      // without the buildings what stands on one (a bridge, the streets of Stormwind) is on the ground, as its pin is
+      const y = high !== undefined && (this.place.buildings() || p.sunk) ? high : this.place.stand(x, z)
+      if (y === p.y) continue
+      p.y = y
+      if (!p.model) continue
+      this.put(p)
+      changed ||= p.shown > 0
+    }
+    const shown = npcsShown([...this.people.values()], camera)
+    for (const p of this.people.values()) {
+      let much = shown.get(p) ?? 0
+      // in a city inside the ground: only while that is open, and under where it is cut
+      if (much && p.sunk && !((this.place.cut(p.x, p.z) ?? -Infinity) > p.y)) much = 0
+      if (much && p.state === 'waiting') this.load(p)
+      if (p.state !== 'in') continue
+      const came = Math.min(1, (now - p.came) / COMES)
+      if (much && came < 1) this.again = true
+      if (this.fade(p, much * came)) changed = true
+      if (!much && Math.hypot(p.x - camera.x, p.y - camera.y, p.z - camera.z) > LEFT) this.leave(p)
+    }
+    return changed
+  }
+
+  private load(p: Person): void {
+    if (this.loading >= LOADING) return void (this.again = true)
+    p.state = 'loading'
+    this.loading++
+    void this.models
+      .load(`npcs/${p.who}`)
+      .catch(() => null)
+      .then((model) => {
+        this.loading--
+        this.again = true
+        // gone meanwhile: let go by leave()
+        if (p.state !== 'loading') return void (model && this.models.dispose(model))
+        if (!model) return void (p.state = 'none')
+        p.model = model
+        p.own = model.meshes.map((m) => (m.material as THREE.Material).opacity)
+        p.state = 'in'
+        p.came = performance.now()
+        for (const mesh of model.meshes) {
+          mesh.count = 1
+          mesh.visible = false
+          this.group.add(mesh)
+        }
+        this.put(p)
+      })
+  }
+
+  // Its model at its place, turned as it faces.
+  private put(p: Person): void {
+    const { meshes, matrices } = p.model!, s = p.as.scale * SIZE, cos = Math.cos(p.as.facing) * s, sin = Math.sin(p.as.facing) * s
+    ;(matrices.array as Float32Array).set([cos, 0, -sin, 0, 0, s, 0, 0, sin, 0, cos, 0, p.x, p.y, p.z, 1])
+    matrices.needsUpdate = true
+    for (const mesh of meshes) {
+      mesh.renderOrder = p.sunk ? -2 : 0 // before the ground, as the building it is in (buildings3d.ts)
+      mesh.computeBoundingSphere()
+    }
+  }
+
+  // How much of it shows; true when that is not as it was.
+  private fade(p: Person, shown: number): boolean {
+    if (shown === p.shown) return false
+    p.shown = shown
+    p.model!.meshes.forEach((mesh, i) => {
+      const m = mesh.material as THREE.MeshLambertMaterial, piece = p.model!.head.pieces[i]!
+      mesh.visible = shown > 0
+      m.opacity = p.own![i]! * shown
+      m.transparent = piece.blend >= 2 || m.opacity < 0.99
+      // what is cut out by its alpha is cut at half of what shows, or a ghost would have no mane
+      if (piece.blend === 1) m.alphaTest = 0.5 * Math.max(0.01, m.opacity)
+    })
+    return true
+  }
+
+  private leave(p: Person): void {
+    if (p.model) this.models.dispose(p.model)
+    p.model = undefined
+    p.shown = 0
+    if (p.state !== 'none') p.state = 'waiting'
+  }
+
+  private clear(): void {
+    for (const p of this.people.values()) this.leave(p)
+    this.people.clear()
+    this.from.set(Infinity, 0, 0)
+  }
+}

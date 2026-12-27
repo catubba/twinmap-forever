@@ -117,6 +117,8 @@ export default {
     treesHint: 'Los bosques densos se aclaran y no se dibujan hojas alrededor del personaje: el suelo y los caminos se ven.',
     objects: 'Objetos',
     objectsHint: 'Vallas, carros, farolas, tiendas, braseros.',
+    npcs: 'PNJ',
+    npcsHint: 'Personajes y criaturas de misiones y servicios, de cerca.',
     ground: 'Textura del suelo de cerca',
     groundHint: 'De cerca, el suelo se dibuja con las texturas del juego y se ve nítido.',
     daynight: 'Día y noche',

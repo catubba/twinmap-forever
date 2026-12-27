@@ -8,11 +8,16 @@ import L from 'leaflet'
 import { YARDS_PER_UNIT } from '../../shared/geo'
 import type { Arrow3d } from './arrow3d'
 import { COLOURS } from './look'
+import type { Pinned } from './npcs3d'
 import type { Terrain } from './terrain3d'
 
 type Spot = { x: number; y: number; shows: number; away: number }
 type Sorted = { markers: L.Marker[]; marks: L.CircleMarker[]; lines: L.Polyline[] }
-type Painted = L.CircleMarkerOptions & { lozenge?: boolean; picture?: HTMLImageElement; alpha?: number; size?: number; count?: number; ring?: string }
+type Painted = L.CircleMarkerOptions & { lozenge?: boolean; picture?: HTMLImageElement; alpha?: number; size?: number; count?: number; ring?: string; who?: number }
+/** The NPC a pin is of (FixedPin.who, QuestPin.who), kept on the pin for the 3D view to draw it there. */
+export interface Of {
+  who?: number
+}
 /** A line that is a flight: on the 3D view an arc through the air from end to end, not a line along the ground. */
 export const ARC = { arc: true } as L.PolylineOptions
 /** A flight route of the net, not of the journey: an arc too, and gone in the distance as the pins are, a little farther. */
@@ -140,6 +145,8 @@ const CROWD = 1.5,
  * character, or lies as far under it (terrain3d.ts, offFloor). As the prototype had it (design/dungeons3d).
  */
 const OFF_FLOOR = 0.45
+/** Pixels between the head of an NPC and the middle of its pin. */
+const OVER_HEAD = 14
 const thinned = (s: Spot, crowd = CROWD): number => s.shows * Math.max(0, Math.min(1, 2 - s.away / crowd))
 /** Milliseconds after which all is painted again with nothing seen changing: what changes unseen (a hill looked at again, a picture come, a name measured). */
 const AGAIN_MS = 250
@@ -154,6 +161,7 @@ export class Pins3d {
   private painted: { layer: L.CircleMarker; x: number; y: number; r: number }[] = []
   private lines = new Map<string, Spot[]>() // the points of the lines of this frame
   private down: { x: number; y: number } | null = null
+  private people: (Pinned & { layer: L.CircleMarker | L.Marker })[] = [] // the pins that are an NPC's
   // The name of a pin under the pointer, as the 2D map's own: one for the whole view, on the pins that have one there.
   private tip = Object.assign(document.createElement('div'), { className: 'leaflet-tooltip leaflet-tooltip-top tip' })
   private tipped: { marker: L.Marker; dx: number; dy: number } | null = null
@@ -200,19 +208,36 @@ export class Pins3d {
     }, { signal: this.gone.signal })
   }
 
-  /** Where a point of the map is on the view. */
+  /** Where a point of the map is on the view, a pin over the head of its NPC included. */
   spot(p: L.LatLng): L.Point {
-    const s = this.onGround(p)
+    const s = this.overHead(p.lng * YARDS_PER_UNIT, -p.lat * YARDS_PER_UNIT, this.onGround(p))
     return L.point(s.x, s.y)
   }
 
-  /** The painted pin under a point of the view, the one on top; null where there is none. */
-  hit(x: number, y: number): L.CircleMarker | null {
+  // A pin at the place of an NPC drawn there goes from its feet to over its head as it comes in; how much of the pin shows is as on the ground.
+  private overHead(x: number, z: number, s: Spot): Spot {
+    const npc = this.terrain.npcs.at(x, z)
+    if (!npc) return s
+    const ground = this.terrain.heightAt(x, z), up = this.terrain.spot(x, z, 0, false, ground + (npc.head - ground) * npc.shown)
+    return { ...s, x: up.x, y: up.y - OVER_HEAD * npc.shown }
+  }
+
+  /** The painted pin under a point of the view, the one on top, else the pin of the NPC drawn there; null where there is none. */
+  hit(x: number, y: number): L.CircleMarker | L.Marker | null {
     for (let i = this.painted.length - 1; i >= 0; i--) {
       const p = this.painted[i]!
       if (Math.hypot(p.x - x, p.y - y) <= p.r) return p.layer
     }
-    return null
+    // a body: as wide as a third of its height, the nearest first
+    let nearest: { layer: L.CircleMarker | L.Marker; away: number } | null = null
+    for (const p of this.people) {
+      const npc = this.terrain.npcs.at(p.x, p.z)
+      if (!npc || npc.shown < 0.5) continue
+      const feet = this.terrain.spot(p.x, p.z, 0, false, npc.feet), head = this.terrain.spot(p.x, p.z, 0, false, npc.head), tall = feet.y - head.y
+      if (y < head.y || y > feet.y || Math.abs(x - (feet.x + head.x) / 2) > tall / 6 || feet.away >= (nearest?.away ?? Infinity)) continue
+      nearest = { layer: p.layer, away: feet.away }
+    }
+    return nearest?.layer ?? null
   }
 
   /**
@@ -253,6 +278,12 @@ export class Pins3d {
         } else if (layer instanceof L.CircleMarker) sorted.marks.push(layer)
         else if (layer instanceof L.Polyline) sorted.lines.push(layer)
       })
+      // Those of an NPC: the view draws who has a pin here, whatever put it or took it away (Filters, the zoom, a quest done).
+      this.people = [...sorted.marks, ...sorted.markers].flatMap((layer) => {
+        const who = (layer.options as Of).who, ll = layer.getLatLng()
+        return who ? [{ layer, who, x: ll.lng * YARDS_PER_UNIT, z: -ll.lat * YARDS_PER_UNIT }] : []
+      })
+      this.terrain.npcs.set(this.people)
     }
     const seen = new Set<L.Marker>()
     for (const marker of this.sorted.markers) this.copy(marker, seen)
@@ -337,7 +368,7 @@ export class Pins3d {
       z = -ll.lat * YARDS_PER_UNIT,
       door = from.classList.contains('door'),
       high = door ? this.terrain.pinAt(x, z, ll.alt) : undefined,
-      s = this.terrain.spot(x, z, 0, false, high),
+      s = this.overHead(x, z, this.terrain.spot(x, z, 0, false, high)),
       shows = (door ? thinned(s) : s.shows) * (high !== undefined && this.terrain.offFloor(high) ? OFF_FLOOR : 1),
       style = c.copy.style
     style.visibility = shows > 0 ? '' : 'hidden'
@@ -424,7 +455,8 @@ export class Pins3d {
   // A ring, a disc, or a pin of the services, ore and herbs.
   private paintMark(ctx: CanvasRenderingContext2D, mark: L.CircleMarker, w: number, h: number, ratio: number): void {
     const o = mark.options as Painted,
-      s = this.onGround(mark.getLatLng()),
+      ll = mark.getLatLng(),
+      s = o.picture ? this.overHead(ll.lng * YARDS_PER_UNIT, -ll.lat * YARDS_PER_UNIT, this.onGround(ll)) : this.onGround(ll),
       shows = o.picture ? thinned(s) : s.shows
     if (!shows || s.x < -30 || s.y < -30 || s.x > w + 30 || s.y > h + 30) return
     ctx.globalAlpha = shows
