@@ -182,3 +182,14 @@ test('the setting of the flight masters turned off reaches an addon told everyth
   send(addons, { far: farPart({}) })
   expect(news()).toMatchObject({ all: true, parts: { far: true } })
 })
+
+test('a whole send tells every part, also to an addon that has all but the last, and once heard only what changes', () => {
+  const { seq } = send(addons, { pin: PIN, route: false })
+  const { id } = JSON.parse(readFileSync(join(addons, 'TwinmapForever_Signal', 'outbox.json'), 'utf8')) as { id: string }
+  hear(addons, { id, seq })
+  send(addons, { far: 1 }, true)
+  expect(news()).toMatchObject({ seq: seq + 1, all: true, parts: { pin: PIN, far: 1 } })
+  hear(addons, { id, seq: seq + 1 })
+  send(addons, { far: 0 })
+  expect(news()).toEqual({ id, seq: seq + 2, from: seq + 1, parts: { far: 0 } })
+})

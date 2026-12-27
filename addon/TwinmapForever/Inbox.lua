@@ -188,7 +188,7 @@ local function Take(news)
   if news.all then
     if news.id == inbox.id and news.seq == inbox.seq then return end
     local before = inbox.parts
-    ns.db.inbox = { id = news.id, seq = news.seq, parts = news.parts }
+    ns.db.inbox = { id = news.id, seq = news.seq, parts = news.parts, who = inbox.who }
     return TellAll(before)
   end
   if news.id ~= inbox.id or not Num(news.from) or inbox.seq < news.from or inbox.seq >= news.seq then return end
@@ -279,6 +279,55 @@ local function BeginRead()
   Attempt()
 end
 
+-- The pin, the route, My pins and the point followed belong to the character in the game. The rest
+-- of the inbox is the way from the app, the same for the account. Another character is not to see them at login.
+local function Whose(part)
+  return part == "pin" or part == "route" or (type(part) == "string" and part:match("^mark%d") ~= nil)
+end
+
+local function MineOf(parts)
+  local mine = {}
+  for part, value in pairs(parts) do if Whose(part) then mine[part] = value end end
+  return mine
+end
+
+local function DropMine(parts)
+  for part in pairs(parts) do if Whose(part) then parts[part] = nil end end
+end
+
+local function HoldMine(who)
+  if type(ns.db.inboxes) ~= "table" then ns.db.inboxes = {} end
+  ns.db.inboxes[who] = { parts = MineOf(ns.db.inbox.parts), pinAt = ns.db.pinAt, routeAt = ns.db.routeAt, following = ns.db.following, marksGone = ns.db.marksGone, marksNew = ns.db.marksNew }
+end
+
+local function TakeMine(who)
+  local held = type(ns.db.inboxes) == "table" and ns.db.inboxes[who]
+  DropMine(ns.db.inbox.parts)
+  ns.db.pinAt, ns.db.routeAt, ns.db.following, ns.db.marksGone, ns.db.marksNew = nil, nil, nil, {}, {}
+  if type(held) ~= "table" then return end
+  if type(held.parts) == "table" then
+    for part, value in pairs(held.parts) do ns.db.inbox.parts[part] = value end
+  end
+  ns.db.pinAt, ns.db.routeAt, ns.db.following = held.pinAt, held.routeAt, held.following
+  if type(held.marksGone) == "table" then ns.db.marksGone = held.marksGone end
+  if type(held.marksNew) == "table" then ns.db.marksNew = held.marksNew end
+end
+
+-- The first character seen takes what the account had. The same character again, as after a /reload, keeps it.
+local function SeeWho()
+  local who = ns.Key and ns.Key()
+  if not who then return end
+  local inbox = ns.db.inbox
+  if inbox.who == who then return end
+  if inbox.who then
+    HoldMine(inbox.who)
+    TakeMine(who)
+  elseif type(ns.db.inboxes) == "table" and type(ns.db.inboxes[who]) == "table" then
+    TakeMine(who)
+  end
+  inbox.who = who
+end
+
 local started = false
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -286,6 +335,7 @@ frame:SetScript("OnEvent", function()
   if started then return end
   started = true
   if type(ns.db.inbox) ~= "table" or type(ns.db.inbox.parts) ~= "table" then ns.db.inbox = { seq = 0, parts = {} } end
+  SeeWho()
   TellAll(nil, true)
 end)
 frame:SetScript("OnUpdate", function(_, elapsed)

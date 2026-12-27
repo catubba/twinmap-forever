@@ -30,7 +30,7 @@ const hearNow = () => {
   const [id, seq, got, piece] = (playing.lua('local ns = ...; local i = ns.db.inbox; return (i.id or "") .. " " .. i.seq .. " " .. (ns.pieces and ns.pieces.seq .. " " .. ns.pieces.i or "")') || '').split(' ');
   if (id) app.hear(addons, { id, seq: Number(seq), ...(got ? { got: [Number(got), Number(piece)] } : {}) });
 };
-const send = (changed) => (hearNow(), app.send(addons, changed));
+const send = (changed, whole) => (hearNow(), app.send(addons, changed, whole));
 
 function world(...parts) {
   const outbox = path.join(addons, SIGNAL, 'outbox.json');
@@ -828,4 +828,67 @@ test('the pause the app asks stops the strip for this session alone: a /reload d
   send({ pause: false });
   addon.run(7);
   assert.ok(moved(0.75), 'taken back, the strip did not come back');
+});
+
+test('the pin, the route and My pins stay with the character: another one has none, and a /reload of the same one keeps them', () => {
+  const { addon, enter } = world();
+  addon.lua('GAME.surname = "Sucameli"; GAME.mapOpen, GAME.shown = true, 1429');
+  addon.reload();
+  enter();
+  addon.run(8);
+  send({ pin: { m: 1429, x: 43.71, y: 65.8, name: 'Hunter pin', t: 51 }, route: threeStops(51), mark1429x4371y6580: INN });
+  addon.run(8);
+  assert.equal(part(addon, 'parts.pin.name'), 'Hunter pin');
+  assert.equal(part(addon, 'parts.route.t'), '51');
+  assert.equal(addon.flags(), 'Inn 437 395');
+  addon.reload();
+  enter();
+  assert.equal(part(addon, 'parts.pin.name'), 'Hunter pin', 'a /reload of the same character keeps them');
+  assert.equal(part(addon, 'parts.route.t'), '51');
+  assert.equal(addon.flags(), 'Inn 437 395');
+  addon.lua('GAME.surname = "Ferrozampa"');
+  addon.reload();
+  enter();
+  assert.equal(part(addon, 'parts.pin'), null, 'another character has none of them');
+  assert.equal(part(addon, 'parts.route'), null);
+  assert.equal(addon.flags(), '');
+  addon.lua('GAME.surname = "Sucameli"');
+  addon.reload();
+  enter();
+  assert.equal(part(addon, 'parts.pin.name'), 'Hunter pin', 'the first character has them again');
+  assert.equal(part(addon, 'parts.route.t'), '51');
+  assert.equal(addon.flags(), 'Inn 437 395');
+});
+
+test('an inbox kept for the whole account is taken by the first character seen', () => {
+  const { addon, enter } = world();
+  addon.lua('GAME.mapOpen, GAME.shown = true, 1429');
+  send({ mark1429x4371y6580: INN });
+  addon.run(8);
+  assert.equal(addon.flags(), 'Inn 437 395');
+  addon.lua('GAME.surname = "Sucameli"');
+  addon.reload();
+  enter();
+  assert.equal(addon.flags(), 'Inn 437 395');
+  assert.equal(addon.lua('return (...).db.inbox.who'), 'Catubbio Sucameli');
+});
+
+test('a mark and a route taken away in the app with the game closed do not come back with their character after another one', () => {
+  const { addon, enter } = world();
+  const as = (surname) => (addon.lua(`GAME.surname = "${surname}"; GAME.mapOpen, GAME.shown = true, 1429`), addon.reload(), enter(), addon.run(8));
+  as('Sucameli');
+  send({ route: threeStops(51), mark1429x4371y6580: INN, mark1429x1000y2000: MINE });
+  addon.run(8);
+  assert.equal(part(addon, 'parts.route.t'), '51');
+  app.send(addons, { route: false, mark1429x1000y2000: false }); // the game is closed: nobody hears it
+  as('Ferrozampa');
+  send({ pin: false, guidecmd: false, route: false, mark1429x4371y6580: false }, true); // as the app does at another character
+  addon.run(8);
+  assert.equal(addon.flags(), '');
+  as('Sucameli');
+  send({ pin: false, guidecmd: false, route: false, mark1429x4371y6580: INN }, true);
+  addon.run(8);
+  assert.equal(part(addon, 'parts.route'), null);
+  assert.equal(part(addon, 'parts.mark1429x1000y2000'), null);
+  assert.equal(addon.flags(), 'Inn 437 395');
 });
