@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   model: null as unknown,
   cut: vi.fn(),
   sent: [] as Record<string, unknown>[],
+  told: [] as [string, unknown][], // what the page is told
   held: false, // a font of the bank open in another program: nothing can be sent
 }))
 const worker = (kind: 'tiles' | 'quests' | 'walks') => (options: { workerData: Worker['workerData'] }): Worker => {
@@ -36,7 +37,7 @@ const worker = (kind: 'tiles' | 'quests' | 'walks') => (options: { workerData: W
 }
 
 vi.mock('electron', () => {
-  const webContents = loose({ send: () => {}, on: () => {}, getZoomFactor: () => 1 })
+  const webContents = loose({ send: (channel: string, value: unknown) => void h.told.push([channel, value]), on: () => {}, getZoomFactor: () => 1 })
   return {
     app: loose({ getPath: () => h.dir, getVersion: () => '1.0.0', getAppPath: () => h.dir, isPackaged: false, name: 'Twinmap', whenReady: () => Promise.resolve() }),
     BrowserWindow: class {
@@ -112,6 +113,7 @@ beforeEach(() => {
   h.model = null
   h.cut.mockReset()
   h.sent = []
+  h.told = []
   h.held = false
   process.env.TWINMAP_GAME = h.game
 })
@@ -195,6 +197,21 @@ test('workers stopped for another game folder: what was asked of them is answere
   expect(await settled(searched)).toEqual([])
   expect(await settled(floors)).toBeNull()
   expect(await settled(picture.then((r) => r.status))).toBe(404)
+})
+
+test('files of the game damaged on this PC: the page is told how many, each counted once, and none for another game folder', async () => {
+  await start()
+  const said = (): unknown => (h.told.filter(([channel]) => channel === 'setup').at(-1)?.[1] as { damaged?: number }).damaged
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(said()).toBeUndefined()
+  h.workers.tiles[0]!.emit('message', { buildings: { problem: '2 damaged', damaged: [324706, 787191] } })
+  h.workers.tiles[0]!.emit('message', { buildings: { problem: '2 damaged', damaged: [787191, 5925301] } })
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(said()).toBe(3)
+  h.picked = join(h.dir, 'other game')
+  await ask('choose-game-folder')
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(said()).toBeUndefined()
 })
 
 test('a portrait that cannot be written is not taken again four times a second (M21)', async () => {

@@ -152,6 +152,9 @@ export default {
     qualityHint: 'Sets everything below at once. Change one of them and it becomes Custom.',
     // A subtitle over the switches of what the 3D view draws.
     view3d: '3D view',
+    // Under that subtitle, only when files of the game are damaged on the player's disk, up to three lines. {count}: how many files.
+    // "Play" and "Scan and Repair" are the button and the menu entry of the Battle.net app, as it writes them in each language.
+    damaged: 'Some files of the game are damaged on this PC ({count}), so a few buildings and objects are missing here. To repair them: Battle.net, the gear beside Play, Scan and Repair.',
     // A switch: the towns, houses, towers and bridges of the game in the 3D view.
     buildings: 'Buildings',
     // Under the switches of the 3D view.

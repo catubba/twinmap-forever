@@ -1,6 +1,7 @@
 // What the 3D view is made of when some files of the game are damaged on this PC (buildings.ts, props.ts): everything but
 // what those files are for, told in a list beside what was made, so that the next start tries again. A game not fully
-// downloaded, or with a bad piece of disk, has a handful of such files; the game mends them when it meets them.
+// downloaded, or with a bad piece of disk, has from one to a few hundred such files, and they stay so for weeks,
+// through the updates of the game: Settings > Graphics says how many they are and how to repair them.
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Texture } from './buildings'

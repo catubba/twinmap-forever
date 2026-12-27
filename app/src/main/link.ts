@@ -174,7 +174,7 @@ export function startLink(
     const told = inside.report(), report = told?.report ?? null
     if (report === said) return
     said = report
-    if (report) look(performance.now() - began, report.why === undefined) // a new report: the look searched (health.ts)
+    if (report) look(performance.now() - began, report.why) // a new report: the look searched (health.ts)
     const cut = at as { x: number; y: number; size: number } | null
     looked(report, cut && told ? told.seen : null, () => !!cut && showsOnly(window, cut.x, cut.y, cut.size), now, game.state.sections.pos?.load)
   }

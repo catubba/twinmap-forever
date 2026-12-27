@@ -896,7 +896,11 @@ One for All 6.2.2); and in the app, where a profession trainer's ranks, recipes
 and costs come from (app/src/shared/profession-trainers.ts, generated from
 Data\ProfessionFees.lua of One for All 6.2.10); and which class spells a quest teaches
 instead of the trainer (app/src/shared/class-quests.ts, generated from
-Data\TrainerSpells.lua of One for All 6.2.10)
+Data\TrainerSpells.lua of One for All 6.2.10); and what the bosses of Hyjal
+Summit and The Barrow Deeps, and The Seven of Blackrock Depths, drop
+(app/src/shared/boss-loot.ts, made by app/scripts/import-loot.js from
+Data\Dungeons of One for All 6.21.0, which has it from the loot tables of
+wowtbc.gg)
 ================================================================================
 
 One for All is licensed under the GNU General Public License, version 3 or
