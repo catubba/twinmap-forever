@@ -144,6 +144,7 @@ export default {
     custom: 'Personnalisée',
     qualityHint: 'Règle tout ce qui suit en une fois. Modifier une option la fait passer à Personnalisée.',
     view3d: 'Vue 3D',
+    damaged: 'Des fichiers du jeu sont endommagés sur ce PC ({count}) : quelques bâtiments et objets manquent donc ici. Pour les réparer : Battle.net, la roue dentée à côté de Jouer, Vérifier et réparer.',
     buildings: 'Bâtiments',
     cost: 'Chaque option coûte de la mémoire et du temps à la carte graphique. Propre à cette fenêtre : un téléphone ou une tablette garde son propre choix.',
     trees: 'Arbres',

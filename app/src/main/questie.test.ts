@@ -224,6 +224,23 @@ test('one the players saw selling is a vendor with what they saw, whatever flags
   expect(vane({})).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['inn', 'auction'], side: 'A', who: 107, sells: [60] })
 })
 
+test('one whose trainer window the players saw is a trainer too, beside what QuestieDB says; not one friendly to no side', () => {
+  const db = openQuestie(game([
+    ...LINES,
+    `## X-Npc-3191-S: ${b64({ [NPC.name]: 'Cook Torka', [NPC.friendly]: 'H', [NPC.flags]: 2 })}`,
+    `## X-Npc-3191-${NPC.spawns}: ${b64({ 14: [[51, 42]] })}`,
+    `## X-Npc-244512-S: ${b64({ [NPC.name]: 'Ortak Lomgok', [NPC.friendly]: 'H', [NPC.sub]: 'Innkeeper', [NPC.flags]: 132 })}`,
+    `## X-Npc-244512-${NPC.spawns}: ${b64({ 616: [[13, 53]] })}`,
+    `## X-Npc-11557-S: ${b64({ [NPC.name]: 'Meilosh', [NPC.flags]: 23 })}`,
+    `## X-Npc-11557-${NPC.spawns}: ${b64({ 361: [[66, 3]] })}`,
+  ]))!
+  const pins = fixedPins(db)
+  expect(pins.find((p) => p.npc === 3191)).toMatchObject({ area: 14, layers: ['trainers'], trains: 'Cooking' })
+  expect(pins.find((p) => p.npc === 244512)).toMatchObject({ layers: ['vendors', 'inn', 'trainers'], trains: 'Cooking' })
+  expect(pins.some((p) => p.npc === 11557)).toBe(false)
+  expect(search(db, searchIndex(db), 'cooking apprentice', 12, doerIndex(db)).map((f) => f.name)).toEqual(expect.arrayContaining(['Cook Torka', 'Ortak Lomgok']))
+})
+
 test('fishing pools and catches are pinned from GatherLite, named by QuestieDB where it has them', () => {
   const db = openQuestie(game([
     ...LINES,
@@ -592,6 +609,21 @@ test("what the addon's log need not send: a creature, an object or a quest Quest
   expect(['npc 101', 'npc 103', 'npc 104', 'object 900', 'object 901'].map((k) => placed(db, k.split(' ')[0]!, +k.split(' ')[1]!))).toEqual([true, true, false, true, false])
   // A quest whose rats stand somewhere; one that asks for nothing with a place; one QuestieDB has not.
   expect([11, 8, 12345].map((id) => placed(db, 'quest', id))).toEqual([true, false, false])
+})
+
+test('ore and herbs are sent from a zone QuestieDB has none of their kind in; any other object only when it has no place at all', () => {
+  const zone = (id: number, area: number, level: GameMap['level'] = 'zone'): GameMap => ({ id, name: '', parent: 1415, level, continent: 0, rect: null, area })
+  const elwynn = zone(1429, 12), riverglades = zone(2548, 16591)
+  const db = openQuestie(game([...LINES,
+    `## X-Object-911-S: ${b64({ [OBJECT.name]: 'Copper Vein' })}`,
+    `## X-Object-911-${OBJECT.spawns}: ${b64({ 12: [[30, 30]] })}`,
+    `## X-Object-912-S: ${b64({ [OBJECT.name]: 'Peacebloom' })}`,
+    `## X-Object-912-${OBJECT.spawns}: ${b64({ 12: [[40, 40]] })}`,
+  ]))!
+  expect([911, 912, 900].map((id) => placed(db, 'object', id, elwynn))).toEqual([true, true, true])
+  expect([911, 912, 900].map((id) => placed(db, 'object', id, riverglades))).toEqual([false, false, true])
+  // The zone not told, or a continent's map: anywhere will do, as before.
+  expect([placed(db, 'object', 911), placed(db, 'object', 911, zone(1415, 0, 'continent'))]).toEqual([true, true])
 })
 
 test('an NPC met where QuestieDB has it is not sent, one met elsewhere or that QuestieDB lacks is (M15-F24)', () => {

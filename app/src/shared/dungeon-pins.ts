@@ -5,12 +5,13 @@
 // Map 0.30.2 by Tarolg, MIT License, Copyright (c) 2026 Tarolg.
 // The names of the dungeons, their split in wings (part) and what to show (bounds) are One for All's.
 // Both notices are in THIRD-PARTY-LICENSES.
-// Nineteen bosses do not stand where One for All has them, but in the middle of the places where the players who
+// Twenty-two bosses do not stand where One for All has them, but in the middle of the places where the players who
 // share data killed them (MOVED in design/interiors/ofa-pins.js): Roogug, Ramstein the Gorger, Stonespine,
 // Pusillin, with the east side of his wing's bounds, Magmatus, Ironaya, Grubbis, with the east side of
 // Gnomeregan's bounds, Viscous Fallout, Tuten'kash, Hydromancer Velratha, Antu'sul, Quartermaster Zigris,
 // Hurley Blackbreath, Princess Theradras, Arcane Anomaly, Chief Ukorz Sandscalp, Doom'rel (for The Seven), Lord
-// Alexei Barov and Magistrate Barthilas, at the gate he runs to: four in five of his kills are there.
+// Alexei Barov, Magistrate Barthilas, at the gate he runs to: four in five of his kills are there, Lordaeron Captain,
+// and two rares that spawn in several places, where most of their kills are: Hearthsinger Forresten and Skul.
 //
 // The places are in the map's own yards, as the rooms in interiors.json: u east and v south from
 // the top left of the square of 64 x 64 blocks.
@@ -328,7 +329,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
     bounds: [19944, 12864, 20868, 13840],
     entrance: [20709.9, 13475.8],
     bosses: [
-      ['Hearthsinger Forresten', 20576.6, 13470.9],
+      ['Hearthsinger Forresten', 20408.8, 13390.3],
       ['Cannon Master Willey', 20004, 13493.1],
       ['Archivist Galford', 20170.1, 13610.7],
       ['Balnazzar', 20111.2, 13650.8],
@@ -339,7 +340,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
       ['Magistrate Barthilas', 20596.3, 13004.3],
       ['Ramstein the Gorger', 20489.8, 13049.1],
       ['Baron Rivendare', 20403, 13030.8],
-      ['Skul', 20553.5, 13463.1],
+      ['Skul', 20384.3, 13568.3],
       ['Stonespine', 20674.6, 13272.8],
     ],
   },
@@ -447,7 +448,7 @@ export const DUNGEON_PINS: DungeonPins[] = [
       ['Bjork', 16693.5, 15397],
       ['Rath\'mael', 16759, 15531],
       ['Viktor the Vile', 16678.2, 15544.4],
-      ['Lordaeron Captain', 16686.7, 15281.2],
+      ['Lordaeron Captain', 16641.8, 15453.3],
     ],
   },
   {

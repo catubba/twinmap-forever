@@ -81,7 +81,7 @@ function makeIfOld(file: string, format: number, make: () => unknown): void {
  * ground (caves.json, by their place in the list of interiors.ts). A file the server has sent no key for is one the view does
  * without, and so is one damaged on this PC: those are told in damaged as they are met, and in words by problem (damage.ts).
  */
-function continentsOf(files: ClientFiles, folder: string): { read: (id: number) => Buffer | null; worlds: { name: string; wdt: Buffer; buried: Set<string> }[]; damaged: Set<number>; problem: () => { problem?: string } } {
+function continentsOf(files: ClientFiles, folder: string): { read: (id: number) => Buffer | null; worlds: { name: string; wdt: Buffer; buried: Set<string> }[]; damaged: Set<number>; problem: () => { problem?: string; damaged?: number[] } } {
   const damaged = new Set<number>()
   let first = ''
   const read = (id: number): Buffer | null => {
@@ -106,7 +106,7 @@ function continentsOf(files: ClientFiles, folder: string): { read: (id: number) 
     // With a block's list damaged the places in the list are not those of caves.json: none is told inside the ground.
     return { name: w.name, wdt, buried: new Set((damaged.size > before ? [] : caves[w.continent] ?? []).flatMap((n) => (list[n] ? [buriedKey(list[n].file, list[n].u, list[n].v)] : []))) }
   })
-  return { read, worlds, damaged, problem: () => (damaged.size ? { problem: `${damaged.size} damaged, the first: ${first}` } : {}) }
+  return { read, worlds, damaged, problem: () => (damaged.size ? { problem: `${damaged.size} damaged, the first: ${first}`, damaged: [...damaged] } : {}) }
 }
 
 try {

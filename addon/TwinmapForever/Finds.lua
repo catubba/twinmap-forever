@@ -116,7 +116,8 @@ local function Talk(event)
 end
 
 -- The pools by the name in their tooltip, which on Forever has no number: one number a kind, in every language the names
--- are known in (Wowhead's pages of WoW: Forever, 23 December 2026). In French and Portuguese debris and wreckage have one name.
+-- are known in (Wowhead's pages of WoW: Forever, 23 December 2026; the last three from GatherMate2's names of the old
+-- world, the same as Wowhead's for the others). In French and Portuguese debris and wreckage have one name.
 -- ponytail: no Chinese names; there the pool is not told, the facing is.
 local POOLS = {}
 for id, names in pairs({
@@ -125,6 +126,9 @@ for id, names in pairs({
   [180683] = { "Firefin Snapper School", "Feuerflossenschnapperschwarm", "Banco de pargos de fuego", "Banc de lutjans de nagefeu", "Cardume de Pargos Pinafogos", "Косяк огнеперого снеппера", "불지느러미퉁돔 떼" },
   [180682] = { "Oily Blackmouth School", "Schwarm öliger Schwarzmaulfische", "Banco de bocanegra graso", "Banco de bocanegras grasos", "Banc de bouches-noires huileux", "Cardume de Bocaneras Oleosos", "Косяк масляного черноротика", "기름기 많은 아귀 떼" },
   [180663] = { "Sagefish School", "Weisenfischschwarm", "Banco de sabiolas", "Banc de sagerelles", "Cardume de Sabichões", "Косяк шалфокуня", "총명어 떼" },
+  [180684] = { "Greater Sagefish School", "Schwarm großer Weisenfische", "Banco de sabiolas superior", "Banc de grandes sagerelles", "Grande Cardume de Sabichões", "Косяк большого шалфокуня", "대형 총명어 떼" },
+  [180712] = { "Stonescale Eel Swarm", "Steinschuppenaalschwarm", "Banco de anguilas escama pétrea", "Banc d'anguilles pierre-écaille", "Grande Cardume de Enguias Petrescamas", "Стайка каменного угря", "돌비늘뱀장어 떼" },
+  [180658] = { "School of Deviate Fish", "Deviatfischschwarm", "Banco de peces descarriados", "Banc de poissons déviants", "Cardume de Peixes Anormais", "Косяк загадочной рыбы", "돌연변이 물고기 떼" },
 }) do
   for _, name in ipairs(names) do POOLS[name:lower()] = id end
 end

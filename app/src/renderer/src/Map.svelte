@@ -2152,11 +2152,14 @@
     // A trainer of a kind turned off who also sells is still there as a vendor.
     const shownOf = (p: FixedPin) => (layer: FixedLayer): boolean => shown(layer) && (layer !== 'trainers' || trainerShown(p))
     const drawn = (p: FixedPin, where: L.LatLng): boolean => (p.layers.some(shownOf(p)) && kindShown(p)) || labelledAt(where)
-    // The ores a place may have, of those drawn: one pin for all of them, or only the last painted would be seen.
-    const placeOf = (p: FixedPin): string => `${p.area}:${p.x}:${p.y}`, veins = new Map<string, FixedPin[]>()
+    // The ores a place may have, or its fishing pools, of those drawn: one pin for all of them, or only the last painted would
+    // be seen. Of the pools the last of the table first: a school before wreckage and debris (questie.ts).
+    const oneOfMany = (p: FixedPin): boolean => p.layers[0] === 'ore' || (p.layers[0] === 'fishing' && !p.caught)
+    const placeOf = (p: FixedPin): string => `${p.layers[0]}:${p.area}:${p.x}:${p.y}`, sharing = new Map<string, FixedPin[]>()
     for (const { pin: p, at: where, zone } of laid) {
-      if (p.layers[0] !== 'ore' || !view.contains(where) || !drawn(p, where)) continue
-      veins.set(placeOf(p), likeliestFirst([...(veins.get(placeOf(p)) ?? []), p], ZONE_LEVELS[zone.id]?.[0]))
+      if (!oneOfMany(p) || !view.contains(where) || !drawn(p, where)) continue
+      const before = sharing.get(placeOf(p)) ?? []
+      sharing.set(placeOf(p), p.layers[0] === 'ore' ? likeliestFirst([...before, p], ZONE_LEVELS[zone.id]?.[0]) : [p, ...before])
     }
     // Ore and herbs first, so that who offers a service is painted over them.
     for (const service of [false, true]) {
@@ -2165,9 +2168,9 @@
         // The vendors of the shopping list (M10-F19, marked) too, at any zoom, in the ring of a row pointed at in Now.
         const listed = p.npc !== undefined && lists.has(p.npc)
         if (!(drawn(p, where) || listed)) continue
-        const ores = veins.get(placeOf(p))
-        if (p.layers[0] === 'ore' && ores?.[0] !== p) continue
-        const others = p.layers[0] === 'ore' ? [...new Set(ores!.map((o) => o.name))].filter((name) => name !== p.name) : []
+        const there = oneOfMany(p) ? (sharing.get(placeOf(p)) ?? []) : [p]
+        if (there[0] !== p) continue
+        const others = [...new Set(there.map((o) => o.name))].filter((name) => name !== p.name)
         if (listed) L.marker(where, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'ring', iconSize: [34, 34] }) }).addTo(fixedGroup)
         // A flight master whose flight point the character has not learned is faded (the sheet's flights, Sheet.lua).
         const unlearned = p.layers.includes('flight') && notLearned({ continent: zone.continent!, x: where.lng, y: -where.lat }, travel.nodes, flights)
