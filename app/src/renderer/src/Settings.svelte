@@ -247,6 +247,8 @@
       <!-- What the 3D view draws (M23, design/ui.md section 6): a switch each, kept by this window (graphics.svelte.ts). -->
       <div class="setting">
         <h3 class="sub">{t('settings.graphics.view3d')}</h3>
+        <!-- The game's files are on the computer, and so is what repairs them. -->
+        {#if inApp && setup.damaged}<p class="hint damaged">{t('settings.graphics.damaged', { count: num(setup.damaged) })}</p>{/if}
         <label class="choice"><input type="checkbox" class="check" checked={graphics.buildings} onchange={(e) => setGraphics({ buildings: e.currentTarget.checked })} />{t('settings.graphics.buildings')}{@render cost(COSTS.buildings)}</label>
         <!-- Trees and objects (M23-F7): trees thinned and without leaves round the character, as many as chosen. -->
         <div class="line">
@@ -665,6 +667,9 @@
     margin: 0;
     font: var(--t-small);
     color: var(--text-dim);
+  }
+  .damaged {
+    color: var(--gold);
   }
   .link {
     padding: 0;

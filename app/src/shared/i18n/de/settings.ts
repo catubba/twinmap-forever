@@ -107,6 +107,7 @@ export default {
     custom: 'Benutzerdefiniert',
     qualityHint: 'Stellt alles darunter auf einmal ein. Wird eine Option geändert, steht hier Benutzerdefiniert.',
     view3d: '3D-Ansicht',
+    damaged: 'Einige Spieldateien auf diesem PC sind beschädigt ({count}), daher fehlen hier ein paar Gebäude und Objekte. So werden sie repariert: Battle.net, Zahnrad neben „Spielen“, „Scannen und reparieren“.',
     buildings: 'Gebäude',
     cost: 'Jede Option kostet Speicher und Zeit der Grafikkarte. Gilt nur für dieses Fenster: Handy und Tablet haben ihre eigene Einstellung.',
     trees: 'Bäume',
