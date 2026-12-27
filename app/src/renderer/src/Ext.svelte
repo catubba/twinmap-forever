@@ -157,6 +157,11 @@
     const p = pressed[i.key], s = phases[i.key]?.s
     return p?.on !== undefined && s !== 'x' ? p.on : i.on === true
   }
+  // Of buttons that are one choice, the one pressed last is lit at once, as a box is ticked; else the one the addon says.
+  const lit = (b: Extract<Block, { type: 'actions' }>, i: ExtAction): boolean => {
+    const asked = b.pick ? b.items.filter((o) => !o.check && pressed[o.key] && phases[o.key]?.s !== 'x').sort((x, y) => pressed[y.key]!.at - pressed[x.key]!.at)[0] : undefined
+    return asked ? asked.key === i.key : i.on === true
+  }
   // The clock of the answers, only while one is awaited; done goes after a moment.
   $effect(() => {
     if (!Object.keys(phases).some(waiting)) return
@@ -250,10 +255,19 @@
       {#if b.note}<small>{b.note}</small>{/if}
     </div>
   {:else if b.type === 'actions'}
+    {@const buttons = b.items.filter((i) => !i.check)}
     <div class="acts">
-      {#each b.items.filter((i) => !i.check) as i (i.key)}
-        <button class="btn" aria-busy={waiting(i.key)} onclick={() => press(i)}>{i.label}</button>
-      {/each}
+      {#if b.pick && buttons.length}
+        <div class="pick" role="group">
+          {#each buttons as i (i.key)}
+            <button aria-pressed={lit(b, i)} aria-busy={waiting(i.key)} title={i.label} onclick={() => lit(b, i) || press(i)}>{i.label}</button>
+          {/each}
+        </div>
+      {:else}
+        {#each buttons as i (i.key)}
+          <button class="btn" aria-pressed={i.on} aria-busy={waiting(i.key)} onclick={() => press(i)}>{i.label}</button>
+        {/each}
+      {/if}
       {#each b.items.filter((i) => i.check) as i (i.key)}
         <label class="choice"><input type="checkbox" class="check" class:wait={waiting(i.key)} checked={ticked(i)} onclick={(e) => waiting(i.key) && e.preventDefault()} onchange={() => press(i)} />{i.label}</label>
       {/each}
@@ -501,6 +515,46 @@
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* One choice of a few: joined, as the 2D and 3D of the map. In a narrow panel the names are cut. */
+  .pick {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+    height: 28px;
+    border: 1px solid var(--btn-edge);
+    border-radius: 4px;
+    background: linear-gradient(var(--ink), var(--stone-800));
+    box-shadow:
+      inset 0 0 0 1px var(--bronze-700),
+      inset 0 2px 4px var(--ink),
+      0 2px 4px var(--shade-dd);
+  }
+  .pick button {
+    min-width: 0;
+    padding: 0 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    font: var(--t-label);
+    color: var(--text-dim);
+    text-shadow: var(--engrave);
+    cursor: pointer;
+  }
+  .pick button:hover {
+    color: var(--gold);
+  }
+  .pick button[aria-pressed='true'] {
+    color: var(--gold-pale);
+    background: linear-gradient(var(--red-top), var(--red-mid) 55%, var(--red-low));
+    box-shadow:
+      inset 0 1px 0 var(--btn-shine),
+      inset 0 0 0 1px var(--bronze-400),
+      inset 0 -6px 8px var(--shade-55),
+      0 1px 3px var(--ink);
   }
   .acts .choice {
     flex-basis: 100%;
@@ -888,10 +942,12 @@
       min-height: 44px;
     }
     .acts .btn,
+    .acts .pick,
     .acts .choice {
       height: 44px;
     }
-    .acts .btn {
+    .acts .btn,
+    .acts .pick button {
       padding-inline: 16px;
     }
     .folds .band {

@@ -83,7 +83,8 @@
 
 ---@class TwinmapActions buttons and boxes; only in a panel with act
 ---@field type "actions"
----@field items { key: string|integer, label: string, check?: boolean, on?: boolean }[] up to 12 in a panel; check: a box, on: ticked
+---@field items { key: string|integer, label: string, check?: boolean, on?: boolean }[] up to 12 in a panel; check: a box, on: ticked, or the button lit
+---@field pick? boolean its buttons are one choice, drawn joined
 ---@field fallback? TwinmapBlock
 
 ---@alias TwinmapBlock TwinmapHeading|TwinmapText|TwinmapStats|TwinmapBar|TwinmapList|TwinmapTable|TwinmapActions
@@ -218,7 +219,7 @@ local v1 = {}
 ---@return TwinmapProvider? me
 ---@return string? why
 function v1.Register(id, info) end
----@param feature string "panel", "feed", "guide", "marks", "actions", "notices"
+---@param feature string "panel", "feed", "guide", "marks", "actions", "notices", "pick"
 ---@return boolean
 function v1.Has(feature) end
 ---@return boolean connected the app is listening now
