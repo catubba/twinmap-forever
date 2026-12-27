@@ -11,12 +11,12 @@ test('the model of a character is of its sheet and of the look Blizzard gave; no
 })
 
 test('near or far, made or not, there is always an arrow or a character', () => {
-  for (const shows of SHOWS) for (let yards = 0; yards < 120; yards += 0.5) for (const came of [0, 0.3, 1, 7]) {
+  for (const shows of SHOWS) for (let yards = 0; yards < 400; yards += 0.5) for (const came of [0, 0.3, 1, 7]) {
     const { character, arrow } = sharing(shows, yards, came)
     expect(character + arrow).toBeGreaterThanOrEqual(1)
-    if (!came || shows === 'arrow' || yards >= 70) expect([character, arrow]).toEqual([0, 1])
+    if (!came || shows === 'arrow' || yards >= 350) expect([character, arrow]).toEqual([0, 1])
   }
-  expect(sharing('both', 60, 1)).toEqual({ character: 1, arrow: 1 })
-  expect(sharing('character', 60, 1)).toEqual({ character: 1, arrow: 0 })
-  expect(sharing('character', 65, 1)).toEqual({ character: 0.5, arrow: 0.5 })
+  expect(sharing('both', 320, 1)).toEqual({ character: 1, arrow: 1 })
+  expect(sharing('character', 320, 1)).toEqual({ character: 1, arrow: 0 })
+  expect(sharing('character', 335, 1)).toEqual({ character: 0.5, arrow: 0.5 })
 })

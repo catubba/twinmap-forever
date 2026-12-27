@@ -8,6 +8,7 @@
 // the mount's. A ghost is seen through.
 import * as THREE from 'three'
 import { sharing, type Shows } from '../../shared/character'
+import { grownAt, MOVE_WITHIN } from '../../shared/people3d'
 import { moveFor, placeOf, rateOf, RESTS, STAND, type Pace } from '../../shared/player-moves'
 import { firstRow, frameAt } from '../../shared/props'
 import { fadeModel, standModel, type Model3d, type Models } from './models3d'
@@ -15,7 +16,7 @@ import { still } from './motion'
 import { AGAIN, GOES_ON, MOVES, SIZE } from './npcs3d'
 
 /** Yards from the camera from which it is made ready: farther than it comes in. */
-const READY = 150
+const READY = 450
 /** Milliseconds it takes to come in once its model is there. */
 const COMES = 300
 /** Milliseconds it takes to go from one move into another. The next change waits for its end. */
@@ -52,6 +53,8 @@ export class Player3d {
   private tried = -Infinity
   private came = 0
   private shown = 0
+  private far = 0 // yards from the camera
+  private size = SIZE // it gets no smaller on the view from farther away, as the NPCs
   private stands = ''
   private moment = 0
   private moved = 0
@@ -72,17 +75,19 @@ export class Player3d {
     if (this.path && this.path !== this.worn && !this.loading && yards < READY && now - this.tried > AGAIN) this.load(this.path, now)
     const share = sharing(shows, yards, this.model ? (now - this.came) / COMES : 0)
     this.shown = share.character
+    this.far = yards
+    this.size = SIZE * grownAt(yards)
     return share
   }
 
   /** Puts it there, as step() told, turned to a heading in degrees clockwise from north. What it was drawn as, for the view to be drawn again when that changes. */
   stand(x: number, y: number, z: number, heading: number): string {
     this.heading = heading
-    const seen = this.shown * (this.going.ghost ? GHOST : 1), as = this.shown ? [this.worn, x.toFixed(3), y.toFixed(3), z.toFixed(3), heading.toFixed(2), seen.toFixed(3)].join() : ''
+    const seen = this.shown * (this.going.ghost ? GHOST : 1), as = this.shown ? [this.worn, x.toFixed(3), y.toFixed(3), z.toFixed(3), heading.toFixed(2), seen.toFixed(3), this.size.toFixed(2)].join() : ''
     if (as === this.stands || !this.model) return as
     this.stands = as
     fadeModel(this.model, seen)
-    if (this.shown) standModel(this.model, x, y, z, (-heading * Math.PI) / 180, SIZE)
+    if (this.shown) standModel(this.model, x, y, z, (-heading * Math.PI) / 180, this.size)
     return as
   }
 
@@ -94,7 +99,7 @@ export class Player3d {
 
   /** The height of the top of its head over its feet, in yards; 0 while it does not show. */
   get tall(): number {
-    return this.shown && this.model ? (this.model.head.low + this.model.head.tall) * SIZE : 0
+    return this.shown && this.model ? (this.model.head.low + this.model.head.tall) * this.size : 0
   }
 
   /** Yards its feet are under the surface of the water it swims in, or under the arrow on it. */
@@ -102,7 +107,7 @@ export class Player3d {
     return this.tall * (onArrow ? ON_ARROW : DEEP)
   }
 
-  /** As Npcs.move, after it: drawn also when the NPCs moved, so that both keep to the same frames; at every frame while it goes from one move into another. */
+  /** As Npcs.move, after it: drawn also when the NPCs moved, so that both keep to the same frames; at every frame while it goes from one move into another. From far away it moves only when the view is drawn anyway. */
   move(camera: THREE.Camera, now: number, drawn: boolean): boolean {
     if (!this.moving && this.at && this.model) {
       // turned off meanwhile: it stands
@@ -112,7 +117,7 @@ export class Player3d {
       this.pose(0)
       return true
     }
-    if (!this.moving || !this.shown || !this.model?.bones || (!drawn && !this.from && now - this.moved < MOVES) || still()) return false
+    if (!this.moving || !this.shown || !this.model?.bones || (!drawn && (this.far > MOVE_WITHIN || (!this.from && now - this.moved < MOVES))) || still()) return false
     const on = Math.min(now - this.moved, GOES_ON), moves = this.model.head.moves!
     this.moved = now
     if (this.from && now - this.since >= INTO) this.from = null
@@ -127,7 +132,7 @@ export class Player3d {
         this.at = at
       }
     }
-    const going = (at: number): number => on * rateOf(moves[at]!, this.going.speed, SIZE)
+    const going = (at: number): number => on * rateOf(moves[at]!, this.going.speed, this.size)
     this.moment += going(this.at)
     if (this.from) this.from.moment += going(this.from.at)
     this.pose(this.from ? 1 - (now - this.since) / INTO : 0)

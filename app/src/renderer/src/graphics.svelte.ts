@@ -43,7 +43,7 @@ export const graphics = $state({
  * Stormwind, Ironforge and Goldshire): a part that is always there, a part that grows with the pixels of the window, and
  * what each switch adds. Day and night and the dungeons add nothing.
  */
-export const COSTS = { base: 150, megapixel: 125, buildings: 90, trees: 15, objects: 50, npcs: 25, ground: 15 } as const
+export const COSTS = { base: 150, megapixel: 125, buildings: 90, trees: 15, objects: 50, npcs: 30, ground: 15 } as const
 
 /** The memory of the card the view takes with these switches, in a window of so many pixels of the card (rounded to 10 MB). */
 export function cardMemory(g: Pick<typeof graphics, 'buildings' | 'trees' | 'objects' | 'npcs' | 'ground'>, pixels: number): number {

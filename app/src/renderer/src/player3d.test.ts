@@ -27,7 +27,7 @@ test('the arrow until the character is made; other clothes only once they are re
   }
   expect(step()).toEqual([1]) // nobody to show
   p.wear('a', 'Anna')
-  expect(step(undefined, 200)).toEqual([1])
+  expect(step(undefined, 500)).toEqual([1])
   expect(m.asked.length).toBe(0) // too far to be made ready
   expect(step()).toEqual([1])
   await m.asked[0]!.answer(true)
