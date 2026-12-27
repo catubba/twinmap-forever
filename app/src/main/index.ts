@@ -48,6 +48,7 @@ import { planLegsFrom, tripChanged, tripOf } from './trip'
 import { channelInstalled, hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
+import { npcAsked } from './npcs'
 import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
@@ -101,7 +102,7 @@ function findGameFolder(picked: string | undefined): string | null {
 // The folder: TWINMAP_DATA when set (for trials), else as the place of the app says (mapFolder). Only the installer
 // leaves an uninstaller beside the app: one run from the sources or from a build folder keeps the map with the usual ones.
 const INSTALLED = process.platform === 'win32' && existsSync(join(dirname(process.execPath), 'Uninstall Twinmap.exe'))
-type Picture = 'items' | 'pictures' | 'ground' | 'dungeon'
+type Picture = 'items' | 'pictures' | 'ground' | 'dungeon' | 'npc'
 function startTiles(gameFolder: string | null): { status: () => TilesStatus; item: (kind: Picture, id: number) => Promise<boolean>; settled: () => Promise<void>; stop: () => void } {
   let status: TilesStatus = { state: 'looking' }
   if (!gameFolder) return { status: () => ({ state: 'no-game' }), item: () => Promise.resolve(false), settled: () => Promise.resolve(), stop: () => {} }
@@ -595,6 +596,9 @@ function createWindow(): void {
     // The ground's own textures of the 3D view are made the same way, the first time the view asks (ground.ts).
     const ground = groundAsked(path)
     if (ground !== null && file && !bytes) bytes = (await tiles.item('ground', ground)) ? await readFile(file).catch(() => null) : null
+    // So are the NPCs (npcs.ts).
+    const npc = npcAsked(path)
+    if (npc !== null && file && !bytes) bytes = (await tiles.item('npc', npc)) ? await readFile(file).catch(() => null) : null
     // So are the buildings and objects of a dungeon, the first time it is opened in 3D (dungeons.ts); and its lists are
     // always asked of the one making, which knows those made before in a way since changed and makes them again
     const dungeon = dungeonAsked(path)

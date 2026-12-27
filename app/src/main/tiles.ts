@@ -21,6 +21,7 @@ import { decodeBlp, decodeDxt, dxt1Of } from '../shared/blp'
 import { BLOCK_PIXELS, BLOCKS, minimapTiles } from '../shared/world'
 import { crop, double, halve, join } from '../shared/pixels'
 import { groundAsked, groundBlock, groundList, groundPile, groundPlace } from './ground'
+import { npcAsked, npcFile } from './npcs'
 import { encodePng } from './png'
 
 export const TILE = 256
@@ -106,6 +107,9 @@ export function servedFile(base: string, path: string): string | null {
   // The trees and objects of the 3D view (props.ts): a model, a continent's list of blocks, the copies of a block.
   const model = /^\/buildings\/m2\/(\d{1,9})\.bin$/.exec(path)
   if (model) return joinPath(base, 'buildings', 'm2', `${model[1]}.bin`)
+  // An NPC of the 3D view, by its number (npcs.ts).
+  const npc = npcAsked(path)
+  if (npc !== null) return npcFile(base, npc)
   const props = /^\/([a-z]+|i\d{1,5})\/props(?:\.json|\/(\d{1,2})-(\d{1,2})\.bin)$/.exec(path)
   if (props) return props[2] ? joinPath(base, props[1]!, 'props', `${props[2]}-${props[3]}.bin`) : joinPath(base, props[1]!, 'props.json')
   const item = /^\/(items|pictures)\/(\d{1,7})\.png$/.exec(path)
