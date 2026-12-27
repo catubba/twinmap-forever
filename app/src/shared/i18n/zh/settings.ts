@@ -120,6 +120,8 @@ export default {
     objectsHint: '栅栏、推车、路灯、帐篷、火盆。',
     npcs: 'NPC',
     npcsHint: '近处显示任务和服务相关的人物与生物。',
+    npcsMove: 'NPC动画',
+    npcsMoveHint: '像游戏中一样活动。视野中有NPC时，3D视图的负担会略微增加。',
     ground: '近处地面纹理',
     groundHint: '近处的地面使用游戏自身的纹理绘制，保持清晰。',
     daynight: '昼夜',

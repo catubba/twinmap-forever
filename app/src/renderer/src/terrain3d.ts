@@ -500,8 +500,9 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.dirty = true
   }
 
-  /** Whether the NPCs stand at their pins up close (Settings > Graphics). */
-  showNpcs(on: boolean): void {
+  /** Whether the NPCs stand at their pins up close, and whether they move (Settings > Graphics). */
+  showNpcs(on: boolean, move: boolean): void {
+    this.npcs.moving = move
     this.npcs.turn(on)
     this.dirty = true
   }

@@ -119,6 +119,8 @@ export default {
     objectsHint: '울타리, 수레, 가로등, 천막, 화로.',
     npcs: 'NPC',
     npcsHint: '가까이에서 보이는 퀘스트와 서비스 관련 인물과 생물.',
+    npcsMove: 'NPC 애니메이션',
+    npcsMoveHint: '게임에서처럼 움직입니다. NPC가 보이는 동안 3D 보기의 작업량이 조금 늘어납니다.',
     ground: '가까운 땅 텍스처',
     groundHint: '가까이에서는 게임의 텍스처로 땅을 그려 선명하게 보입니다.',
     daynight: '낮과 밤',

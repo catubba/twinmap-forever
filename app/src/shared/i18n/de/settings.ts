@@ -119,6 +119,8 @@ export default {
     objectsHint: 'Zäune, Karren, Laternen, Zelte, Feuerschalen.',
     npcs: 'NSC',
     npcsHint: 'Personen und Kreaturen von Quests und Diensten, aus der Nähe.',
+    npcsMove: 'Animierte NSC',
+    npcsMoveHint: 'Sie bewegen sich wie im Spiel. Solange einer zu sehen ist, arbeitet die 3D-Ansicht etwas mehr.',
     ground: 'Bodentextur aus der Nähe',
     groundHint: 'Aus der Nähe wird der Boden mit den Texturen des Spiels gezeichnet und bleibt scharf.',
     daynight: 'Tag und Nacht',

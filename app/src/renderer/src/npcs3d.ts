@@ -71,6 +71,8 @@ export class Npcs {
   private from = new THREE.Vector3(Infinity, 0, 0)
   private looked = 0
   private moved = 0
+  /** Whether they move as they stand, or stay as they are. */
+  moving = true
   moves = MOVES // changed by the trials (design/npc-models/idle-trial.js)
   private again = false // chosen again though the camera is still: the list changed, a model came, one is coming in
 
@@ -162,10 +164,10 @@ export class Npcs {
   /**
    * After step(), at each frame: those on the view move on, all of them: they cost the card the same moving or still.
    * drawn: whether the view is drawn at this frame anyway; one that is still waits for MOVES. True when somebody on the
-   * view moved, so that it must be drawn; never for a player who asked for less motion. The camera's matrices are up to date.
+   * view moved, so that it must be drawn; never with Animated NPCs off, nor for a player who asked Windows for less motion. The camera's matrices are up to date.
    */
   move(camera: THREE.Camera, now: number, drawn: boolean): boolean {
-    if ((!drawn && now - this.moved < this.moves) || still()) return false
+    if (!this.moving || (!drawn && now - this.moved < this.moves) || still()) return false
     const on = Math.min(now - this.moved, GOES_ON), view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     this.moved = now
     let any = false
