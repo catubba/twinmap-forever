@@ -40,10 +40,71 @@ const NEAR = 1 // cells from the last place within which a place with no way to 
 const BUILT_OVER: Record<number, [number, number, number, number, number]> = { 0: [-9160, -8255, 250, 1170, 10], 1: [1390, 2230, -4870, -3860, LEVEL] }
 const AREA = 25 // places to stand a floor over the character must lead to: the top of a tree or a lamp is an island
 const B64 = new Uint8Array(128)
-Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/').forEach((c, i) => (B64[c.charCodeAt(0)] = i))
+const SYMBOLS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+Array.from(SYMBOLS).forEach((c, i) => (B64[c.charCodeAt(0)] = i))
 
 /** A point of the world, in yards: north, then west. */
 export type Yards = [number, number]
+
+const symbolAt = (s: string, i: number): number => B64[s.charCodeAt(i)]!
+const inflated = (blocks: string[]): string => Buffer.concat(blocks.map((b) => inflateSync(Buffer.from(b, 'base64')))).toString('latin1')
+const PLAIN = /^[A-Za-z0-9+/]*$/
+
+/**
+ * The floors of a cluster of format 4 in the layout the reader below knows. From 1.61 Shortest Path Forever packs them
+ * by columns, under the same number of format: a ":" first, then the columns of the records of the floors, of the base
+ * cells and of the drops as bytes, the drops after a "|" (its tools/pack_nav_columns.py, whose restore_columns this
+ * follows). What comes after the drops is left as it is. Floors with no ":" are in the old layout already.
+ */
+export function plainFloors(s: string): string {
+  if (s[0] !== ':') return s
+  const byte = (i: number): number => s.charCodeAt(i)
+  const count = (i: number): number => (symbolAt(s, i) * 64 + symbolAt(s, i + 1)) * 64 + symbolAt(s, i + 2)
+  const text = (v: number, width: number): string => {
+    let out = ''
+    for (let shift = 6 * (width - 1); shift >= 0; shift -= 6) out += SYMBOLS[(v >> shift) & 63]
+    return out
+  }
+  const out: string[] = []
+  let pos = 1
+  for (const width of [4, 1]) { // the floors: what each is, its height against the one before in two bytes, its steps out; the base cells: their steps
+    const n = count(pos), at = pos + 3
+    out.push(s.slice(pos, at))
+    pos = at + n * width
+    for (let i = 0, z = 0; i < n; i++) {
+      const next = pos + (symbolAt(s, pos) < 63 ? 1 : 4) // its cell, a delta
+      out.push(s.slice(pos, next))
+      pos = next
+      if (width === 4) {
+        z = (z + byte(at + n + i) + 256 * byte(at + 2 * n + i)) % 4096
+        out.push(text(byte(at + i), 1), text(z, 2))
+      }
+      out.push(text(byte(at + n * (width - 1) + i), 2))
+    }
+  }
+  const end = s.indexOf('|', pos), n = count(end + 1), at = end + 4
+  out.push(s.slice(pos, end), s.slice(end + 1, at))
+  for (let i = 0, node = 0; i < n; i++) {
+    const column = (c: number): number => byte(at + n * c + i)
+    node = (node + column(0) + 256 * column(1) + 65536 * column(2)) % 262144
+    out.push(text(node, 3), text(column(3) >> 4, 1), text(column(3) & 15, 1), text(column(4), 1), text(column(5) + 256 * column(6), 2))
+  }
+  out.push(s.slice(at + n * 7))
+  return out.join('')
+}
+
+/**
+ * Whether the clusters of a grid are laid out as this app reads them. The number of the format does not say it all: 1.61
+ * changed the floors and kept the 4. The next change is not read wrong, the grid shipped with the app is used.
+ */
+// ponytail: of the floors only how they start is looked at; a layout that starts as one known and goes on otherwise is not seen.
+export function known(nav: NavData): boolean {
+  const plain = (['grid', 'height', 'terrain'] as const).every((field) => Object.values(nav.packed[field]).every((blocks) => PLAIN.test(inflated(blocks))))
+  return plain && Object.values(nav.packed.floor).every((blocks) => {
+    const s = inflated(blocks)
+    return s[0] === ':' ? PLAIN.test(s.slice(1, 4)) && s.includes('|') : PLAIN.test(s.slice(0, 3))
+  })
+}
 
 /** The folder of Shortest Path Forever in a game folder. */
 export const shortestPathFolder = (gameFolder: string): string => join(gameFolder, '_forever_', 'Interface', 'AddOns', 'ShortestPathForever')
@@ -70,7 +131,7 @@ export function readAddonNav(folder: string, map: number): NavData | null {
     }
     const data = (file: string): string => join(folder, 'Data', file)
     const version = /^## Version:\s*(\S+)/m.exec(readFileSync(join(folder, 'ShortestPathForever.toc'), 'utf8'))?.[1] ?? 'unknown'
-    return navFrom(JSON.stringify({
+    const nav = navFrom(JSON.stringify({
       map, from: `Shortest Path Forever ${version}, as installed`, source: head.split('\n').filter((line) => /-- (Generated|Source|Generator)/.test(line)).slice(0, 3).map((line) => line.replace(/^.*?-- /, '').trim()),
       cx0: num('cx0'), cy0: num('cy0'), nx: num('nx'), ny: num('ny'), cells: num('cells'), swim: num('swim'), zstep: num('zstep'), format: num('format'), steep: /\bsteep = true/.test(head),
       ...(/\bgraphFormat = /.test(head) && { graphFormat: num('graphFormat') }),
@@ -78,6 +139,7 @@ export function readAddonNav(folder: string, map: number): NavData | null {
       packed, roads: perCluster(data('RoadCells.lua'), 'RoadCells', map), roadEdges: perCluster(data('RoadEdges.lua'), 'RoadEdges', map),
       ...(/coverage symbol/.test(readFileSync(data('RoadCells.lua'), 'latin1').slice(0, 2000)) && { roadFormat: 'coverage', roadNodes: perCluster(data('RoadEdges.lua'), 'RoadNodeCoverage', map) }),
     }))
+    return nav && known(nav) ? nav : null
   } catch {
     return null
   }
@@ -236,9 +298,9 @@ export function walker(nav: NavData): Walker {
 
   const text = (field: NavField, k: number): string | null => {
     const blocks = nav.packed[field][k]
-    return blocks ? Buffer.concat(blocks.map((b) => inflateSync(Buffer.from(b, 'base64')))).toString('latin1') : null
+    return blocks ? inflated(blocks) : null
   }
-  const sym = (s: string, i: number): number => B64[s.charCodeAt(i)]!
+  const sym = symbolAt
   const num = (s: string, i: number, width: 2 | 3): number => (width === 2 ? sym(s, i) * 64 + sym(s, i + 1) : (sym(s, i) * 64 + sym(s, i + 1)) * 64 + sym(s, i + 2))
 
   // The node on a cell for a link's layer; -1 where there is none.
@@ -276,7 +338,7 @@ export function walker(nav: NavData): Walker {
   function unpack(k: number): Cluster | null {
     const grid = text('grid', k), heights = text('height', k)
     if (!grid || !heights) return null
-    const floors = text('floor', k)
+    const packed = text('floor', k), floors = packed && plainFloors(packed)
     const floorCount = floors ? countFloors(floors) : 0
     const val = new Uint8Array(N + floorCount), flags = new Uint8Array(N), z = new Float32Array(N + floorCount)
     const cellOf = new Int32Array(N + floorCount), first = new Int32Array(N).fill(-1), road = new Uint8Array(N + floorCount)

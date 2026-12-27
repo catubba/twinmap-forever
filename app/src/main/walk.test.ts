@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { deflateSync, inflateSync } from 'node:zlib'
 import { expect, test } from 'vitest'
 import { navFrom, NAV_FORMATS } from '../shared/nav-data'
 import { chunkAt, hostileGround } from '../shared/towns'
-import { gridOf, readAddonNav, shortestPathFolder, thin, walker, type Yards } from './walk'
+import { gridOf, known, plainFloors, readAddonNav, shortestPathFolder, thin, walker, type Yards } from './walk'
 
 const shipped = navFrom(readFileSync(join(__dirname, '..', '..', 'resources', 'nav', 'nav0.json'), 'utf8'))!
 // Elwynn Forest as the game's tables have it: a percent of its map to yards north and west.
@@ -110,8 +111,30 @@ test.skipIf(!INSTALLED || !existsSync(INSTALLED))('the grid in the folder of Sho
 // (format 4, as shipped) and from that of 1.41 (format 3, still read for a Shortest Path of before 1.4x installed).
 const format4 = navFrom(readFileSync(join(__dirname, 'nav0-format4.fixture.json'), 'utf8'))!
 const format3 = navFrom(readFileSync(join(__dirname, 'nav0-format3.fixture.json'), 'utf8'))!
+// The same clusters from 1.61.0-beta.1: still format 4, with the floors packed by columns.
+const columns = navFrom(readFileSync(join(__dirname, 'nav0-columns.fixture.json'), 'utf8'))!
+const floorsOf = (nav: typeof shipped): string[] => Object.values(nav.packed.floor).map((blocks) => Buffer.concat(blocks.map((b) => inflateSync(Buffer.from(b, 'base64')))).toString('latin1'))
+const withFloors = (nav: typeof shipped, change: (s: string) => string): typeof shipped => ({ ...nav, packed: { ...nav.packed, floor: Object.fromEntries(Object.keys(nav.packed.floor).map((k, i) => [k, [deflateSync(Buffer.from(change(floorsOf(nav)[i]!), 'latin1')).toString('base64')]])) } })
 
-test.each([[3, format3], [4, format4]])('a grid of format %i is read: the way from Goldshire to the abbey is the one Shortest Path walks', (format, nav) => {
+test('floors packed by columns are put back in the layout of before, and those already in it are left alone', () => {
+  const packed = floorsOf(columns).filter((s) => s[0] === ':')
+  expect(packed.length).toBeGreaterThan(5)
+  for (const s of packed) expect(plainFloors(s).slice(0, 60)).toMatch(/^[A-Za-z0-9+/]+$/)
+  expect(floorsOf(shipped).every((s) => plainFloors(s) === s)).toBe(true)
+  // The ways are those of the grid shipped, but for what the new bake moved.
+  for (const [a, b] of [[GOLDSHIRE, NORTHSHIRE], [[-9600, -200], [-8800, 700]], [[-9740, 120], [-9828, 124]]] as [Yards, Yards][]) {
+    const there = walker(shipped)(a, b)!.yards
+    expect(Math.abs(walker(columns)(a, b)!.yards - there)).toBeLessThan(there * 0.02)
+  }
+})
+
+test('a grid laid out in a way this app does not know is refused, whatever the number of its format', () => {
+  for (const nav of [format3, format4, columns]) expect(known(nav)).toBe(true)
+  expect(known(withFloors(columns, (s) => ';' + s.slice(1)))).toBe(false)
+  expect(known(withFloors(format4, (s) => '\x01' + s))).toBe(false)
+})
+
+test.each([[3, format3], [4, format4], [4, columns]])('a grid of format %i is read: the way from Goldshire to the abbey is the one Shortest Path walks', (format, nav) => {
   expect(nav.format).toBe(format)
   const find = walker(nav)
   // Shortest Path 1.48.1 walks it in 633 yards (WalkPath, design/route-planner.md, M24-F1).
@@ -164,7 +187,7 @@ test('Stormwind is walked into by its gate, and the Dun Algaz road through its t
   expect(find(NORTHSHIRE, GOLDSHIRE)!.yards).toBeLessThan(740) // Shortest Path finds 580 to 700, smoothed
 })
 
-test.each([['shipped', shipped], ['of format 3', format3]])('a character followed through Fargodeep Mine is told the floor it stands on, under the hill (grid %s)', (_name, nav) => {
+test.each([['shipped', shipped], ['of format 3', format3], ['with floors by columns', columns]])('a character followed through Fargodeep Mine is told the floor it stands on, under the hill (grid %s)', (_name, nav) => {
   // Walks taken step by step over the grid, so the height stood at is known; the tracker gets every second point, and
   // whether it is indoors as the game tells it: under a roof, here a place to stand well over the one stood on.
   const find = walker(nav)

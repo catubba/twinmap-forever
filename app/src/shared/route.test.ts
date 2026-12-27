@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { GameMap } from './maps'
-import { addStop, advance, bandOf, followed, gameRouteFrom, inWalkOrder, MAX_STOPS, moveStop, noRoute, removeStop, routeFrom, routeLegs, routeNews, stopAt, type Route, type Stop } from './route'
+import { addStop, advance, bandOf, followed, gameRouteFrom, inWalkOrder, legsBetween, MAX_STOPS, moveStop, noRoute, removeStop, routeFrom, routeLegs, routeNews, stopAt, type Route, type Stop } from './route'
 
 const stop = (name: string, x: number, y = 0, continent: 0 | 1 = 0): Stop => ({ name, continent, at: { x, y }, pin: { m: 1432, x: 10, y: 20 } })
 const five = (): Route => ['a', 'b', 'c', 'd', 'e'].reduce((route, name, i) => addStop(route, stop(name, i)), noRoute())
@@ -109,6 +109,13 @@ test('the legs still to walk start at the last stop done, or at the next where t
   expect(names({ ...five(), next: 5 }, false)).toEqual([])
   const over = [stop('a', 0), stop('b', 1), stop('c', 0, 0, 1), stop('d', 1, 0, 1)].reduce(addStop, noRoute())
   expect(names(over, false)).toEqual(['a-b', 'c-d'])
+})
+
+test('the legs between the steps of a guide: none of a single step, none across the sea', () => {
+  expect(legsBetween([])).toEqual([])
+  expect(legsBetween([{ continent: 0 }])).toEqual([])
+  const [a, b, c, d] = [{ continent: 0, n: 1 }, { continent: 0, n: 2 }, { continent: 1, n: 3 }, { continent: 0, n: 4 }] as const
+  expect(legsBetween<{ continent: 0 | 1; n: number }>([a, b, c, d])).toEqual([[a, b]])
 })
 
 test('a loop starts over after its last stop, and a game that had it is to have it again', () => {

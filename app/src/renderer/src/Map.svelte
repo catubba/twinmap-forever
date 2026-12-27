@@ -56,7 +56,7 @@
   import Glyph from './Glyph.svelte'
   import { drop, gone, still } from './motion'
   import PointLabel from './PointLabel.svelte'
-  import { ARRIVE, noRoute, routeLegs, stopAt, type Route, type Stop } from '../../shared/route'
+  import { ARRIVE, legsBetween, noRoute, routeLegs, stopAt, type Route, type Stop } from '../../shared/route'
   import { gatherLoop, LOOP_MINUTES, loopSpeed } from '../../shared/gather-loop'
   import type { GuideMark, GuidePlace, GuideTarget } from '../../shared/guide'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
@@ -2676,11 +2676,18 @@
   // The route: a white line through its stops on this continent, along the way on foot from each to the next, and a disc
   // on each. A stop done is a dull disc with no number; the last has a ring more. While the journey's gold line leads to
   // the next stop, the white one starts there (routeLegs). A click on a disc opens its label.
-  const goldLeads = $derived.by(() => {
-    const stop = route.stops[route.next]
-    return !!stop && !!journeyGoal && journeyGoal.continent === stop.continent && Math.hypot(journeyGoal.at.x - stop.at.x, journeyGoal.at.y - stop.at.y) * YARDS_PER_UNIT < ARRIVE
-  })
-  const legs = $derived(routeLegs(route, goldLeads))
+  type End = Pick<Stop, 'continent' | 'at'>
+  // Whether that gold line leads to a place; a journey neither told leg by leg nor all on foot has no line.
+  const goldTo = (end: End | null | undefined): boolean =>
+    !!end && !!journeyGoal && (!!ahead || journeyGoal.walked) && journeyGoal.continent === end.continent && Math.hypot(journeyGoal.at.x - end.at.x, journeyGoal.at.y - end.at.y) * YARDS_PER_UNIT < ARRIVE
+  const legs = $derived(routeLegs(route, goldTo(route.stops[route.next])))
+  // The steps of the guide on the map (below), and the legs from each to the next: their ways are found with the route's.
+  const guideEnd = (p: GuidePlace): End | null => {
+    const zone = maps.find((m) => m.id === p.m)
+    return zone?.rect && zone.continent !== null ? { continent: zone.continent, at: unitsOfPlace(zone.rect, p.x, p.y) } : null
+  }
+  const guideSteps = $derived(guidePlaces.flatMap((s) => ((end) => (end ? [{ ...s, ...end }] : []))(guideEnd(s.at))))
+  const guideLegs = $derived(legsBetween(guideSteps))
   // The way of each leg, by its ends: asked one at a time, so that the journey's own is not kept waiting; null where there
   // is none. Asked again when the maps are read again: another game folder has another grid.
   let legWalks = $state.raw<Record<string, Point[] | null>>({})
@@ -2689,9 +2696,9 @@
     void maps
     legWalks = {}
   })
-  const legKey = ([a, b]: [Stop, Stop]): string => `${side} ${a.continent} ${a.at.x} ${a.at.y} ${b.at.x} ${b.at.y}`
+  const legKey = ([a, b]: [End, End]): string => `${side} ${a.continent} ${a.at.x} ${a.at.y} ${b.at.x} ${b.at.y}`
   $effect(() => {
-    const kept = legWalks, leg = layers.route ? legs.find((l) => kept[legKey(l)] === undefined) : undefined
+    const kept = legWalks, leg = [...(layers.route ? legs : []), ...(layers.guideline ? guideLegs : [])].find((l) => kept[legKey(l)] === undefined)
     if (!leg || legAsking) return
     legAsking = true
     const key = legKey(leg), [a, b] = leg
@@ -2700,14 +2707,15 @@
       legWalks = { ...legWalks, [key]: path?.points ?? null }
     })
   })
+  // The lines of legs on the continent shown. A leg still asked is not drawn yet; one with no way on foot is a straight line.
+  const legLines = (some: [End, End][]): L.LatLng[][] => some.flatMap((leg) => {
+    const way = leg[0].continent === continent ? legWalks[legKey(leg)] : undefined
+    return way === undefined ? [] : [(way ?? leg.map((end) => end.at)).map(at)]
+  })
   const routeLayer = L.layerGroup()
   $effect(() => {
     routeLayer.clearLayers()
-    // A leg still asked is not drawn yet; one with no way on foot is a straight line.
-    const line = legs.flatMap((leg) => {
-      const way = leg[0].continent === continent ? legWalks[legKey(leg)] : undefined
-      return way === undefined ? [] : [(way ?? leg.map((stop) => stop.at)).map(at)]
-    })
+    const line = legLines(legs)
     route.stops.forEach((stop, i) => {
       if (stop.continent !== continent) return
       // Of a loop, which goes round and round over the pins of what is gathered: small discs, and the number of the next one only.
@@ -2728,33 +2736,45 @@
 
   // The guide of another addon (M14, as the preview of M14-F2): its current step and the three after it that have a
   // place, each on a blue disc with its number, the current one bigger and ringed in ivory; a blue line from the character
-  // to the current step, dotted and lighter on through the next ones. With no step placed, where the addon's arrow points:
-  // a disc with no number, and the line to it. The areas of the objectives are the Quests layer's.
+  // to the current step, dotted and lighter on through the next ones, both along the way on foot. With no step placed,
+  // where the addon's arrow points: a disc with no number, and the line to it. While the journey's gold line leads to that
+  // same place there is no blue one. The areas of the objectives are the Quests layer's.
+  const guideAim = $derived(guideSteps.length || !guideTarget ? null : guideEnd(guideTarget))
+  const guideTo = $derived(guideSteps.find((s) => s.current) ?? guideAim)
+  // The way from the character to it, found as the journey's: again when the character leaves it.
+  let guideWalk = $state.raw<{ key: string; points: Point[] } | null>(null)
+  let guideAsking = false, guideAskedAt = 0
+  $effect(() => {
+    const to = layers.guideline && !goldTo(guideTo) ? guideTo : null
+    if (!to || !me || me.continent !== to.continent) return void (guideWalk = null)
+    const key = `${to.continent} ${to.at.x} ${to.at.y}`, from = me.units
+    if (guideWalk?.key === key && restOf(guideWalk.points, from).off <= OFF_THE_WAY) return
+    if (guideAsking || Date.now() - guideAskedAt < ASK_EVERY) return
+    guideAsking = true
+    guideAskedAt = Date.now()
+    void window.twinmap.walk({ continent: to.continent, from: { ...from }, to: { ...to.at }, fromZ: floorAt ?? undefined, side: side as 'A' | 'H' }).then((path) => {
+      guideAsking = false
+      guideWalk = { key, points: path?.points ?? [from, to.at] }
+    })
+  })
   const guideLayer = L.layerGroup()
   $effect(() => {
     guideLayer.clearLayers()
-    const placed = (p: GuidePlace): L.LatLng | null => {
-      const zone = maps.find((m) => m.id === p.m)
-      return zone?.rect && zone.continent === continent ? at(unitsOfPlace(zone.rect, p.x, p.y)) : null
-    }
-    const steps = guidePlaces.flatMap((s) => ((ll) => (ll ? [{ ...s, ll }] : []))(placed(s.at)))
-    const target = steps.length || !guideTarget ? null : placed(guideTarget)
-    const first = steps.find((s) => s.current)?.ll ?? target
-    const here = me && me.continent === continent ? at(me.units) : null
+    const steps = guideSteps.filter((s) => s.continent === continent)
     const line = (points: L.LatLng[], colour: string, dotted: boolean): void => {
       for (const [color, weight] of [[COLOURS.edge, 7], [colour, 4]] as const) L.polyline(points, { color, weight, interactive: false, lineCap: 'round', ...(dotted && { dashArray: '0.1 10' }) }).addTo(guideLayer)
     }
     // Its lines have a filter of their own: without them the discs still say where the steps are.
-    if (layers.guideline && here && first) line([here, first], COLOURS.guide, false)
-    if (layers.guideline && steps.length > 1) line(steps.map((s) => s.ll), COLOURS.guideAhead, true)
+    if (layers.guideline && guideWalk && me?.continent === continent) line(restOf(guideWalk.points, me.units).rest.map(at), COLOURS.guide, false)
+    if (layers.guideline) for (const leg of legLines(guideLegs)) line(leg, COLOURS.guideAhead, true)
     for (const s of [...steps].reverse()) {
       const size = s.current ? 26 : 21
-      L.marker(s.ll, { keyboard: false, zIndexOffset: s.current ? 660 : 650, icon: L.divIcon({ className: `guide-step${s.current ? ' now' : ''}`, iconSize: [size, size], html: `<b>${s.n}</b>` }) })
+      L.marker(at(s.at), { keyboard: false, zIndexOffset: s.current ? 660 : 650, icon: L.divIcon({ className: `guide-step${s.current ? ' now' : ''}`, iconSize: [size, size], html: `<b>${s.n}</b>` }) })
         .bindTooltip(Object.assign(document.createElement('span'), { textContent: t('app.guide.mapStep', { n: s.n, title: s.title }) }), { direction: 'top', offset: [0, -size / 2], className: 'tip' })
         .addTo(guideLayer)
     }
-    if (target && guideTarget) {
-      L.marker(target, { keyboard: false, zIndexOffset: 660, icon: L.divIcon({ className: 'guide-step now aim', iconSize: [26, 26], html: '<i></i>' }) })
+    if (guideAim?.continent === continent && guideTarget) {
+      L.marker(at(guideAim.at), { keyboard: false, zIndexOffset: 660, icon: L.divIcon({ className: 'guide-step now aim', iconSize: [26, 26], html: '<i></i>' }) })
         .bindTooltip(Object.assign(document.createElement('span'), { textContent: guideTarget.label ?? t('app.guide.target', { source: guideTarget.source }) }), { direction: 'top', offset: [0, -13], className: 'tip' })
         .addTo(guideLayer)
     }
