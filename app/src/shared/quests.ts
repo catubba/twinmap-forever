@@ -46,6 +46,8 @@ export interface QuestPin {
   kind?: ObjectiveKind
   /** Who or what is there; the quest's own name for a place where something is to be done. */
   name: string
+  /** The NPC who gives the quests or takes them back, by its number: how it looks and stands in the 3D view (npc-stand.ts). */
+  who?: number
   /** The quests it is there for. */
   quests: string[]
   /** What each of them gives, by its line in quests: missing where nothing is known. */
