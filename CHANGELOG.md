@@ -2,6 +2,31 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.14.0 - 2026-12-27
+
+### New
+
+- **What a boss drops.** Click a boss on the map of a dungeon or a raid, and a panel lists what it drops, its own items first, with the chance where one is known. In raids whose bosses are not on the map, such as Molten Core, click their names. The search finds what bosses drop too. The bosses of The Barrow Deeps and some of Hyjal Summit have no known loot yet.
+- **Items you want from dungeons.** The + beside an item in that panel puts it on your Shopping list, in the new group From dungeons, with its boss and its dungeon. A click on the boss opens the dungeon there. What you already have moves to Ready.
+- **Gathering loops.** In Filters > Resources, open the arrow beside Ore or Herbs: at the foot of the list, choose 5, 10 or 15 minutes and click Make the loop. Twinmap draws a loop through the kinds you ticked, in the zone in the middle of the map. You follow it as any route, in the game too, and it starts over until you press Clear. It passes where ore and herbs may be, not where they are now.
+- **Items you never had.** Their popup said little more than the name. Now it has damage, armour, stats and the level they ask for, worked out from your own game files. With the game open, the addon asks for the game's own tooltip, which takes their place. Nobody has tried this last part in the real game yet: if something looks wrong, tell us with Feedback.
+- **Turn off the line of your guide.** Filters > You now has Guide line. Untick it, and the blue line to the steps of your guide leaves the map. The numbered steps stay.
+
+### Changed
+
+- **Filters on the game's picture.** Sharpening filters, such as NVIDIA game filters and ReShade, can keep Twinmap from reading the addon's strip. When that happens the addon now adds a still gray line beside it, 2 pixels in all instead of 1, and tells you once. You can remove it in the game, in Options > AddOns > Twinmap Forever > Strip. Windows only, and tried only on simulated pictures so far: if the link is still lost, turn the filter off and tell us with Feedback.
+- **Chinese auction houses.** A scan stopped before its end was thrown away. Now the prices it read count, and the Auction House shows when each of them was read.
+- **Removing a pin.** Rest the pointer on a pin and it says that a click renames or removes it. The right button opens its label too.
+- **Your workspaces are safer.** Deleting or resetting a workspace, or restoring the default ones, asks first in a window that says what is lost.
+- **Your arrow in dungeons.** Twinmap finds your place more often in small rooms, where the dots of your party cover half of what the minimap shows, such as the huts of Scarlet Monastery and the buildings of Stratholme.
+- **Fishing and trainers.** Players who share data found 20 more fishing pools, 18 of them in Riverglades. The panel of Valgar Highforge, a paladin trainer in Ironforge, is no longer empty.
+- **When the link is lost.** Twinmap says so when the top left corner of the game window, where the addon's strip starts, is off your screens, and what to do. On Linux, the log you can send with Feedback now says what Twinmap sees of the game.
+
+### Fixed
+
+- **The map goes back to your character.** With a label, Filters or another menu open on the map, it never did. Now it goes back all the same, and they stay open.
+- **Panels of other addons.** If another program held a file of the game just as Twinmap started, they stayed on "Waiting for" until you opened Twinmap again. They no longer do.
+
 ## 1.13.0 - 2026-12-24
 
 ### New

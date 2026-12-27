@@ -19,6 +19,18 @@ export default {
     mine: { one: '{class}, {count} Beruf', other: '{class}, {count} Berufe' },
     parts: { classes: 'Klassen', professions: 'Berufe', rest: 'Sonstige' },
     weaponMasters: 'Waffenmeister',
+    loop: {
+      title: 'Rundweg: {zone}',
+      minutes: '{count} Min.',
+      make: 'Rundweg erstellen',
+      replace: 'Route ersetzen',
+      making: 'Rundweg wird erstellt',
+      places: { one: '{count} Ort angezeigt', other: '{count} Orte angezeigt' },
+      none: 'Keine der angezeigten Arten kommt hier vor',
+      passedMounted: 'Führt an {passed} von {places} Orten vorbei, {minutes} Min. beritten',
+      passedOnFoot: 'Führt an {passed} von {places} Orten vorbei, {minutes} Min. zu Fuß',
+      noWay: 'Hier ist zu Fuß kein Rundweg möglich',
+    },
     groups: {
       you: 'Ihr',
       quests: 'Quests',
@@ -152,6 +164,9 @@ export default {
     veinMay: 'Oder stattdessen:',
     hearth: 'Ruhestein: {inn}',
     followed: '{name}, im Spiel verfolgt',
+    howSaved: 'Klicken zum Umbenennen oder Entfernen',
+    howRemove: 'Klicken zum Entfernen',
+    howFollowed: 'Klicken, um sie zu speichern oder ihr nicht mehr zu folgen',
     journey: '{name}, Ziel der Reise im Spiel',
     quest: {
       available: 'Verfügbare Quest',

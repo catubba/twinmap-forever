@@ -23,6 +23,10 @@ export interface Route {
   sent: boolean
   /** When it was sent: the game tells its place on the route under this number. */
   t?: number
+  /** A gathering loop (gather-loop.ts): after the last stop comes the first again, until the player clears it. */
+  loop?: true
+  /** The game had the loop to its end: it is to be sent once more, for the next round. The addon only knows routes that end. */
+  again?: true
 }
 
 export const MAX_STOPS = 30
@@ -47,9 +51,10 @@ export function routeFrom(saved: string | null): Route {
     const read = JSON.parse(saved ?? '') as Partial<Route> | null
     if (!read || !Array.isArray(read.stops)) return noRoute()
     const stops = read.stops.map(stopFrom).filter((s): s is Stop => s !== null).slice(0, MAX_STOPS)
-    const next = number(read.next) ? Math.max(0, Math.min(Math.floor(read.next), stops.length)) : 0
+    const loop = read.loop === true && stops.length > 1
+    const next = number(read.next) ? Math.max(0, Math.min(Math.floor(read.next), stops.length - +loop)) : 0
     const sent = read.sent === true && number(read.t)
-    return stops.length ? { stops, next, sent, ...(sent ? { t: read.t } : {}) } : noRoute()
+    return stops.length ? { stops, next, sent, ...(sent ? { t: read.t } : {}), ...(loop && { loop }), ...(loop && !sent && read.again === true && { again: true }) } : noRoute()
   } catch {
     return noRoute()
   }
@@ -57,10 +62,11 @@ export function routeFrom(saved: string | null): Route {
 
 /**
  * The legs of the route still to walk, each from a stop to the next on the same continent: from the last stop done, or
- * from the next one when another line already leads there (led).
+ * from the next one when another line already leads there (led). A loop shows whole, all the way round.
  */
 export function routeLegs(route: Route, led: boolean): [Stop, Stop][] {
-  const ahead = route.stops.slice(Math.max(0, led ? route.next : route.next - 1))
+  const circle = route.loop ? [...route.stops.slice(route.next), ...route.stops.slice(0, route.next)] : []
+  const ahead = route.loop ? (led ? circle : [circle.at(-1)!, ...circle]) : route.stops.slice(Math.max(0, led ? route.next : route.next - 1))
   return ahead.slice(1).flatMap((stop, i): [Stop, Stop][] => (ahead[i]!.continent === stop.continent ? [[ahead[i]!, stop]] : []))
 }
 
@@ -71,7 +77,7 @@ export const stopAt = (route: Route, continent: Continent, at: Point): number =>
 export function addStop(route: Route, stop: Stop): Route {
   if (route.next >= route.stops.length) return { stops: [stop], next: 0, sent: false }
   if (route.stops.length >= MAX_STOPS || stopAt(route, stop.continent, stop.at) >= 0) return route
-  return { stops: [...route.stops, stop], next: route.next, sent: false }
+  return { stops: [...route.stops, stop], next: route.next, sent: false, ...(route.loop && { loop: true }) }
 }
 
 /**
@@ -96,7 +102,9 @@ export async function inWalkOrder(me: { continent: Continent; at: Point } | null
 export function removeStop(route: Route, index: number): Route {
   if (!route.stops[index]) return route
   const stops = route.stops.filter((_, i) => i !== index)
-  return stops.length ? { stops, next: index < route.next ? route.next - 1 : route.next, sent: false } : noRoute()
+  if (!stops.length) return noRoute()
+  const loop = route.loop && stops.length > 1, next = index < route.next ? route.next - 1 : route.next
+  return { stops, next: loop ? next % stops.length : next, sent: false, ...(loop && { loop }) }
 }
 
 /** A stop still to walk, moved among the others still to walk. */
@@ -104,11 +112,13 @@ export function moveStop(route: Route, from: number, to: number): Route {
   if (from === to || Math.min(from, to) < route.next || Math.max(from, to) >= route.stops.length) return route
   const stops = [...route.stops]
   stops.splice(to, 0, ...stops.splice(from, 1))
-  return { stops, next: route.next, sent: false }
+  return { stops, next: route.next, sent: false, ...(route.loop && { loop: true }) }
 }
 
+/** A loop walked to its end starts over: a game that had it is to have it anew. */
+const anew = ({ stops, sent, loop }: Route): Route => ({ stops, next: 0, sent: false, loop, ...(sent && { again: true }) })
 /** On to the stop after: the one ahead is skipped, or was reached. The game still has the same route. */
-export const advance = (route: Route): Route => (route.next < route.stops.length ? { ...route, next: route.next + 1 } : route)
+export const advance = (route: Route): Route => (route.next >= route.stops.length ? route : route.loop && route.next === route.stops.length - 1 ? anew(route) : { ...route, next: route.next + 1 })
 
 /** A route as it goes to the game: every stop on a zone map, with how near counts as there, in percent of that map. */
 export interface RouteNews {
@@ -143,7 +153,7 @@ export function gameRouteFrom(section: unknown): { t: number; at: number; of: nu
 /** The route moved on to where the game is on it. Only forwards, and only when the game has this very route. */
 export function followed(route: Route, game: { t: number; at: number } | null): Route {
   const there = game && route.sent && game.t === route.t ? Math.min(game.at - 1, route.stops.length) : 0
-  return there > route.next ? { ...route, next: there } : route
+  return there <= route.next ? route : route.loop && there >= route.stops.length ? anew(route) : { ...route, next: there }
 }
 
 /** What the band of the next stop shows. */

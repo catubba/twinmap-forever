@@ -2,6 +2,7 @@
 // sends it to api.twinmap.app/auction. Read and checked here for the Worker that takes it (server/src/index.ts) and for
 // the Action that makes the prices of it (cn.ts). Nothing of Node is used: the Worker has none.
 //   {"scan":1,"v":"1.12.0","at":seconds,"region":"CN","rs":"普通","side":"A","items":"6567 0:100,3 12718:250,2;2589 0:12,400"}
+// "scan":2 is one stopped before its end: only the prices it has are of its time, and the rest of the house is as it was.
 import type { Listing } from './prices.ts'
 
 export const LARGEST_SCAN = 1_000_000 // characters: LARGEST of Auction.lua, which keeps no more for all the houses together
@@ -33,7 +34,7 @@ const ITEM = /^[1-9]\d{0,6}(?: (?:0|[1-9]\d{0,6}):[1-9]\d{0,10},[1-9]\d{0,8})+$/
 export type NotAScan = 'form' | 'region' | 'time' | 'house' | 'items' | 'few'
 
 /** A scan with every part of it checked, or what is wrong with it. The items stay as text: the Worker has 10 ms for a request, and making a listing of 32,000 kinds takes more. */
-export function scanFrom(text: string, now: number): { house: number; at: number; items: string } | NotAScan {
+export function scanFrom(text: string, now: number): { house: number; at: number; items: string; part?: true } | NotAScan {
   let read: unknown
   try {
     read = JSON.parse(text)
@@ -42,18 +43,18 @@ export function scanFrom(text: string, now: number): { house: number; at: number
   }
   if (typeof read !== 'object' || read === null || Array.isArray(read)) return 'form'
   const { scan, v, at, region, rs, side, items, ...more } = read as Record<string, unknown>
-  if (scan !== 1 || Object.keys(more).length > 0 || typeof v !== 'string' || !/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v)) return 'form'
+  if ((scan !== 1 && scan !== 2) || Object.keys(more).length > 0 || typeof v !== 'string' || !/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v)) return 'form'
   if (region !== 'CN') return 'region'
   if (!Number.isInteger(at) || (at as number) > now / 1000 + AHEAD || (at as number) < now / 1000 - OLDEST) return 'time'
   const house = houseOf(rs, side)
   if (!house) return 'house'
   if (typeof items !== 'string' || !items.split(';').every((item) => ITEM.test(item))) return 'items'
   if (items.split(',').length <= FEWEST) return 'few'
-  return { house, at: at as number, items }
+  return { house, at: at as number, items, ...(scan === 2 ? { part: true as const } : {}) }
 }
 
-/** Where a scan waits for the Action. Made of two numbers: nothing the sender wrote is in it. */
-export const waitingKey = (house: number, at: number): string => `prices/cn/${house}/scans/${at}.json`
+/** Where a scan waits for the Action, and whether it was stopped before its end. Made of two numbers: nothing the sender wrote is in it. */
+export const waitingKey = (house: number, at: number, part = false): string => `prices/cn/${house}/scans/${at}${part ? '-part' : ''}.json`
 
 /** The items of a scan as a listing: of each kind the lowest price, and all that is on sale at it. null when a kind is there twice. */
 export function listingOfScan(items: string): Listing | null {

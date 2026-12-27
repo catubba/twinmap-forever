@@ -19,6 +19,18 @@ export default {
     mine: { one: '{class}, {count} métier', many: '{class}, {count} métiers', other: '{class}, {count} métiers' },
     parts: { classes: 'Classes', professions: 'Métiers', rest: 'Autres' },
     weaponMasters: 'Maîtres d’armes',
+    loop: {
+      title: 'Boucle : {zone}',
+      minutes: '{count} min',
+      make: 'Créer la boucle',
+      replace: 'Remplacer l’itinéraire',
+      making: 'Création de la boucle',
+      places: { one: '{count} emplacement affiché', many: '{count} emplacements affichés', other: '{count} emplacements affichés' },
+      none: 'Aucun des types affichés ici',
+      passedMounted: 'Passe par {passed} emplacements sur {places}, {minutes} min en monture',
+      passedOnFoot: 'Passe par {passed} emplacements sur {places}, {minutes} min à pied',
+      noWay: 'Aucune boucle possible à pied ici',
+    },
     groups: {
       you: 'Vous',
       quests: 'Quêtes',
@@ -152,6 +164,9 @@ export default {
     hearth: 'Pierre de foyer : {inn}',
     // "suivi": a pin (repère) is masculine.
     followed: '{name}, suivi en jeu',
+    howSaved: 'Cliquez pour renommer ou supprimer',
+    howRemove: 'Cliquez pour supprimer',
+    howFollowed: 'Cliquez pour enregistrer ou ne plus suivre',
     journey: '{name}, destination du trajet en jeu',
     quest: {
       available: 'Quête disponible',

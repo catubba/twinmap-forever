@@ -19,6 +19,18 @@ export default {
     mine: { other: '{class}, 전문 기술 {count}개' },
     parts: { classes: '직업', professions: '전문 기술', rest: '기타' },
     weaponMasters: '무기 전문가',
+    loop: {
+      title: '순환 경로: {zone}',
+      minutes: '{count}분',
+      make: '순환 경로 만들기',
+      replace: '현재 경로 바꾸기',
+      making: '순환 경로를 만드는 중',
+      places: { other: '{count}곳 표시 중' },
+      none: '표시한 종류가 이 지역에 없음',
+      passedMounted: '{places}곳 중 {passed}곳 통과, {minutes}분 (탈것)',
+      passedOnFoot: '{places}곳 중 {passed}곳 통과, {minutes}분 (도보)',
+      noWay: '이곳에는 걸어서 도는 경로가 없음',
+    },
     groups: {
       // The character, never "당신" or "나".
       you: '캐릭터',
@@ -157,6 +169,9 @@ export default {
     veinMay: '대신 나올 수 있는 광물:',
     hearth: '귀환석: {inn}',
     followed: '{name}, 게임에서 추적 중',
+    howSaved: '클릭하면 이름을 바꾸거나 삭제할 수 있습니다',
+    howRemove: '클릭하면 삭제할 수 있습니다',
+    howFollowed: '클릭하면 저장하거나 추적을 중지할 수 있습니다',
     journey: '{name}, 게임 속 이동 경로',
     quest: {
       available: '수락 가능한 퀘스트',

@@ -201,6 +201,14 @@ export default {
 
   // The Chinese servers (M30), whose prices come from the players' scans.
   scans: {
+    // On top, after the age of the last whole scan: how many prices scans stopped before their end have read since. {count}: how many; {time}: an hour, 15:05, or a day and an hour.
+    newer: '{count} prices newer, up to {time}',
+    // On the page of an item, before the age of its price. {time}: as above.
+    readAt: 'Read at {time}',
+    // A column of the list: the age of each price. Short.
+    read: 'Read',
+    // Over the list, while no scan has read the whole house.
+    part: 'Only part of this house has been read so far.',
     // On hover over the typical price.
     typicalTip: 'The median of the lowest prices in the scans of the last 24 hours, one an hour at most. Empty with fewer than 4.',
     // Under the list of items.

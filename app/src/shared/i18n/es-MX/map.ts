@@ -19,6 +19,18 @@ export default {
     mine: { one: '{class}, {count} profesión', many: '{class}, {count} profesiones', other: '{class}, {count} profesiones' },
     parts: { classes: 'Clases', professions: 'Profesiones', rest: 'Otros' },
     weaponMasters: 'Maestros de armas',
+    loop: {
+      title: 'Circuito: {zone}',
+      minutes: '{count} min',
+      make: 'Crear el circuito',
+      replace: 'Reemplazar la ruta',
+      making: 'Creando el circuito',
+      places: { one: '{count} lugar mostrado', many: '{count} lugares mostrados', other: '{count} lugares mostrados' },
+      none: 'Aquí no hay ninguno de los tipos mostrados',
+      passedMounted: 'Pasa por {passed} de {places} lugares, {minutes} min en montura',
+      passedOnFoot: 'Pasa por {passed} de {places} lugares, {minutes} min a pie',
+      noWay: 'Aquí no hay ningún circuito posible a pie',
+    },
     groups: {
       you: 'Tú',
       quests: 'Misiones',
@@ -151,6 +163,9 @@ export default {
     hearth: 'Piedra de hogar: {inn}',
     // "seguido": a pin (marcador) is masculine.
     followed: '{name}, seguido en el juego',
+    howSaved: 'Haz clic para cambiarle el nombre o quitarlo',
+    howRemove: 'Haz clic para quitar',
+    howFollowed: 'Haz clic para guardarlo o dejar de seguirlo',
     journey: '{name}, destino del trayecto en el juego',
     quest: {
       available: 'Misión disponible',

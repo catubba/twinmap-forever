@@ -79,12 +79,12 @@ const get = (addon, code) => addon.lua(`return tostring(${code})`);
 const asked = (addon) => get(addon, 'table.concat(SENT_ALL, " ")').split(' ').filter(Boolean);
 const later = (addon, minutes) => addon.lua(`GAME.serverOffset = GAME.serverOffset + ${minutes * 60}`); // by the server's clock, with no frame drawn
 
-// The scans in the file the game writes, read the way the app reads the sessions of the log: by house.
+// The scans in the file the game writes, read the way the app reads the sessions of the log: by house, "part " before it for those stopped before their end.
 function scansIn(file) {
   const out = {};
   for (const [, quoted] of file.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
     const text = quoted.replace(/\\(.)/g, '$1');
-    if (!text.startsWith('{"scan":1,')) continue;
+    if (!/^{"scan":[12],/.test(text)) continue;
     const scan = JSON.parse(text), prices = new Map();
     for (const item of scan.items.split(';')) {
       const [id, ...kinds] = item.split(' ');
@@ -93,7 +93,7 @@ function scansIn(file) {
         prices.set(bonus ? `${id}:${bonus}` : id, [price, count]);
       }
     }
-    out[`${scan.side} ${scan.rs}`] = { ...scan, prices };
+    out[`${scan.scan === 2 ? 'part ' : ''}${scan.side} ${scan.rs}`] = { ...scan, prices };
   }
   return out;
 }
@@ -141,7 +141,7 @@ test('a kind has the bonus of the prices of the server, an item with bonuses of 
   assert.deepEqual(Object.fromEntries(scans(addon)['A 普通'].prices), want);
 });
 
-test('a search of the player goes first: the scan stops, keeps what was there, says so, and starts again at the next opening', () => {
+test('a search of the player goes first: the scan stops, keeps what was there and what it had read, says so, and starts again at the next opening', () => {
   const addon = world();
   open(addon);
   addon.run(6);
@@ -160,16 +160,21 @@ test('a search of the player goes first: the scan stops, keeps what was there, s
   assert.equal(get(addon, 'LIST'), 'search'); // and the list shows the player's
   assert.equal(addon.printed(), 'Twinmap: your search stopped the reading. It starts again the next time you open the auction house.');
   assert.deepEqual(scans(addon)['A 普通'], first);
-  // A scan stopped does not start the 15 minutes.
+  const part = scans(addon)['part A 普通'];
+  assert.ok(part.at > first.at && part.prices.size >= 1000 && part.prices.size < 5000, String(part.prices.size));
+  assert.deepEqual(part.prices.get('1000'), [100001 - 50, 1]);
+  assert.ok(!part.prices.has('1'), 'nothing of the search of the player');
+  // A scan stopped does not start the 15 minutes, and a whole one takes its place.
   close(addon);
   open(addon);
   addon.run(6);
   const second = scans(addon)['A 普通'];
   assert.ok(second.at > first.at);
   assert.deepEqual(second.prices.get('1000'), [100001 - 50, 1]);
+  assert.deepEqual(Object.keys(scans(addon)), ['A 普通']);
 });
 
-test('the house closed halfway, a page never answered: the scan of before stays', () => {
+test('the house closed halfway, a page never answered: the scan of before stays, and what was read is kept beside it', () => {
   const addon = world();
   open(addon);
   addon.run(6);
@@ -182,11 +187,31 @@ test('the house closed halfway, a page never answered: the scan of before stays'
   close(addon);
   addon.run(3);
   assert.deepEqual(scans(addon)['A 普通'], first);
+  const part = scans(addon)['part A 普通'];
+  assert.deepEqual(part.prices.get('1000'), [100001 - 50, 1]);
+  // A shorter one does not take the place of a longer one, for an hour.
+  const again = () => (open(addon), addon.run(3.25), close(addon), addon.run(3), scans(addon)['part A 普通']);
+  assert.deepEqual(again(), part);
+  later(addon, 60);
+  const shorter = again();
+  assert.ok(shorter.at > part.at && shorter.prices.size < part.prices.size);
+  // Opened again at once: the new scan goes on, and is whole.
+  open(addon);
+  addon.run(3.5);
+  close(addon);
+  open(addon);
+  addon.run(6);
+  assert.deepEqual(Object.keys(scans(addon)), ['A 普通']);
+  const whole = scans(addon)['A 普通'];
+  assert.equal(whole.prices.size, 4286); // with a STEP a row of seven has none on sale
+  close(addon);
+  later(addon, 15);
   open(addon);
   addon.run(3.5);
   addon.lua('C_AuctionHouse.IsThrottledMessageSystemReady = function() return false end');
-  addon.run(32);
-  assert.deepEqual(scans(addon)['A 普通'], first);
+  addon.run(34);
+  assert.deepEqual(scans(addon)['A 普通'], whole);
+  assert.ok(scans(addon)['part A 普通'].prices.size >= 1000);
   assert.equal(get(addon, 'TEXTS[#TEXTS]'), '');
 });
 
@@ -224,6 +249,15 @@ test('a search of the player before the first request: nothing is asked at that 
   // The hooks are there from the opening, so this first one is seen.
   assert.deepEqual(asked(addon), ['search']);
   assert.equal(addon.printed(), '');
+});
+
+test('a scan stopped at its first page keeps nothing: the page may be the answer to the favorites', () => {
+  const addon = world('true', 'ROWS = 50000');
+  open(addon);
+  addon.run(3.08);
+  close(addon);
+  addon.run(3);
+  assert.deepEqual(scans(addon), {});
 });
 
 test('the favorites answered late are not taken for the whole house', () => {

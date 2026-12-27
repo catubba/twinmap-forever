@@ -36,6 +36,28 @@ export default {
     parts: { classes: 'Classes', professions: 'Professions', rest: 'Other' },
     // In the list of Trainers: those who teach the use of a kind of weapon, as the game titles them.
     weaponMasters: 'Weapon masters',
+    // At the foot of the list of Ore and of Herbs: makes a loop to gather along, the stops of a route that starts over after the last.
+    loop: {
+      // The heading. {zone}: the zone in the middle of the map, as the game names it. One line of about 30 letters, else it wraps.
+      title: 'Loop in {zone}',
+      // Three buttons side by side: how long the loop may take. Very short.
+      minutes: '{count} min',
+      // The button that makes it. Short.
+      make: 'Make the loop',
+      // In its place while the player has a route of their own, which the loop takes the place of.
+      replace: 'Replace the route',
+      // In its place while the loop is worked out, a few seconds.
+      making: 'Making the loop',
+      // Under the button, small: how many places of the kinds ticked the zone has.
+      places: { one: '{count} place shown', other: '{count} places shown' },
+      // In its place where it has none.
+      none: 'None of the kinds shown are here',
+      // In its place once made: how many of those places the way passes, and how long it takes.
+      passedMounted: 'Passes {passed} of {places} places, {minutes} min mounted',
+      passedOnFoot: 'Passes {passed} of {places} places, {minutes} min on foot',
+      // In its place when no loop could be made.
+      noWay: 'No loop on foot here',
+    },
     // The groups: a heading in the menu, over its layers. Short.
     groups: {
       you: 'You',
@@ -232,6 +254,13 @@ export default {
     hearth: 'Hearthstone: {inn}',
     // On one of My pins that the game's arrow is following. {name}: the name the player gave it.
     followed: '{name}, followed in the game',
+    // The second line of the tooltip of a flag or a stop, dim, under its name: what the label a click opens can do with it. Short.
+    // On one of My pins.
+    howSaved: 'Click to rename or remove',
+    // On a stop of the route, and on a temporary pin set in the game.
+    howRemove: 'Click to remove',
+    // On a point sent to the game and followed there, not one of My pins.
+    howFollowed: 'Click to save or stop following',
     // On the end of the journey Shortest Path shows in the game. {name}: the place it goes to.
     journey: '{name}, the journey in the game',
     // Under the name on the label of a quest pin, by the kind of pin.

@@ -1,6 +1,6 @@
 // The scans of the Chinese auction houses (M30): Blizzard gives their prices to nobody, so the addon of a player who said yes
 // scans the house (addon/TwinmapForever/Auction.lua) and keeps the last scan of each in the settings the game saves, at
-// logout or /reload. They are read here when the app starts and each time that file changes, and sent as the addon wrote
+// logout or /reload, and what a scan stopped before its end had read. They are read here when the app starts and each time that file changes, and sent as the addon wrote
 // them (server/src/index.ts, /auction) with the version of the app and nothing else. Once an hour the server makes the
 // prices of them. Nothing is ever changed in the game's file, and without the yes it is not even read.
 import { readFileSync, statSync } from 'node:fs'
@@ -14,24 +14,25 @@ const AGAIN = 5 * 60_000 // ms after a send with no answer: then the newest scan
 const LATER = 60 * 60_000 // ms after a server that takes none now: switched off, enough for today, broken. Sooner, every app open would press on it
 
 export interface Scan {
-  /** The house in the addon's words: the side and the ruleset. */
+  /** The house in the addon's words: the side and the ruleset, "part " before them for a scan stopped before its end. */
   house: string
   /** When the scan ended, in seconds. */
   at: number
   text: string
 }
 
-/** The newest scan of each house of the Chinese servers in a file of saved settings, looked for as gamelog.ts looks for the sessions. Whether it is a good one is for the server to say. */
+/** The newest scan of each house of the Chinese servers, and the newest of those stopped before their end ("scan":2), in a file of saved settings, looked for as gamelog.ts looks for the sessions. Whether it is a good one is for the server to say. */
 export function scansIn(saved: string): Scan[] {
   const out = new Map<string, Scan>()
   for (const [, quoted] of saved.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
-    if (!quoted!.startsWith('{\\"scan\\":1,')) continue
+    const kind = /^\{\\"scan\\":([12]),/.exec(quoted!)?.[1]
+    if (!kind) continue
     const text = quoted!.replace(/\\(.)/g, '$1')
     if (text.length > LARGEST) continue
     try {
       const { at, region, side, rs } = JSON.parse(text) as Record<string, unknown>
       if (region !== 'CN' || !Number.isInteger(at) || typeof side !== 'string' || typeof rs !== 'string') continue
-      const house = `${side} ${rs}`
+      const house = `${kind === '2' ? 'part ' : ''}${side} ${rs}`
       if ((out.get(house)?.at ?? 0) < (at as number)) out.set(house, { house, at: at as number, text })
     } catch {
       // cut short, or not a scan

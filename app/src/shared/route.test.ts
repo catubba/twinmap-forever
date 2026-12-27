@@ -110,3 +110,24 @@ test('the legs still to walk start at the last stop done, or at the next where t
   const over = [stop('a', 0), stop('b', 1), stop('c', 0, 0, 1), stop('d', 1, 0, 1)].reduce(addStop, noRoute())
   expect(names(over, false)).toEqual(['a-b', 'c-d'])
 })
+
+test('a loop starts over after its last stop, and a game that had it is to have it again', () => {
+  const loop: Route = { ...five(), next: 4, sent: true, t: 5, loop: true }, again = { stops: loop.stops, next: 0, sent: false, loop: true, again: true }
+  expect(advance(loop), 'reached or skipped in the app').toEqual(again)
+  expect(followed(loop, { t: 5, at: 6 }), 'done in the game').toEqual(again)
+  expect(followed({ ...loop, next: 1 }, { t: 5, at: 4 }).next).toBe(3)
+  expect(advance({ ...loop, sent: false }), 'never sent: nothing to send again').toEqual({ stops: loop.stops, next: 0, sent: false, loop: true })
+  expect(followed(again as Route, { t: 5, at: 6 }), 'the game still tells the round before').toEqual(again)
+  expect(bandOf(again as Route, null, true)).toMatchObject({ n: 1, of: 5 })
+  const news = { ...loop, stops: loop.stops.slice(0, 3), next: 2 }
+  expect(removeStop(news, 2)).toEqual({ stops: news.stops.slice(0, 2), next: 0, sent: false, loop: true })
+  expect(routeFrom(JSON.stringify(again))).toEqual(again)
+  expect(routeFrom(JSON.stringify({ ...loop, next: 5 })).next).toBe(4)
+})
+
+test('the legs of a loop go all the way round, from the last stop done or from the next', () => {
+  const names = (route: Route, led: boolean): string => routeLegs(route, led).map((leg) => leg.map((s) => s.name).join('')).join(' ')
+  expect(names({ ...five(), loop: true }, false)).toBe('ea ab bc cd de')
+  expect(names({ ...five(), loop: true, next: 2 }, false)).toBe('bc cd de ea ab')
+  expect(names({ ...five(), loop: true, next: 2 }, true)).toBe('cd de ea ab')
+})

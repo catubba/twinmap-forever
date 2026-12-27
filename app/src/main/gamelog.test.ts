@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { logFor } from '../../../server/src/index'
-import { logFiles, sendLog, sessionsIn, startGameLog, withoutPlaced, type Ask } from './gamelog'
+import { logFiles, savedStrip, sendLog, sessionsIn, startGameLog, withoutPlaced, type Ask } from './gamelog'
 
 const SAID = { app: '0.14.0', build: '1.60.1.70938', locale: 'enUS' }
 const session = (id: string): string => JSON.stringify({ log: 1, id, v: '0.14.0', e: [['door', 3, 3065, 1455, 0.3012, 0.62]] })
@@ -127,4 +127,27 @@ test("what the addon tells of a creature is asked of QuestieDB by the creature's
   expect(asked[0]!.map(([kind, id]) => `${kind} ${id}`)).toEqual(['about 268048', 'name 268048', 'sells 5111', 'gives 268048'])
   expect(JSON.parse(kept!).e).toEqual([e[0], e[1], e[3]])
   expect('error' in logFor(new URLSearchParams(SAID), kept!)).toBe(false)
+})
+
+test('for the log of a lost link: whether the strip is paused and where it sits, from the account the game saved last', () => {
+  const root = mkdtempSync(join(tmpdir(), 'twinmap-strip-'))
+  const save = (account: string, text: string, at: string): void => {
+    const folder = join(root, '_forever_', 'WTF', 'Account', account, 'SavedVariables')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'TwinmapForever.lua'), text)
+    utimesSync(join(folder, 'TwinmapForever.lua'), new Date(at), new Date(at))
+  }
+  try {
+    expect(savedStrip(root)).toBe("the addon's settings: never saved")
+    save('OLD', 'TwinmapForeverDB = {\n["paused"] = false,\n["position"] = "LEFT",\n}\n', '2026-12-24T18:00:00Z')
+    // As the game writes it: no indentation, a table of its own with the same names, texts with brackets and quotes in them.
+    save('NEW', 'TwinmapForeverDB = {\r\n["log"] = {\r\n"} [\\"paused\\"] = false {",\r\n},\r\n["other"] = {\r\n["paused"] = false,\r\n["position"] = "TOP",\r\n},\r\n["paused"] = true,\r\n["position"] = "RIGHT",\r\n}\r\n', '2026-12-24T19:11:06Z')
+    expect(savedStrip(root)).toBe("the addon's settings, saved 2026-12-24T19:11:06.000Z: strip paused, position RIGHT")
+    save('OLD', 'TwinmapForeverDB = {\n["paused"] = false,\n["position"] = "LEFT",\n}\n', '2026-12-24T20:00:00Z')
+    expect(savedStrip(root)).toBe("the addon's settings, saved 2026-12-24T20:00:00.000Z: strip on, position LEFT")
+    save('OLD', 'TwinmapForeverDB = {\n["log"] = {\n', '2026-12-24T21:00:00Z') // cut short while the game writes it
+    expect(savedStrip(root)).toBe("the addon's settings, saved 2026-12-24T21:00:00.000Z: not told")
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

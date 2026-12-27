@@ -7,7 +7,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { worldOfYards } from '../shared/inside'
 import type { Box } from '../shared/minimap'
-import { captureAllowed, clientSize, findGameWindow, findWindow, overEdges, placeOf, programOf, readBox, readRect, readRowLater, screensInHdr, showsOnly, windowState, type Edge, type WindowHandle } from './capture'
+import { areaOf, captureAllowed, clientSize, findGameWindow, findWindow, overEdges, placeOf, programOf, readBox, readRect, readRowLater, screensInHdr, showsOnly, windowState, type Edge, type WindowHandle } from './capture'
 import { look } from './health'
 import { startInside, type Inside, type InsideReport } from './minimap'
 
@@ -280,22 +280,26 @@ export function startLink(
     // What is at the edges of the game's window, for the app's log when the link is lost: what each edge shows, what lies
     // over them, the screens in HDR, files beside the game that change its picture. Null when there is no window to look at.
     strip() {
-      const window = hwnd, size = window === null || replay ? null : clientSize(window)
-      if (window === null || !size) return null
-      const { width, height } = size
+      const window = hwnd
+      if (window === null || replay) return null
+      const area = areaOf(window), size = area ?? clientSize(window)
+      if (!size) return null
+      const read = area ? area.edges : { x: 0, y: 0, ...size } // on Linux the edges the strip is read on may be inside the window's own
       const edges = EDGES.map((at) => {
         const side = at === 'left' || at === 'right'
-        const read = readRect(window, at === 'right' ? width - 1 : 0, at === 'bottom' ? height - 1 : 0, side ? 1 : width, side ? height : 1)
-        if (!read) return `${at}: not read`
-        const row = new Uint8Array(read.rgb.length / 3 * 4)
-        for (let i = 0; i < row.length / 4; i++) row.set([read.rgb[i * 3 + 2]!, read.rgb[i * 3 + 1]!, read.rgb[i * 3]!, 0], i * 4) // blue, green, red, unused
+        const line = read && readRect(window, at === 'right' ? read.x + read.width - 1 : read.x, at === 'bottom' ? read.y + read.height - 1 : read.y, side ? 1 : read.width, side ? read.height : 1)
+        if (!line) return `${at}: not read`
+        const row = new Uint8Array(line.rgb.length / 3 * 4)
+        for (let i = 0; i < row.length / 4; i++) row.set([line.rgb[i * 3 + 2]!, line.rgb[i * 3 + 1]!, line.rgb[i * 3]!, 0], i * 4) // blue, green, red, unused
         return `${at}: ${rowLooks(row)}`
       })
-      const place = placeOf(window), over = overEdges(window), screens = screensInHdr(), exe = programOf(window)
+      const place = placeOf(window), at = area ?? place, over = overEdges(window), screens = screensInHdr(), exe = programOf(window)
       const beside = exe ? BESIDE.filter((name) => existsSync(join(dirname(exe), name))) : []
       return [
-        `window ${width}x${height}${place ? ` at ${place.x},${place.y}` : ''}`,
+        `window ${size.width}x${size.height}${at ? ` at ${at.x},${at.y}` : ''}`,
         ...(place?.off.length ? [`starts off the screens: ${place.off.join(', ')}`] : []),
+        ...(area && !read ? ['no part of it on a screen'] : []),
+        ...(read && (read.width !== size.width || read.height !== size.height) ? [`edges read in ${read.width}x${read.height} from ${read.x},${read.y}`] : []),
         ...edges,
         ...(over ? [`over the edges: ${over.map((w) => `${w.program} (${w.edges.join(', ')})`).join('; ') || 'nothing'}`] : []),
         ...(screens ? [`HDR on ${screens.hdr} of ${screens.screens} screens`] : []),

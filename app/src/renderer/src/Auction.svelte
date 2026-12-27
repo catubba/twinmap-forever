@@ -7,7 +7,7 @@
   // as approved on design/ah/mock.html (design/ui.md, section 5). The game's categories on the left,
   // a row for each item with its kinds, the page of an item with what is on sale cheapest first, a
   // search that forgives a letter, and the line Blizzard's terms ask for. Data: shared/ah.ts.
-  import { afterCut, sellAt, ahItems, buyN, cheaperAt, dealLimit, dealsOf, DEAL_KINDS, typical, usualOf, type DayLows, type DealKind, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, linkOfKey, lowestOf, nextPrices, countsAt, ownedOf, priceOf, scanned, SELL_FAR_UNDER, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side, cheapestOf, craftOf, materialOf, FEW_ON_SALE, VENDORS_AT_LEAST, type Craft } from '../../shared/ah'
+  import { afterCut, sellAt, ahItems, buyN, cheaperAt, dealLimit, dealsOf, DEAL_KINDS, typical, usualOf, type DayLows, type DealKind, ALERT_WHEN, alertLowest, type Alert, type AlertWhen, categoriesOf, disenchantOf, disenchantValue, houseLine, houseNumber, priceAt, linkOfKey, lowestOf, nextPrices, countsAt, ownedOf, priceOf, scanned, SELL_FAR_UNDER, suffixOf, REGIONS, rulesetName, rulesetOf, RULESETS, search, sideName, type AhItem, type AhNames, type Category, type History, type Home, type House, type HouseHints, type Kind, type Listing, type Owned, type OwnedPlace, type PricesTold, type Region, type Side, cheapestOf, craftOf, materialOf, FEW_ON_SALE, VENDORS_AT_LEAST, type Craft } from '../../shared/ah'
   import { coins, QUALITY_TEXT as QUALITY_COLORS, typeOf, type ItemFacts } from '../../shared/items'
   import { firstName, type Known } from '../../shared/characters'
   import { heldBy, planOf, recipeOf, type ShoppingLists } from '../../shared/shopping'
@@ -121,7 +121,7 @@
     return [...rows].sort((a, b) => (sort.up ? by(a, b) : by(b, a)))
   }
   const found = $derived(
-    order(search(items, filters), browseSort, (it, by) => (by === 'star' ? Number(it.kinds.some((k) => starred(k.key))) : by === 'name' ? it.name : by === 'lowest' ? it.lowest : by === 'typical' ? Math.min(...it.kinds.map((k) => k.typical)) : by === 'available' ? it.available : by === 'beside' ? (lowAt(bw?.listing, it.kinds.map((k) => k.key)) ?? Infinity) / it.lowest : it.vendor)),
+    order(search(items, filters), browseSort, (it, by) => (by === 'star' ? Number(it.kinds.some((k) => starred(k.key))) : by === 'name' ? it.name : by === 'lowest' ? it.lowest : by === 'typical' ? Math.min(...it.kinds.map((k) => k.typical)) : by === 'available' ? it.available : by === 'read' ? rowRead(it) : by === 'beside' ? (lowAt(bw?.listing, it.kinds.map((k) => k.key)) ?? Infinity) / it.lowest : it.vendor)),
   )
   const SHOWN = 300 // rows drawn at once: more on asking
   let most = $state(SHOWN)
@@ -263,10 +263,15 @@
     if (view === 'item') view = 'list'
   }
 
+  const DAY = 86_400_000
   const snapshot = $derived(listing ? Date.parse(listing.snapshot) : 0)
   const old = $derived(listing ? now - snapshot : 0)
   // When the prices are of: a scan may be days old, and says its day then.
-  const asOf = $derived(scans && old >= 86_400_000 ? `${day(snapshot, { day: 'numeric', month: 'short' })}, ${clock(snapshot)}` : clock(snapshot))
+  const atOf = (ms: number): string => (scans && now - ms >= DAY ? `${day(ms, { day: 'numeric', month: 'short' })}, ${clock(ms)}` : clock(ms))
+  const asOf = $derived(atOf(snapshot))
+  // The prices scans stopped before their end have read since: how many, and when the last. With any, each price says its age.
+  const newer = $derived(Object.values(listing?.newer ?? {})), newest = $derived(newer.reduce((last, at) => Math.max(last, at * 1000), 0))
+  const rowRead = (it: { kinds: { key: string; lowest: number }[] }): number => (listing ? priceAt(listing, it.kinds.reduce((a, b) => (b.lowest < a.lowest ? b : a)).key) : 0) // of the price in its row
   const age = (ms: number): string => (ms < 2 * 3_600_000 ? t('auction.age.minutes', { count: Math.round(ms / 60_000) }) : ms < 48 * 3_600_000 ? t('auction.age.hours', { count: Math.round(ms / 3_600_000) }) : t('auction.age.days', { count: Math.round(ms / 86_400_000) }))
   // A text with two {names} cut around them, for the fields put in the middle of it: before, between, after.
   const cut2 = (key: Key, a: string, b: string): [string, string, string] => {
@@ -535,6 +540,9 @@
   <th aria-sort={sort?.by === by ? (sort.up ? 'ascending' : 'descending') : undefined}><button class="sort" class:on={sort?.by === by} onclick={() => set(sort)}>{label}{#if sort?.by === by}<svg viewBox="0 0 10 10" aria-hidden="true"><path d={sort.up ? 'M1 7h8L5 2z' : 'M1 3h8L5 8z'} /></svg>{/if}</button></th>
 {/snippet}
 
+<!-- When a price was read, in the list: red past a day, as on top. -->
+{#snippet readCell(at: number)}<td class="dim"><span class:late={now - at > DAY}>{age(now - at)}</span></td>{/snippet}
+
 {#snippet spark(h: History | undefined)}
   {@const pts = placed(h, '24h', listing!.snapshot)}
   {@const lo = Math.min(...pts.map((x) => x.low))}
@@ -746,6 +754,7 @@
           <div><small>{t('auction.page.available')}</small><span>{num(k.available)}</span></div>
           <div><small>{t('auction.page.vendorGives')}</small><span>{@render money(it.vendor)}</span></div>
         </div>
+        {#if newer.length}{@const at = priceAt(listing, k.key)}<p class="note"><b>{t('auction.scans.readAt', { time: atOf(at) })}</b> · <span class:late={now - at > DAY}>{age(now - at)}</span></p>{/if}
         {#if besides.length && house}
           <div class="hs">
             {@render houseCard(t('auction.beside.here', { number: houseNumber(house) }), listing, k.key, null, false)}
@@ -992,7 +1001,7 @@
       {#if listing}
         <div class="when">
           <b>{t(scans ? 'auction.tools.scannedAt' : 'auction.tools.pricesOf', { time: asOf })}</b>
-          {#if scans}<span class:bad={old > 86_400_000} title={prices?.error}>{age(old)}</span>{:else if prices?.error}<span class="bad" title={prices.error}>{t('auction.tools.notUpdated', { age: age(old) })}</span>{:else if now < nextPrices(listing.snapshot)}{t('auction.tools.nextAround', { time: clock(snapshot + 3_600_000) })}{:else}{age(old)}{/if}
+          {#if scans}<span class:bad={old > DAY} title={prices?.error}>{age(old)}</span>{#if newer.length}{' · '}{t('auction.scans.newer', { count: num(newer.length), time: atOf(newest) })}{/if}{:else if prices?.error}<span class="bad" title={prices.error}>{t('auction.tools.notUpdated', { age: age(old) })}</span>{:else if now < nextPrices(listing.snapshot)}{t('auction.tools.nextAround', { time: clock(snapshot + 3_600_000) })}{:else}{age(old)}{/if}
         </div>
       {/if}
       {#if house && demo}<span class="itshouse">{houseLine(house)}</span>{:else if house}<button class="pickhouse" aria-expanded={choosing} onclick={() => (choosing ? (choosing = false) : startChoosing())}>{houseLine(house)}</button>{/if}
@@ -1123,8 +1132,9 @@
               {/if}
             </div>
           {/if}
+          {#if listing.part}<p class="note pad">{t('auction.scans.part')}</p>{/if}
           <table class="list" use:columns={'ah-browse'}>
-            <thead><tr>{#each [['name', t('auction.browse.name'), true], ['lowest', t('auction.browse.lowest')], ['typical', t('auction.browse.typical')], ['available', t('auction.browse.available')], ['vendor', t('auction.browse.vendor')], ...(bw ? [['beside', t('auction.beside.blackwater'), true]] : [])] as [by, label, text] (by)}{@render head(by as string, label as string, browseSort, (s) => (browseSort = turn(s, by as string, !!text)))}{/each}<th>{t('auction.browse.hours')}</th>{@render head('star', '★', browseSort, (s) => (browseSort = turn(s, 'star', false)))}</tr></thead>
+            <thead><tr>{#each [['name', t('auction.browse.name'), true], ['lowest', t('auction.browse.lowest')], ['typical', t('auction.browse.typical')], ['available', t('auction.browse.available')], ['vendor', t('auction.browse.vendor')], ...(bw ? [['beside', t('auction.beside.blackwater'), true]] : []), ...(newer.length ? [['read', t('auction.scans.read')]] : [])] as [by, label, text] (by)}{@render head(by as string, label as string, browseSort, (s) => (browseSort = turn(s, by as string, !!text)))}{/each}<th>{t('auction.browse.hours')}</th>{@render head('star', '★', browseSort, (s) => (browseSort = turn(s, 'star', false)))}</tr></thead>
             <tbody>
               {#each found.slice(0, most) as it (it.id)}
                 {@const many = it.kinds.length > 1}
@@ -1136,12 +1146,13 @@
                   <td>{num(it.available)}</td>
                   <td>{@render money(it.vendor * times(it))}</td>
                   {#if bw}<td>{@render besideCell(it.kinds.map((x) => x.key), it.lowest, times(it))}</td>{/if}
+                  {#if newer.length}{@render readCell(rowRead(it))}{/if}
                   <td class="sp">{#if sparks.snapshot === listing.snapshot && sparks.of[k.key]}{@render spark(sparks.of[k.key])}{/if}</td>
                   <td class="st">{#if !many}{@render starOf(k.key)}{/if}</td>
                 </tr>
                 {#if many && open.has(it.id)}
                   {#each it.kinds as x (x.key)}
-                    <tr class="item kind" onclick={() => pick(it.id, x.key, 'list')}><td><span class="n" style:color={QUALITY_COLORS[it.quality]} use:itemTip={{ item: it.id, key: linkOfKey(x.key), still: true }}>{x.suffix || t('auction.browse.plainRow')}{levelOf(it)}</span></td><td>{@render money(x.lowest * times(it))}</td><td>{@render money(x.typical * times(it))}</td><td>{num(x.available)}</td><td></td>{#if bw}<td>{@render besideCell([x.key], x.lowest, times(it))}</td>{/if}<td></td><td class="st">{@render starOf(x.key)}</td></tr>
+                    <tr class="item kind" onclick={() => pick(it.id, x.key, 'list')}><td><span class="n" style:color={QUALITY_COLORS[it.quality]} use:itemTip={{ item: it.id, key: linkOfKey(x.key), still: true }}>{x.suffix || t('auction.browse.plainRow')}{levelOf(it)}</span></td><td>{@render money(x.lowest * times(it))}</td><td>{@render money(x.typical * times(it))}</td><td>{num(x.available)}</td><td></td>{#if bw}<td>{@render besideCell([x.key], x.lowest, times(it))}</td>{/if}{#if newer.length}{@render readCell(priceAt(listing, x.key))}{/if}<td></td><td class="st">{@render starOf(x.key)}</td></tr>
                   {/each}
                 {/if}
               {/each}
@@ -1930,7 +1941,8 @@
   .tot.houses .seg {
     margin-left: 0;
   }
-  .note.bad {
+  .note.bad,
+  .late {
     color: var(--objective);
   }
   /* The houses beside (M26-F3): green where it costs less than here, red where more. */
