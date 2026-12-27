@@ -52,6 +52,18 @@ describe('a model dressed as a person', () => {
     expect(left).toEqual(['part 0: no picture of kind 1', 'part 401: no picture of kind 1'])
   })
 
+  it('has the parts it has while it stands, whatever another of its moves hides: the trunk of a treant', () => {
+    const { file, skin } = model(), md = Buffer.concat([file.subarray(8, 708), Buffer.alloc(300)]), array = (at: number, count: number, from: number): void => void (md.writeUInt32LE(count, at), md.writeUInt32LE(from, at + 4))
+    // two moves, 0 (standing) and 1; one weight, with a key in each move or in the second alone: 0, hidden
+    array(28, 2, 700); md.writeUInt16LE(1, 764)
+    array(88, 1, 830); array(144, 1, 850); array(842, 2, 860); array(868, 1, 880)
+    skin.writeUInt16LE(0, 200 + 20)
+    const parts = (): number => piecesOf(Buffer.concat([Buffer.from('MD21'), Buffer.from(Uint32Array.of(md.length).buffer), md, file.subarray(708)]), (id) => (id === 7 ? skin : null), texture, { pictures: { 1: 50 } }).length
+    expect(parts()).toBe(2)
+    array(860, 1, 880)
+    expect(parts()).toBe(1)
+  })
+
   it('goes with its bones through a move, then to its place; a ghost shows less', () => {
     const [body, glove] = piecesOf(file, read, texture, { pictures: { 1: 50 }, bones: 'own', opacity: 0.5 }), [hung] = piecesOf(file, read, texture, { pictures: { 1: 50 }, bones: 7, place: [...ones, 0, 0, 1] })
     // a model with bones of its own goes with those of the same names

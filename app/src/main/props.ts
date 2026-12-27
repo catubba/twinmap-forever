@@ -76,9 +76,12 @@ export function piecesOf(f: Buffer, read: (id: number) => Buffer | null, texture
   // the head of MD21: an array is its count, then where it starts
   const arr = (at: number): [number, number] => [u32(md, at), u32(md, at + 4)]
   const [nv, ov] = arr(60), [ncol, ocol] = arr(72), [nt, ot] = arr(80), [ntwt, otwt] = arr(88), [nm, om] = arr(112), [nc, oc] = arr(128), [nu, ou] = arr(136), [ntw, otw] = arr(144)
-  // the first value of a track of fixed-point numbers (values by sequence at 12), else 1
+  const [ns, on] = arr(28), stands = Math.max(0, Array.from({ length: ns }, (_, i) => u32(md, on + i * 64)).indexOf(0)) // the move and which of its kinds, both 0
+  // the first value of a track of fixed-point numbers (values by sequence at 12), else 1. Of an NPC while it stands: a treant's
+  // trunk has none there, and is gone in another of its moves
   const still = (track: number): number => {
     const [seqs, os] = arr(track + 12)
+    if (dress && seqs > stands && !u32(md, os + stands * 8)) return 1
     for (let q = 0; q < seqs && os + q * 8 + 8 <= md.length; q++) {
       const [c, o] = arr(os + q * 8)
       if (c && o + 2 <= md.length) return md.readInt16LE(o) / 32767

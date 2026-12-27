@@ -2,13 +2,13 @@ import { expect, test } from 'vitest'
 import { NPC_LOOKS } from './npc-looks'
 import { NPC_MOST, npcsShown, npcStanding } from './npc-stand'
 
-test('most NPCs of quests and services have a look, and nearly all of those a height', () => {
+test('the NPCs of quests and services have a look, and most of them a height', () => {
   const all = Object.values(NPC_LOOKS)
-  expect(all.length).toBeGreaterThanOrEqual(2900)
+  expect(all.length).toBeGreaterThanOrEqual(3600)
   expect(all.filter((n) => n.length > 4).length).toBeGreaterThan(2700)
   for (const [look, scale, right, left, ...stands] of all) {
     expect(look).toBeGreaterThan(0)
-    expect(scale).toBeGreaterThan(0.1)
+    expect(scale).toBeGreaterThanOrEqual(0.1) // a book is the smallest
     expect(Math.min(right, left)).toBeGreaterThanOrEqual(0)
     for (const s of stands) expect((s.length === 5 || (s.length === 6 && s[5] === 1)) && s.every(Number.isFinite)).toBe(true)
   }
@@ -30,6 +30,16 @@ test('who is under a roof is told, who is in the open or in Ironforge is not', (
   expect(at(295).roof).toBe(true)
   expect(at(2461).roof).toBeUndefined()
   expect(at(66).roof).toBeUndefined()
+})
+
+test('an NPC new in Forever has its look; one in the open stands on the ground, one with a roof over it is told', () => {
+  // Felflick at Mount Hyjal, half the size of his look
+  expect(NPC_LOOKS[263757]!.slice(0, 4)).toEqual([143840, 0.5, 0, 0])
+  const fresh = Object.entries(NPC_LOOKS).filter(([id]) => +id >= 200000).map(([, n]) => n)
+  expect(fresh.length).toBeGreaterThan(600)
+  expect(fresh.filter((n) => n.length === 4).length).toBeGreaterThan(250)
+  const [id, [, , , , s]] = Object.entries(NPC_LOOKS).find(([id, n]) => +id >= 200000 && n[4]?.[5] === 1)!
+  expect(npcStanding(+id, s![0], s![1], s![2])).toMatchObject({ roof: true })
 })
 
 test('the nearest NPCs are drawn, coming in as the camera nears them', () => {
