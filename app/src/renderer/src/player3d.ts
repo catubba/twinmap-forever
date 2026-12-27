@@ -12,14 +12,12 @@ import { moveFor, placeOf, rateOf, RESTS, STAND, type Pace } from '../../shared/
 import { firstRow, frameAt } from '../../shared/props'
 import { fadeModel, standModel, type Model3d, type Models } from './models3d'
 import { still } from './motion'
-import { GOES_ON, MOVES, SIZE } from './npcs3d'
+import { AGAIN, GOES_ON, MOVES, SIZE } from './npcs3d'
 
 /** Yards from the camera from which it is made ready: farther than it comes in. */
 const READY = 150
 /** Milliseconds it takes to come in once its model is there. */
 const COMES = 300
-/** Milliseconds after which one that could not be made is asked for again: the game may have been writing its files. */
-const AGAIN = 30_000
 /** Milliseconds it takes to go from one move into another. The next change waits for its end. */
 const INTO = 200
 /** How much of a ghost shows. */
