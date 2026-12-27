@@ -85,7 +85,7 @@ function twoLines(rgb: Uint8Array, side: boolean): [Uint8Array, Uint8Array] {
  */
 export function startLink(
   tilesFolder: () => string | null = () => null,
-  looked: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number, loaded?: number) => void = () => {},
+  looked: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number, loaded?: number, heard?: number) => void = () => {},
   // Paused, a strip was seen on the game's window: the addon draws again (a /reload, a login) and is to be asked once more.
   drawnWhilePaused: () => void = () => {},
   // Whether a newer app comes by itself at the next start (update.ts): else the player is told how to get it.
@@ -176,7 +176,7 @@ export function startLink(
     said = report
     if (report) look(performance.now() - began, report.why) // a new report: the look searched (health.ts)
     const cut = at as { x: number; y: number; size: number } | null
-    looked(report, cut && told ? told.seen : null, () => !!cut && showsOnly(window, cut.x, cut.y, cut.size), now, game.state.sections.pos?.load)
+    looked(report, cut && told ? told.seen : null, () => !!cut && showsOnly(window, cut.x, cut.y, cut.size), now, game.state.sections.pos?.load, game.state.updatedAt.pos)
   }
 
   // Gives how long until the next tick: the strip is read every READ_EVERY only while there is one to read.
