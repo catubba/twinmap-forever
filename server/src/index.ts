@@ -32,6 +32,7 @@
 // The app asks for less (/look), when its player says so: the race, the sex, the face and hair of their own character. The
 // same count, the same switch and the same list of those never told; nothing of it is kept, not even in the cache.
 import { characterOf, hash, lookOf, whoFrom, type Who } from './character.ts'
+import type { Counts } from './daycount.ts'
 import { LARGEST_SCAN, scanFrom, waitingKey } from '../prices/scan.ts'
 
 export interface Env {
@@ -52,7 +53,13 @@ export interface Env {
   BNET_CLIENT_ID?: string // the client of Blizzard's API, both secrets; without them /character is off
   BNET_CLIENT_SECRET?: string
   DEMO_ORIGIN?: string // the site whose pages may ask for a character; without it none may
-  COUNTER?: { idFromName(name: string): unknown; get(id: any): { fetch(url: string, init: { method: string; body: string }): Promise<Response> } } // the one count of the characters asked of Blizzard
+  COUNTER?: One // the one count of the characters asked of Blizzard
+  COUNTS: One // the one count of the day (daycount.ts)
+}
+/** What is used of a class of Durable Objects. */
+interface One {
+  idFromName(name: string): unknown
+  get(id: any): { fetch(url: string, init: { method: string; body: string }): Promise<Response> }
 }
 interface Limit {
   limit(options: { key: string }): Promise<{ success: boolean }>
@@ -120,19 +127,6 @@ const placed = (fields: Record<string, string>): boolean => fields.a !== undefin
  * enough (MAP_ALONE).
  */
 const alone = (fields: Record<string, string>): boolean => !lost(fields) && fields.x === undefined
-
-/** What was taken today: all the samples, for each dungeon those with a place found and those without, the sessions of the log, the scans of auction houses, the bytes of everything, how many from each version of the app, and how many were refused and why ("scan house" and the like: what was sent as a scan and is none, NotAScan of scan.ts). */
-interface Counts {
-  all: number
-  logs: number
-  errors: number
-  auctions?: number // from the first of the day
-  maps: Record<string, number[]> // found, failed and, since M15-F32, placed
-  alone: Record<string, number> // for each dungeon, how many of those found have no true place
-  bytes: number
-  apps: Record<string, number>
-  refused: Record<string, number>
-}
 
 /**
  * What is switched off without publishing the worker again, in the file rules of the bucket:
@@ -216,27 +210,18 @@ function withoutRuledMaps(session: Session, rules: Rules): string | null {
   return e.length > 0 ? JSON.stringify({ ...session, e }) : null
 }
 const today = (): string => new Date().toISOString().slice(0, 10)
-/**
- * The count of the day. Read anew before it is written; /want, which writes nothing, may have it as read or written
- * in the last minute. A count that cannot be read for a failure of R2 fails the request: counted from nothing, the
- * next write would put the day's figures back to zero.
- */
-async function countsOf(env: Env, day: string, fresh = true): Promise<Counts> {
-  const memory = memoryOf(env, day)
-  if (!fresh && memory.counts && Date.now() - memory.counts.at < FRESH) return memory.counts.counts
-  const text = (await (await env.SAMPLES.get(`count/${day}`))?.text()) ?? 'null'
-  let kept: unknown = null
-  try {
-    kept = JSON.parse(text)
-  } catch {
-    // not ours: counted from nothing
-  }
-  if (typeof kept === 'number') kept = { all: kept } // as it was kept before the dungeons had their own counts
-  const { all, logs, errors, auctions, maps, alone, bytes, apps, refused } = (typeof kept === 'object' && kept !== null ? kept : {}) as Partial<Counts>
-  const table = <T>(value: T | undefined): T => (typeof value === 'object' && value !== null ? value : {}) as T
-  const counts = { all: typeof all === 'number' ? all : 0, logs: typeof logs === 'number' ? logs : 0, errors: typeof errors === 'number' ? errors : 0, ...(typeof auctions === 'number' ? { auctions } : {}), maps: table(maps), alone: table(alone), bytes: typeof bytes === 'number' ? bytes : 0, apps: table(apps), refused: table(refused) }
-  memory.counts = { at: Date.now(), counts }
+/** The count of the day as the one copy of it has it, after adding what is to be added (daycount.ts). A failure fails the request. */
+async function count(env: Env, day: string, add?: Partial<Counts>): Promise<Counts> {
+  const said = await env.COUNTS.get(env.COUNTS.idFromName('all')).fetch('https://count/', { method: 'POST', body: JSON.stringify({ day, add }) })
+  if (!said.ok) throw new Error(`the count of the day answered ${said.status}`)
+  const counts = (await said.json()) as Counts
+  memoryOf(env, day).counts = { at: Date.now(), counts }
   return counts
+}
+/** The count of the day, asked anew before something is taken; /want, which takes nothing, may have it as it was in the last minute. */
+async function countsOf(env: Env, day: string, fresh = true): Promise<Counts> {
+  const { counts } = memoryOf(env, day)
+  return !fresh && counts && Date.now() - counts.at < FRESH ? counts.counts : count(env, day)
 }
 /**
  * One refusal more, and the answer that says why. Nothing is written for it: it goes in the count with the next thing
@@ -247,14 +232,11 @@ function refuse(env: Env, why: keyof typeof REFUSED, status = 503): Response {
   memory.refused[why] = (memory.refused[why] ?? 0) + 1
   return answer(status, REFUSED[why])
 }
-/** Writes the count of the day, with the refusals not yet written. */
-async function writeCount(env: Env, day: string, counts: Counts): Promise<void> {
-  const memory = memoryOf(env, day), refused = { ...counts.refused }
-  for (const [why, n] of Object.entries(memory.refused)) refused[why] = (refused[why] ?? 0) + n
-  const next = { ...counts, refused }
-  await env.SAMPLES.put(`count/${day}`, JSON.stringify(next))
+/** Counts what was taken, with the refusals not yet counted. */
+async function writeCount(env: Env, day: string, add: Partial<Counts>): Promise<void> {
+  const memory = memoryOf(env, day), { refused } = memory
   memory.refused = {}
-  memory.counts = { at: Date.now(), counts: next }
+  await count(env, day, { ...add, refused })
 }
 /** How many of this kind were taken from this address today. */
 const fromAddress = (env: Env, address: string, kind: Kind): number => memoryOf(env, today()).byAddress.get(`${kind} ${address}`) ?? 0
@@ -262,10 +244,10 @@ const fromAddress = (env: Env, address: string, kind: Kind): number => memoryOf(
  * Keeps what was taken, then counts it, with the refusals not yet written. What is already kept (the app sent it
  * again after its answer was lost) is not kept or counted twice.
  */
-async function keep(env: Env, day: string, counts: Counts, address: string, kind: Kind, key: string, value: string | Uint8Array, options: Parameters<Bucket['put']>[2], counted: (counts: Counts) => Counts, bucket = env.SAMPLES): Promise<Response> {
+async function keep(env: Env, day: string, address: string, kind: Kind, key: string, value: string | Uint8Array, options: Parameters<Bucket['put']>[2], add: Partial<Counts>, bucket = env.SAMPLES): Promise<Response> {
   if (await bucket.head(key)) return answer(201)
   await bucket.put(key, value, options)
-  await writeCount(env, day, counted(counts))
+  await writeCount(env, day, add)
   memoryOf(env, day).byAddress.set(`${kind} ${address}`, fromAddress(env, address, kind) + 1)
   return answer(201)
 }
@@ -411,8 +393,7 @@ async function sample(request: Request, env: Env, address: string): Promise<Resp
   if ('error' in kept) return answer(400, kept.error)
   const rules = await rulesOf(env)
   if (fromAddress(env, address, 'minimap') >= ruled(rules.address, BY_ADDRESS.minimap)) return refuse(env, 'address', 429)
-  // ponytail: read, then write: two samples at the same instant count as one, so a day may take a
-  // few over DAILY. A Durable Object counts exactly, if that ever matters.
+  // ponytail: asked, then kept, then counted: samples at the same instant may take a day a few over DAILY. They are all counted.
   const day = today(), counts = await countsOf(env, day), map = kept.fields.map!, app = kept.fields.app!, want = wanted(counts, env, rules, map)
   const kind = placed(kept.fields) && (want.placed ?? 0) > 0 ? 2 : lost(kept.fields) ? 1 : 0
   const why = ruledOut(rules, 'minimap', map, app) ?? ((want[(['found', 'failed', 'placed'] as const)[kind]] ?? 0) > 0 ? null : 'enough')
@@ -420,10 +401,12 @@ async function sample(request: Request, env: Env, address: string): Promise<Resp
   if (why) return refuse(env, why)
   // Let go with a yes: an app from before /want told alone sends them all the same, and at a no it stops, with the rest of its run unsent.
   if (alone(kept.fields) && want.alone === 0) return refuse(env, 'alone', 201)
-  return keep(env, day, counts, address, 'minimap', `${day}/${kept.key}`, bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: kept.fields }, (counts) => {
-    const of = [...(counts.maps[map] ?? [0, 0])]
-    of[kind] = (of[kind] ?? 0) + 1
-    return { ...counts, all: counts.all + 1, maps: { ...counts.maps, [map]: of }, alone: alone(kept.fields) ? { ...counts.alone, [map]: (counts.alone[map] ?? 0) + 1 } : counts.alone, bytes: counts.bytes + bytes.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }
+  return keep(env, day, address, 'minimap', `${day}/${kept.key}`, bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: kept.fields }, {
+    all: 1,
+    maps: { [map]: [[1, 0], [0, 1], [0, 0, 1]][kind]! },
+    ...(alone(kept.fields) ? { alone: { [map]: 1 } } : {}),
+    bytes: bytes.length,
+    apps: { [app]: 1 },
   })
 }
 
@@ -450,7 +433,7 @@ async function log(request: Request, env: Env, address: string): Promise<Respons
   // Nothing but the bosses and rares of a dungeon left out: no later send would get it through, so not 503, which
   // the app reads as "try later" and keeps the session at the head of its queue.
   if (body === null) return refuse(env, 'map', 400)
-  return keep(env, day, counts, address, 'log', `${day}/${kept.key}`, body, { httpMetadata: { contentType: 'application/json' }, customMetadata: kept.fields }, (counts) => ({ ...counts, logs: counts.logs + 1, bytes: counts.bytes + body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }))
+  return keep(env, day, address, 'log', `${day}/${kept.key}`, body, { httpMetadata: { contentType: 'application/json' }, customMetadata: kept.fields }, { logs: 1, bytes: body.length, apps: { [app]: 1 } })
 }
 
 const MOST_LINES = 20, LONGEST_LINE = 300
@@ -497,7 +480,7 @@ async function errorsReport(request: Request, env: Env, address: string): Promis
   const day = today(), counts = await countsOf(env, day), app = kept.fields.app!
   const why = ruledOut(await rulesOf(env), 'errors', null, app) ?? (wantedErrors(counts, env) > 0 ? null : 'enough')
   if (why) return refuse(env, why)
-  return keep(env, day, counts, address, 'errors', `${day}/${kept.key}`, kept.body, { httpMetadata: { contentType: 'application/json' }, customMetadata: kept.fields }, (counts) => ({ ...counts, errors: counts.errors + 1, bytes: counts.bytes + kept.body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }))
+  return keep(env, day, address, 'errors', `${day}/${kept.key}`, kept.body, { httpMetadata: { contentType: 'application/json' }, customMetadata: kept.fields }, { errors: 1, bytes: kept.body.length, apps: { [app]: 1 } })
 }
 
 /** How many of each kind of what is no scan are written in the count of a day as they come: a flood of them must not be a flood of writes. */
@@ -521,7 +504,7 @@ async function auction(request: Request, env: Env, address: string): Promise<Res
     // take nothing more in the day, and the app never sends it again. Past NOT_SCANS a day it waits as they do.
     const why = `scan ${scan}`, { refused } = memoryOf(env, day)
     refused[why] = (refused[why] ?? 0) + 1
-    if ((counts.refused[why] ?? 0) < NOT_SCANS) await writeCount(env, day, counts)
+    if ((counts.refused[why] ?? 0) < NOT_SCANS) await writeCount(env, day, {})
     return answer(400, 'not a scan')
   }
   const why = ruledOut(await rulesOf(env), 'auction', null, app) ?? (Number(env.AUCTION_DAILY ?? 0) > (counts.auctions ?? 0) ? null : 'enough')
@@ -531,7 +514,7 @@ async function auction(request: Request, env: Env, address: string): Promise<Res
   // A whole scan is wanted, however old, by a house that has only a part of one.
   if (kept && !(kept.part && !scan.part) && Date.parse(kept.snapshot) >= scan.at * 1000) return answer(409, 'not newer than the prices of this house')
   const body = JSON.stringify({ items: scan.items })
-  return keep(env, day, counts, address, 'auction', waitingKey(scan.house, scan.at, scan.part), body, { httpMetadata: { contentType: 'application/json' } }, (counts) => ({ ...counts, auctions: (counts.auctions ?? 0) + 1, bytes: counts.bytes + body.length, apps: { ...counts.apps, [app]: (counts.apps[app] ?? 0) + 1 } }), env.PRICES)
+  return keep(env, day, address, 'auction', waitingKey(scan.house, scan.at, scan.part), body, { httpMetadata: { contentType: 'application/json' } }, { auctions: 1, bytes: body.length, apps: { [app]: 1 } }, env.PRICES)
 }
 
 /**

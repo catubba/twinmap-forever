@@ -66,8 +66,13 @@ jobs:
       - run: npm run check
       - run: npm test
 
+      # The prices are asked for with a key that is in the app and not in the source (app/src/main/prices.ts).
+      # Without it a release would show no prices, the day prices.twinmap.app asks for it: better no release.
       - name: Build the installer
+        env:
+          MAIN_VITE_PRICES_KEY: ${{ secrets.PRICES_KEY }}
         run: |
+          [ -n "$MAIN_VITE_PRICES_KEY" ] || { echo "::error::The secret PRICES_KEY is not set"; exit 1; }
           npx electron-vite build
           npx electron-builder --win nsis --publish never -c.extraMetadata.version="$VERSION"
 
@@ -182,7 +187,10 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - name: Build the AppImage
+        env:
+          MAIN_VITE_PRICES_KEY: ${{ secrets.PRICES_KEY }}
         run: |
+          [ -n "$MAIN_VITE_PRICES_KEY" ] || { echo "::error::The secret PRICES_KEY is not set"; exit 1; }
           VERSION="${GITHUB_REF_NAME#v}"
           npx electron-vite build
           npx electron-builder --linux AppImage --x64 --publish never -c.extraMetadata.version="$VERSION"

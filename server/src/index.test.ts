@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import worker, { BY_ADDRESS, fenced, forget, issueFor, LARGEST_LOG, LARGEST_SAMPLE, LONGEST, MAPS, MOST_A_DAY, type Env } from './index.ts'
 import { Counter, MOST, whoFrom } from './character.ts'
+import { DayCount, WRITTEN_WITHIN } from './daycount.ts'
 import { DUNGEON_PINS } from '../../app/src/shared/dungeon-pins.ts'
 import { NEW_DUNGEON_PINS } from '../../app/src/shared/new-dungeon-pins.ts'
 import { statsOf } from '../../app/src/shared/stats.ts'
@@ -34,9 +35,36 @@ function bucket(): Env['SAMPLES'] & { kept: Map<string, { value: string | Uint8A
     list: async ({ prefix = '' }) => ({ objects: [...kept].filter(([key]) => key.startsWith(prefix)).map(([key, one]) => ({ key, size: one.value.length })), truncated: false }),
   }
 }
+/**
+ * The Durable Object that counts the day (daycount.ts) over a bucket, one for each bucket, and how often it was asked. Its alarm goes off as soon as it
+ * is set, so the bucket has the count at once; late: it waits for the test to call it.
+ */
+function counter(samples: Env['SAMPLES'], late = false): Env['COUNTS'] & { asked: number; alarm: () => Promise<void>; alarmAt: number | null } {
+  const stored = new Map<string, unknown>()
+  let last: Promise<unknown> = Promise.resolve()
+  const day = new DayCount({
+    storage: {
+      get: async (key) => structuredClone(stored.get(key)),
+      put: async (key, value) => void stored.set(key, structuredClone(value)),
+      getAlarm: async () => one.alarmAt,
+      setAlarm: async (at) => (late ? void (one.alarmAt = at) : day.alarm()),
+    },
+    blockConcurrencyWhile: (work) => (last = last.then(work, work)) as ReturnType<typeof work>,
+  }, { SAMPLES: samples })
+  const one = {
+    asked: 0,
+    alarmAt: null as number | null,
+    alarm: () => ((one.alarmAt = null), day.alarm()),
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: (url: string, init: { method: string; body: string }) => (one.asked++, day.fetch(new Request(url, init))) }),
+  }
+  return one
+}
+const counters = new WeakMap<Env['SAMPLES'], Env['COUNTS']>()
 const env = (allowed = true, samples = bucket(), each = '5'): Env => {
+  if (!counters.has(samples)) counters.set(samples, counter(samples))
   const limit = { limit: async () => ({ success: allowed }) }
-  return { INBOX: 'someone/inbox', GITHUB_TOKEN: 'secret', LIMIT: limit, SAMPLE_LIMIT: limit, SAMPLES: samples, DAILY: '2', MAP_DAILY: each, LOG_DAILY: '2' }
+  return { INBOX: 'someone/inbox', GITHUB_TOKEN: 'secret', LIMIT: limit, SAMPLE_LIMIT: limit, SAMPLES: samples, DAILY: '2', MAP_DAILY: each, LOG_DAILY: '2', COUNTS: counters.get(samples)! }
 }
 const post = (body: string, path = '/feedback'): Request => new Request(`https://api.twinmap.app${path}`, { method: 'POST', body })
 
@@ -235,9 +263,9 @@ test('each dungeon has its own count for the day, of places found and of places 
   assert.equal((count(samples) as { all: number }).all, 4)
   // The count of everyone caps what a dungeon may still want; a count kept as a bare number, as before, is read.
   assert.deepEqual(await mini(want('36', { ...e, DAILY: '4' })), { minimap: { found: 0, failed: 0 } })
-  samples.kept.set(`count/${today}`, { value: '99' })
-  forget(samples)
-  assert.deepEqual(await mini(want('36', e)), { minimap: { found: 1, failed: 1 } })
+  const before = bucket()
+  before.kept.set(`count/${today}`, { value: '99' })
+  assert.deepEqual(await mini(want('36', { ...env(true, before, '2'), DAILY: '100' })), { minimap: { found: 1, failed: 1 } })
   assert.equal((await want('x', e)).status, 400)
   assert.equal((await want('36', e, 'new')).status, 400)
   assert.equal((await want('36', env(false))).status, 429)
@@ -524,9 +552,9 @@ test('V1: a failure of GitHub is written to the log with its status alone, and G
 
 test('V3: a count R2 fails to read is not taken for an empty day, and nothing is written over it', async () => {
   const samples = bucket(), e = { ...env(true, samples), DAILY: '100' }
-  assert.equal((await send(sample({ ...SAID, n: '0' }), e)).response.status, 201)
+  // Counted by the copy of before: this one has the day in the bucket alone.
+  samples.kept.set(`count/${today}`, { value: '{"all":1}' })
   samples.failing.add(`count/${today}`)
-  forget(samples)
   const lines = await logged(async () => assert.equal((await send(sample({ ...SAID, n: '1' }), e)).response.status, 500))
   assert.equal(lines.length, 1)
   samples.failing.clear()
@@ -595,15 +623,45 @@ test('V9: a message said to be too long is refused before it is read', async () 
 
 test('V11: the rules, and the count /want answers from, are not read again at every request', async () => {
   const samples = bucket(), e = env(true, samples)
+  const counts = e.COUNTS as ReturnType<typeof counter>
   for (let i = 0; i < 5; i++) assert.equal((await want('36', e)).status, 200)
   assert.equal(samples.reads.get('rules'), 1)
-  assert.equal(samples.reads.get(`count/${today}`), 1)
-  // What is taken reads the count anew, to write it, and /want then answers from what was written.
+  assert.equal(counts.asked, 1)
+  // What is taken asks the count anew, then adds to it, and /want then answers from what came back.
   assert.equal((await send(sample(), e)).response.status, 201)
   assert.equal(samples.reads.get('rules'), 1)
-  assert.equal(samples.reads.get(`count/${today}`), 2)
+  assert.equal(counts.asked, 3)
   assert.deepEqual(await mini(want('36', e)), { minimap: { found: 1, failed: 1 } }) // DAILY 2, one taken
-  assert.equal(samples.reads.get(`count/${today}`), 2)
+  assert.equal(counts.asked, 3)
+})
+
+test('sends at the same instant are all counted, and the count is written in the bucket every few minutes, not at every send', async () => {
+  const samples = bucket(), counts = counter(samples, true), e = { ...env(true, samples, '100'), DAILY: '100', LOG_DAILY: '100', COUNTS: counts }
+  const at = Date.now()
+  const sent = await Promise.all([...Array.from({ length: 20 }, (_, n) => sample({ ...SAID, n: String(n) })), logOf()].map((request) => worker.fetch(request, e)))
+  assert.deepEqual(sent.map((one) => one.status), Array(21).fill(201))
+  // Nothing written yet, and one alarm for all of them.
+  assert.equal(samples.kept.has(`count/${today}`), false)
+  assert.ok(counts.alarmAt! >= at + WRITTEN_WITHIN && counts.alarmAt! <= Date.now() + WRITTEN_WITHIN)
+  await counts.alarm()
+  const { all, logs, maps, apps } = count(samples) as Record<string, unknown>
+  assert.deepEqual({ all, logs, maps, apps }, { all: 20, logs: 1, maps: { '36': [0, 20] }, apps: { '0.13.0': 20, '0.14.0': 1 } })
+})
+
+test('a new day starts from what the bucket has of it, after writing the day before; a send late from the day before goes in the new one', async () => {
+  const samples = bucket(), counts = counter(samples, true)
+  const ask = async (day: string, add?: unknown): Promise<{ all: number }> => (await counts.get('all').fetch('https://count/', { method: 'POST', body: JSON.stringify({ day, add }) })).json()
+  const kept = (day: string): number | undefined => (samples.kept.has(`count/${day}`) ? JSON.parse(String(samples.kept.get(`count/${day}`)!.value)).all : undefined)
+  await ask('2026-01-01', { all: 3 })
+  samples.kept.set('count/2026-01-02', { value: '{"all":10}' })
+  // Asked alone, the new day writes nothing and lets go of nothing.
+  assert.equal((await ask('2026-01-02')).all, 10)
+  assert.equal(kept('2026-01-01'), undefined)
+  assert.equal((await ask('2026-01-02', { all: 1 })).all, 11)
+  assert.equal(kept('2026-01-01'), 3)
+  assert.equal((await ask('2026-01-01', { all: 1 })).all, 12)
+  await counts.alarm()
+  assert.deepEqual([kept('2026-01-01'), kept('2026-01-02')], [3, 12])
 })
 
 // The characters of the live demo (/character), with Blizzard played by the answers recorded in character.fixture.json: a
