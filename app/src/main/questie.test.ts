@@ -214,6 +214,23 @@ test('one the players saw selling is a vendor with what they saw, whatever flags
   expect(vane({})).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['inn', 'auction'], side: 'A', sells: [60] })
 })
 
+test('one whose trainer window the players saw is a trainer too, beside what QuestieDB says; not one friendly to no side', () => {
+  const db = openQuestie(game([
+    ...LINES,
+    `## X-Npc-3191-S: ${b64({ [NPC.name]: 'Cook Torka', [NPC.friendly]: 'H', [NPC.flags]: 2 })}`,
+    `## X-Npc-3191-${NPC.spawns}: ${b64({ 14: [[51, 42]] })}`,
+    `## X-Npc-244512-S: ${b64({ [NPC.name]: 'Ortak Lomgok', [NPC.friendly]: 'H', [NPC.sub]: 'Innkeeper', [NPC.flags]: 132 })}`,
+    `## X-Npc-244512-${NPC.spawns}: ${b64({ 616: [[13, 53]] })}`,
+    `## X-Npc-11557-S: ${b64({ [NPC.name]: 'Meilosh', [NPC.flags]: 23 })}`,
+    `## X-Npc-11557-${NPC.spawns}: ${b64({ 361: [[66, 3]] })}`,
+  ]))!
+  const pins = fixedPins(db)
+  expect(pins.find((p) => p.npc === 3191)).toMatchObject({ area: 14, layers: ['trainers'], trains: 'Cooking' })
+  expect(pins.find((p) => p.npc === 244512)).toMatchObject({ layers: ['vendors', 'inn', 'trainers'], trains: 'Cooking' })
+  expect(pins.some((p) => p.npc === 11557)).toBe(false)
+  expect(search(db, searchIndex(db), 'cooking apprentice', 12, doerIndex(db)).map((f) => f.name)).toEqual(expect.arrayContaining(['Cook Torka', 'Ortak Lomgok']))
+})
+
 test('fishing pools and catches are pinned from GatherLite, named by QuestieDB where it has them', () => {
   const db = openQuestie(game([
     ...LINES,

@@ -18,7 +18,7 @@ import { CATCHES, FISH, POOL_GROUPS, POOLS, type PoolGroup } from '../shared/fis
 import { NPC_ALSO, NPC_PLACES } from '../shared/npc-places'
 import { NPC_SELLS } from '../shared/npc-sells'
 import { QUEST_STEPS } from '../shared/quest-steps'
-import { professionWords, trainerKind } from '../shared/trainers'
+import { professionWords, SEEN_TRAINERS, trainerKind } from '../shared/trainers'
 import { gameLocale } from './client-files'
 
 /** The file of QuestieDB this app reads, in a game folder. Questie without it gives the app nothing. */
@@ -393,10 +393,11 @@ export function search(db: Questie, index: SearchIndex[], typed: string, most = 
   return found
 }
 
-/** The services of an NPC by QuestieDB's flags; one the players saw selling (npc-sells.ts) is a vendor, as QuestieDB gives Captain Dirgehammer and Captain O'Neal 4224, an inn and an auction house. */
+/** The services of an NPC by QuestieDB's flags; one the players saw selling (npc-sells.ts) is a vendor, as QuestieDB gives Captain Dirgehammer and Captain O'Neal 4224, an inn and an auction house; one whose trainer's window they saw (trainers-seen.ts) is a trainer too, as Cook Torka, to whom it gives quests only. */
 function servicesOfNpc(id: number, flags: unknown, seen: typeof NPC_SELLS = NPC_SELLS): ServiceLayer[] {
   const listed = typeof flags === 'number' ? servicesOf(flags) : []
-  return seen[id] && !listed.includes('vendors') ? ['vendors'] : listed
+  if (seen[id] && !listed.includes('vendors')) return ['vendors']
+  return SEEN_TRAINERS.has(id) && !listed.includes('trainers') ? [...listed, 'trainers'] : listed
 }
 
 /**
