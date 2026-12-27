@@ -4,6 +4,7 @@ import { BOSS_LOOT } from './boss-loot'
 import { DUNGEON_PINS } from './dungeon-pins'
 import type { ItemFacts } from './items'
 import { dropperAt, dropperFor, lootOf, lootRows } from './loot'
+import { MORE_BOSS_PINS } from './more-boss-pins'
 import { NEW_DUNGEON_PINS } from './new-dungeon-pins'
 
 test('a boss of the map is found in the table by its name, by its fight, or by its creature alone', () => {
@@ -14,6 +15,15 @@ test('a boss of the map is found in the table by its name, by its fight, or by i
   expect(lootOf(48, 'Gelihast')!.npc).toBe(6243)
   expect(lootOf(349, 'Noxxion')).toEqual({ npc: 13282, items: new Map() })
   expect(lootOf(36, 'Ras Frostwhisper')).toBeNull() // of another dungeon
+  expect(lootOf(230, "Doom'rel")!.items.has(11922)).toBe(true) // Blood-etched Blade, of The Seven
+})
+
+test('every boss with a skull in Hyjal Summit and The Barrow Deeps has its loot, and an item of theirs is sent there', () => {
+  const pins = MORE_BOSS_PINS.filter(([map]) => map === 2981 || map === 3052)
+  expect(pins).toHaveLength(22)
+  for (const [map, name] of pins) expect(lootOf(map, name)?.items.size, name).toBeGreaterThanOrEqual(10)
+  expect(dropperFor(278202)).toMatchObject({ map: 2981, boss: 'Bandalar, Summit Guardian', place: 'Hyjal Summit' }) // Dreampiercer
+  expect(dropperFor(278990)).toMatchObject({ map: 3052, boss: 'Umbrinoth', place: 'The Barrow Deeps' }) // Left Tusk of Umbrinoth
 })
 
 test('most bosses on the maps of the dungeons have their loot', () => {

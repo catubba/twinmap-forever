@@ -150,7 +150,7 @@ export interface Stat {
 }
 export type ListBlock = { type: 'list'; key: string; title?: string; empty?: string; rows: ListRow[]; of?: number }
 export type TableBlock = { type: 'table'; key: string; title?: string; empty?: string; columns: { title: string }[]; rows: TableRow[]; of?: number; ofColumns?: number }
-/** A button, or a box when check; on: the box is ticked. A click goes back to the addon (extClicks). */
+/** A button, or a box when check; on: the box is ticked, the button lit. A click goes back to the addon (extClicks). */
 export interface ExtAction {
   key: string
   label: string
@@ -164,7 +164,8 @@ export type Block =
   | { type: 'progress'; what: Value; progress: Progress; note?: string; tone?: Tone }
   | ListBlock
   | TableBlock
-  | { type: 'actions'; items: ExtAction[] }
+  /** pick: its buttons are one choice, drawn joined, the one with on picked. */
+  | { type: 'actions'; pick?: true; items: ExtAction[] }
 
 /** One line of live data, with no value while its addon has none to give. lines: what there is when the player asks for more, some with something at the right. */
 export interface Feed {
@@ -285,7 +286,7 @@ const BLOCKS: Record<Block['type'], Fields> = {
   progress: { 'what!': value, 'progress!': progress, note, tone },
   list: { 'key!': key, title: label, empty: note, 'rows!': listOf(LIMITS.rows, { 'key!': key, 'what!': value, count: num, value, note, progress, tone, done: yes, place: placeOf, group: label }), of: whole },
   table: { 'key!': key, title: label, empty: note, 'columns!': listOf(LIMITS.columns, { 'title!': label }), 'rows!': listOf(LIMITS.rows, { 'key!': key, 'cells!': cells, tone }), of: whole, ofColumns: whole },
-  actions: { 'items!': listOf(LIMITS.actions, { 'key!': key, 'label!': label, check: yes, on: yes }) },
+  actions: { pick: yes, 'items!': listOf(LIMITS.actions, { 'key!': key, 'label!': label, check: yes, on: yes }) },
 }
 
 /** A panel as it may be shown: what holds of it, and what is to be said of the rest. */

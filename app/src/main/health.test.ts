@@ -39,12 +39,13 @@ test('a report holds what was kept while the choice was on, and the server takes
   let on = false
   const stop = startHealth(() => on, () => null, () => [], () => [], () => {}).stop
   fault('kept while off')
-  look(10, true)
+  look(10)
   expect(report(PLACES, NAMES)).toBeNull()
   on = true
   fault(`map: cannot open ${GAME}\\Data`)
   fault(`map: cannot open ${GAME}\\Data`)
-  for (const ms of [100, 200, 300, 400, 5000]) look(ms, ms < 400)
+  for (const ms of [100, 200, 300, 400, 5000]) look(ms, ms < 400 ? undefined : 'not sure')
+  look(0, 'screen not read') // no minimap on the screen: nothing was looked through
   const kept = report(PLACES, NAMES)!
   expect(kept).toEqual({ id: kept.id, errors: ['map: cannot open <game>\\Data'], looks: 5, failed: 2, ms: [300, 5000, 5000] })
   expect('error' in errorsFor(new URLSearchParams({ app: '0.14.0', build: '1.60.1.70938', locale: 'enUS', os: process.platform }), JSON.stringify(kept))).toBe(false)

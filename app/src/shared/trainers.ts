@@ -308,9 +308,9 @@ export const TRAINER_KINDS: Record<string, TrainerKind> = {
   Riding: { part: 'rest', icon: 132261, told: /Riding|Mechanostrider Pilot/ },
 }
 
-/** The kind of a trainer (a key of TRAINER_KINDS) by its title in English, or by what it is known to teach where the title does not say; none for the few neither tells. */
+/** The kind of a trainer (a key of TRAINER_KINDS) by its title in English, or by what it is known to teach where the title does not say (a profession, then the class players saw it teach); none for the few neither tells. */
 export const trainerKind = (npc: number, title: string): string | undefined =>
-  Object.keys(TRAINER_KINDS).find((kind) => TRAINER_KINDS[kind]!.told.test(title)) ?? Object.keys(TRAINER_KINDS).find((kind) => professionWords(npc).startsWith(kind))
+  Object.keys(TRAINER_KINDS).find((kind) => TRAINER_KINDS[kind]!.told.test(title)) ?? Object.keys(TRAINER_KINDS).find((kind) => professionWords(npc).startsWith(kind)) ?? SEEN_TRAINERS.get(npc)?.c
 
 /** Whether a kind of trainer is for a character: its class, a profession it has learned, or one for everyone. While its class or its skills are not read, every one is. */
 export function trainsFor(kind: string, cls: string | undefined, skills: unknown): boolean {
@@ -328,11 +328,12 @@ function teaches(npc: number, read?: TrainerRead): [string, number, number[]][] 
   return all.map(([name, p]): [string, number, number[]] => [name, p.ranks.reduce((bits, r, i) => (spells.has(r[1]) ? bits | (1 << i) : bits), 0), p.teach.flatMap(([, s]) => s).filter((s) => spells.has(s))]).filter(some)
 }
 
-const SEEN = new Map(TRAINERS_SEEN.map((t) => [t.n, t]))
+/** The trainers of the participation programme by their number: each opened a trainer's window for a player. */
+export const SEEN_TRAINERS = new Map(TRAINERS_SEEN.map((t) => [t.n, t]))
 
 /** The words a profession trainer is searched by, in English as the game's own: its profession, and each rank it teaches ("enchanting artisan"). */
 export function professionWords(npc: number): string {
-  return teaches(npc, SEEN.get(npc))
+  return teaches(npc, SEEN_TRAINERS.get(npc))
     .flatMap(([profession, gives]) => [profession, ...PROFESSIONS[profession]!.ranks.filter((_, i) => gives & (1 << i)).map(([rank]) => rank)])
     .join(' ')
 }

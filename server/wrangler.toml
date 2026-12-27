@@ -32,9 +32,9 @@ DAILY = "3000" # samples taken in a day from everyone (a sample is 51 KB on aver
 MAP_DAILY = "100" # of them, from one dungeon: this many where the place was found, and as many where it was not. The rules may give another for a dungeon (each)
 MAP_PLACED = "100" # and from one dungeon, besides those, this many with the true place from the flight masters, fresh (M15-F32)
 MAP_ALONE = "20" # and of those where the place was found, no more than this many from one dungeon with no true place beside it: nobody can tell whether they are right
-LOG_DAILY = "3000" # sessions of the addon's log taken in a day from everyone (a session is 200 KB at the most, 2 KB on average); 0 takes none
+LOG_DAILY = "6000" # sessions of the addon's log taken in a day from everyone (a session is 200 KB at the most, 2 KB on average); 0 takes none
 DEMO_ORIGIN = "https://twinmap.app" # the site whose pages may ask for a character (/character)
-ERRORS_DAILY = "2000" # reports of the app's health taken in a day from everyone (a few kilobytes each, one every half hour at most from an app); 0 takes none
+ERRORS_DAILY = "5000" # reports of the app's health taken in a day from everyone (a few kilobytes each, one every half hour at most from an app); 0 takes none
 AUCTION_DAILY = "3000" # scans of the Chinese auction houses taken in a day from everyone (450 KB for a big house, 1 MB at the most; gone within the hour); 0 takes none
 
 # About five messages a minute from one address (and five scans of auction houses, counted apart). Cloudflare counts loosely: a quick burst gets
@@ -63,9 +63,19 @@ period = 60
 name = "COUNTER"
 class_name = "Counter"
 
+# The one count of the day (src/daycount.ts), written in the bucket every five minutes: at every send it would be a second write,
+# and the free plan has a million of those a month. A send takes two requests and one row written of the 100,000 of each a day.
+[[durable_objects.bindings]]
+name = "COUNTS"
+class_name = "DayCount"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Counter"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["DayCount"]
 
 # No cron here: the hour of the prices is a Worker of its own, with no address (server/prices/cron.ts). Empty, so a
 # publish takes away the cron this Worker had for a moment (21 November 2026).

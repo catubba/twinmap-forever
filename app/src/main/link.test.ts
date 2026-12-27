@@ -21,11 +21,12 @@ const kept = <T>(key: string, make: () => T): T => {
 const rect = (x: number, y: number, width: number, height: number): Uint8Array =>
   kept(`${x} ${y} ${width} ${height}`, () => Uint8Array.from({ length: width * height * 3 }, (_, i) => pixel(x + (Math.floor(i / 3) % width), y + Math.floor(i / 3 / width))))
 
+let game: 'open' | 'gone' = 'open'
 let area: (Rect & { edges: Rect | null }) | null = null // told on Linux only
 vi.mock('./capture', () => ({
   areaOf: () => area,
   captureAllowed: () => true, findWindow: () => null, overEdges: () => [], programOf: () => null, screensInHdr: () => null, showsOnly: () => true, readBox: () => null,
-  findGameWindow: () => 1, windowState: () => 'open', placeOf: () => ({ x: 0, y: 0, off: [] }), clientSize: () => ({ width: WIDE, height: HIGH }),
+  findGameWindow: () => (game === 'open' ? 1 : null), windowState: () => game, placeOf: () => ({ x: 0, y: 0, off: [] }), clientSize: () => ({ width: WIDE, height: HIGH }),
   readRect: (_: number, x: number, y: number, width: number, height: number) => ({ width, height, rgb: rect(x, y, width, height), at: { x, y } }),
   readRowLater: async (_: number, at: Edge) => {
     const side = at === 'left' || at === 'right', rgb = rect(at === 'right' ? WIDE - 1 : 0, at === 'bottom' ? HIGH - 1 : 0, side ? 1 : WIDE, side ? HIGH : 1)
@@ -70,5 +71,19 @@ test('what the edges of the window show is told for the log: the whole window, o
   } finally {
     area = null
     link.stop()
+  }
+})
+
+test('the game closing takes back the length asked of the blocks', async () => {
+  const told: (number | false)[] = [], link = startLink(undefined, undefined, undefined, undefined, undefined, undefined, (cells) => told.push(cells))
+  try {
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(told).toEqual([])
+    game = 'gone'
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(told).toEqual([false])
+  } finally {
+    link.stop()
+    game = 'open'
   }
 })

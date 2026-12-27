@@ -208,6 +208,8 @@ test('the kind of a trainer comes from its English title, then from what it is k
   expect(trainerKind(2818, 'Superior Butcher')).toBe('Cooking')
   // In no list, and the title does not say: by the recipes players saw them teach.
   expect([[249235, 'Cenarion Circle'], [251684, ''], [249968, ''], [259585, 'Emerald Circle']].map(([npc, title]) => trainerKind(npc as number, title as string))).toEqual(['Engineering', 'Engineering', 'Cooking', 'Alchemy'])
+  // Of a class: Alanndarian Nightsong and Strahad Farsan, with no title. Apothecary Renferrel's window came under the class of who read it: a profession first.
+  expect([[3702, ''], [6251, ''], [1937, 'Royal Apothecary Society']].map(([npc, title]) => trainerKind(npc as number, title as string))).toEqual(['HUNTER', 'WARLOCK', 'Alchemy'])
 })
 
 test('Only mine: the class, the professions learned and what is for everyone; all while nothing is read', () => {

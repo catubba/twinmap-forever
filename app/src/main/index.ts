@@ -102,9 +102,9 @@ function findGameFolder(picked: string | undefined): string | null {
 // leaves an uninstaller beside the app: one run from the sources or from a build folder keeps the map with the usual ones.
 const INSTALLED = process.platform === 'win32' && existsSync(join(dirname(process.execPath), 'Uninstall Twinmap.exe'))
 type Picture = 'items' | 'pictures' | 'ground' | 'dungeon'
-function startTiles(gameFolder: string | null): { status: () => TilesStatus; item: (kind: Picture, id: number) => Promise<boolean>; settled: () => Promise<void>; stop: () => void } {
+function startTiles(gameFolder: string | null): { status: () => TilesStatus; item: (kind: Picture, id: number) => Promise<boolean>; settled: () => Promise<void>; damaged: () => number; stop: () => void } {
   let status: TilesStatus = { state: 'looking' }
-  if (!gameFolder) return { status: () => ({ state: 'no-game' }), item: () => Promise.resolve(false), settled: () => Promise.resolve(), stop: () => {} }
+  if (!gameFolder) return { status: () => ({ state: 'no-game' }), item: () => Promise.resolve(false), settled: () => Promise.resolve(), damaged: () => 0, stop: () => {} }
   // Whoever waits for the map to be ready, or to have failed.
   let waiting: (() => void)[] = []
   const settle = (): void => {
@@ -116,9 +116,13 @@ function startTiles(gameFolder: string | null): { status: () => TilesStatus; ite
   const worker = startTilesWorker({ workerData: { gameFolder, base, nav: navFolder(), openmap: join(dirname(navFolder()), 'openmap') } })
   // The picture of an item, or of a spell by its file, the folder does not have yet is made by the worker, which has the game's archive (item-icons.ts).
   const items = new Map<string, ((made: boolean) => void)[]>()
-  worker.on('message', (told: TilesStatus | { asked: string; made: boolean } | { buildings: { problem?: string } }) => {
+  const damaged = new Set<number>() // the files of the game the buildings and objects are made without (damage.ts)
+  worker.on('message', (told: TilesStatus | { asked: string; made: boolean } | { buildings: { problem?: string; damaged?: number[] } }) => {
     // the buildings of the 3D view, made after the rest (buildings.ts): the view asks for them by itself
-    if ('buildings' in told) return void (told.buildings.problem && fault(`buildings: ${told.buildings.problem}`))
+    if ('buildings' in told) {
+      for (const id of told.buildings.damaged ?? []) damaged.add(id)
+      return void (told.buildings.problem && fault(`buildings: ${told.buildings.problem}`))
+    }
     if (!('asked' in told)) {
       if (told.state === 'failed') fault(`map: ${told.message}`)
       status = told
@@ -152,7 +156,7 @@ function startTiles(gameFolder: string | null): { status: () => TilesStatus; ite
     waiting = []
     unmade()
   }
-  return { status: () => status, item, settled, stop }
+  return { status: () => status, item, settled, damaged: () => damaged.size, stop }
 }
 
 // Askings of a worker thread, each waiting under its number for the answer that carries it.
@@ -411,17 +415,16 @@ function createWindow(): void {
     event.preventDefault()
   })
 
-  // A page that falls over (out of memory, a crash) is said in the record and loaded again, at most
-  // once a minute: never a window left empty, never one that loads again and again.
+  // A page that falls over (out of memory, a crash) is said in the record and loaded again, at once or, when it was already
+  // loaded again less than a minute ago, once the minute is up: never a window left empty, never one that loads again and again.
   let reloadedAt = 0
   win.webContents.on('render-process-gone', (_event, gone) => {
-    const again = gone.reason !== 'clean-exit' && Date.now() - reloadedAt > 60_000
-    const line = `window: page gone (${gone.reason}, code ${gone.exitCode})${again ? ', loaded again' : ''}`
-    if (gone.reason === 'clean-exit') record.say(line)
-    else fault(line)
-    if (!again || win.isDestroyed()) return
-    reloadedAt = Date.now()
-    win.webContents.reload()
+    const line = `window: page gone (${gone.reason}, code ${gone.exitCode})`
+    if (gone.reason === 'clean-exit') return record.say(line)
+    const wait = Math.max(0, reloadedAt + 60_000 - Date.now())
+    fault(`${line}, loaded again${wait ? ' after a minute' : ''}`)
+    reloadedAt = Date.now() + wait
+    setTimeout(() => win.isDestroyed() || win.webContents.reload(), wait)
   })
   win.webContents.on('unresponsive', () => fault('window: page not answering'))
   // An error the page did not catch, as its console tells it; not the pictures it could not find, which are many and expected.
@@ -460,8 +463,8 @@ function createWindow(): void {
       const made = tiles.status()
       return made.state === 'ready' ? made.folder : null
     },
-    (report, seen, own, now, loaded) => {
-      const run = samples.take(report, seen, own, now, loaded), killed = bosses.take(report, now)
+    (report, seen, own, now, loaded, heard) => {
+      const run = samples.take(report, seen, own, now, loaded, heard), killed = bosses.take(report, now)
       if (!(run || killed) || !gameFolder || !sends()) return
       const build = installedBuild(gameFolder)?.version, locale = gameLocale(gameFolder)
       if (!build || !locale) return record.say('samples: not sent, the build or the language of the game is not known')
@@ -485,7 +488,22 @@ function createWindow(): void {
         record.say('filter: not told, the way to the addon is not ready')
       }
     },
+    // The addon cuts what it says in shorter blocks, which end before what covers the strip (Strip.lua).
+    (cells) => {
+      if (cells === blockCells) return
+      record.say(cells ? `cover: part of the strip is covered, the addon is asked for blocks of ${cells} cells at most` : 'cover: the game closed, the addon is asked for blocks of any length')
+      blockCells = cells
+      if (!gameFolder || !addonHearsFonts(gameFolder)) return
+      try {
+        send(addonsFolder(gameFolder), { cells }, true)
+      } catch {
+        // the way to the addon is not ready: the start send tells it
+      }
+    },
   )
+  // How many cells of the strip a block may take, false for the whole edge: found again at each run of the app and of the
+  // game, since what covered the strip may be gone.
+  let blockCells: number | false = false
   // The Pause button: the app stops reading the strip and asks the addon to stop drawing it, for this run
   // of the app and that session of the game's interface alone. The part "pause" is a number new at every
   // ask, so that an ask after a /reload is news; false takes it back. Never kept: the app starts unpaused.
@@ -741,7 +759,7 @@ function createWindow(): void {
   // turns it on in the settings. The same page, the same map files, and what a page may ask for above.
   let lan: Lan | null = null
   let lanWord: SetupStatus['lan'] = null
-  const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}), ...(settings.web ? { web: settings.web } : {}) })
+  const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), ...(tiles.damaged() ? { damaged: tiles.damaged() } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}), ...(settings.web ? { web: settings.web } : {}) })
   const lanUrl = async (): Promise<void> => {
     if (!lan) return
     const address = await homeAddress()
@@ -1094,7 +1112,7 @@ function createWindow(): void {
     channel = installChannel(addons, !fonts)
       // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay. So are the panels of
       // other addons it had open.
-      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false } : {}) }, addonHearsFonts(gameFolder!)))
+      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false, cells: blockCells } : {}) }, addonHearsFonts(gameFolder!)))
       .then(() => (ext.again(), (extWay = true)))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
       // A font that something else had open just then (the game, an antivirus): all of it again at the next look, or the panels

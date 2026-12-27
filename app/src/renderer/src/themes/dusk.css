@@ -139,6 +139,9 @@
 :root[data-theme='dusk'] .mapbox::after { box-shadow: inset 0 0 0 1px #ffffff17, inset 0 0 60px 0 #0007 }
 :root[data-theme='dusk'] .view { height: 26px; border: 1px solid #ffffff1f; border-radius: 2px; background: #181d2de6; box-shadow: none; color: var(--text-off); text-shadow: none; font: 500 13.5px/24px var(--font) }
 :root[data-theme='dusk'] .view .knob { height: 24px; border-radius: 1px; background: color-mix(in srgb, var(--accent) 28%, transparent); box-shadow: inset 0 0 0 1px var(--accent) }
+:root[data-theme='dusk'] .pick { border: 1px solid #ffffff1f; border-radius: 2px; background: #181d2de6; box-shadow: none }
+:root[data-theme='dusk'] .pick button { border-radius: 1px; text-shadow: none }
+:root[data-theme='dusk'] .pick button[aria-pressed='true'] { color: #fff; background: color-mix(in srgb, var(--accent) 28%, transparent); box-shadow: inset 0 0 0 1px var(--accent) }
 :root[data-theme='dusk'] .corner .btn { background: #181d2de6 }
 
 /* The plate of the next stop: no light along its top, no bronze edge; a line of shadow under it only. */

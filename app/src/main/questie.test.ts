@@ -9,7 +9,9 @@ import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-f
 import { sentKeys } from './keys'
 import type { GameMap } from '../shared/maps'
 import { CATCHES, POOL_GROUPS, POOLS } from '../shared/fishing'
-import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps, type Questie } from './questie'
+import { GATHER_PLACES } from '../shared/gather-places'
+import { resourceOf, type FixedPin } from '../shared/services'
+import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, morePlaces, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps, type Questie } from './questie'
 
 // Writes a value the way QuestieDB does: CBOR, then base64. Only what these tests need.
 function enc(v: unknown): Buffer {
@@ -186,8 +188,8 @@ test('who offers a service is pinned where they stand, and so are ore and herbs'
     `## X-Item-60-S: ${b64({ [ITEM.name]: 'Copper Shortsword' })}`,
     `## X-Item-60-${ITEM.vendors}: ${b64([105])}`,
   ]))!
-  // A vendor or a trainer carries its number for its panel, and a vendor what it sells. Fishing has its own test.
-  expect(fixedPins(db).filter((p) => !p.layers.includes('fishing'))).toEqual([
+  // A vendor or a trainer carries its number for its panel, and a vendor what it sells. Fishing and the new zones have their own tests.
+  expect(fixedPins(db).filter((p) => !p.layers.includes('fishing') && (p.area === 12 || p.area === 40))).toEqual([
     // Miller Odo sells (flags 4) in the two zones he stands in; the place inside an instance is left out.
     { area: 12, x: 42.5, y: 65.25, name: 'Miller Odo', layers: ['vendors'], side: 'A', npc: 101 },
     { area: 40, x: 10, y: 20, name: 'Miller Odo', layers: ['vendors'], side: 'A', npc: 101 },
@@ -210,6 +212,23 @@ test('one the players saw selling is a vendor with what they saw, whatever flags
   const vane = (seen: Record<number, number[]>): unknown => fixedPins(db, seen).find((p) => p.name === 'Captain Vane')
   expect(vane({ 107: [61] })).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['vendors'], side: 'A', npc: 107, sells: [60, 61] })
   expect(vane({})).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['inn', 'auction'], side: 'A', sells: [60] })
+})
+
+test('one whose trainer window the players saw is a trainer too, beside what QuestieDB says; not one friendly to no side', () => {
+  const db = openQuestie(game([
+    ...LINES,
+    `## X-Npc-3191-S: ${b64({ [NPC.name]: 'Cook Torka', [NPC.friendly]: 'H', [NPC.flags]: 2 })}`,
+    `## X-Npc-3191-${NPC.spawns}: ${b64({ 14: [[51, 42]] })}`,
+    `## X-Npc-244512-S: ${b64({ [NPC.name]: 'Ortak Lomgok', [NPC.friendly]: 'H', [NPC.sub]: 'Innkeeper', [NPC.flags]: 132 })}`,
+    `## X-Npc-244512-${NPC.spawns}: ${b64({ 616: [[13, 53]] })}`,
+    `## X-Npc-11557-S: ${b64({ [NPC.name]: 'Meilosh', [NPC.flags]: 23 })}`,
+    `## X-Npc-11557-${NPC.spawns}: ${b64({ 361: [[66, 3]] })}`,
+  ]))!
+  const pins = fixedPins(db)
+  expect(pins.find((p) => p.npc === 3191)).toMatchObject({ area: 14, layers: ['trainers'], trains: 'Cooking' })
+  expect(pins.find((p) => p.npc === 244512)).toMatchObject({ layers: ['vendors', 'inn', 'trainers'], trains: 'Cooking' })
+  expect(pins.some((p) => p.npc === 11557)).toBe(false)
+  expect(search(db, searchIndex(db), 'cooking apprentice', 12, doerIndex(db)).map((f) => f.name)).toEqual(expect.arrayContaining(['Cook Torka', 'Ortak Lomgok']))
 })
 
 test('fishing pools and catches are pinned from GatherLite, named by QuestieDB where it has them', () => {
@@ -236,6 +255,28 @@ test('fishing pools and catches are pinned from GatherLite, named by QuestieDB w
   expect(pools.find((p) => p.kind === 'firefin')!.name).toBe('Firefin Snapper School')
 })
 
+test('ore and herbs of the new zones that QuestieDB lacks are pinned beside those it has, none twice', () => {
+  const table = [[1735, 'Iron Deposit', 40, 10, 10, 20, 20, 30, 30], [2046, 'Goldthorn', 40, 10, 10], [1, 'Mill Sack', 40, 5, 5]] as const
+  const has: FixedPin[] = [
+    { area: 40, x: 10.2, y: 10.1, name: 'Eisenvorkommen', layers: ['ore'], kind: 'iron', need: 125 },
+    { area: 40, x: 20.3, y: 20, name: 'Goldader', layers: ['ore'], kind: 'gold', need: 155 },
+    { area: 12, x: 30, y: 30, name: 'Eisenvorkommen', layers: ['ore'], kind: 'iron', need: 125 },
+  ]
+  expect(morePlaces(has, (id, english) => (id === 1735 ? 'Eisenvorkommen' : english), table)).toEqual([
+    // The first place is QuestieDB's own; the second is that of its gold vein, to be one pin with it.
+    { area: 40, x: 20.3, y: 20, name: 'Eisenvorkommen', layers: ['ore'], kind: 'iron', need: 125 },
+    { area: 40, x: 30, y: 30, name: 'Eisenvorkommen', layers: ['ore'], kind: 'iron', need: 125 },
+    { area: 40, x: 10, y: 10, name: 'Goldthorn', layers: ['herbs'], kind: 'Goldthorn', need: 170 },
+  ])
+})
+
+test('the table of the new zones holds only ore and herbs the map knows, in Riverglades too', () => {
+  const pins = morePlaces([], (_, english) => english)
+  expect(GATHER_PLACES.every(([, english, , ...at]) => resourceOf(english)?.kind && at.length % 2 === 0 && at.every((v) => v >= 0 && v <= 100))).toBe(true)
+  expect([...new Set(pins.map((p) => p.area))].sort()).toEqual([16591, 16593, 16651, 616])
+  for (const layer of ['ore', 'herbs']) expect(pins.filter((p) => p.area === 16591 && p.layers[0] === layer).length).toBeGreaterThan(100)
+})
+
 test('with the game in another language, ore and herbs are still told by their English names and shown by the translated ones', () => {
   const zipped = (v: unknown): string => deflateSync(enc(v)).toString('base64')
   const db = openQuestie(
@@ -250,7 +291,7 @@ test('with the game in another language, ore and herbs are still told by their E
     ]),
     'frFR',
   )!
-  expect(fixedPins(db).filter((p) => p.layers[0] === 'ore' || p.layers[0] === 'herbs')).toEqual([
+  expect(fixedPins(db).filter((p) => (p.layers[0] === 'ore' || p.layers[0] === 'herbs') && (p.area === 12 || p.area === 40))).toEqual([
     { area: 12, x: 30, y: 30, name: 'Filon de cuivre', layers: ['ore'], kind: 'copper', need: 1 },
     { area: 40, x: 70, y: 70, name: 'Pacifique', layers: ['herbs'], kind: 'Peacebloom', need: 1 },
   ])
@@ -398,7 +439,7 @@ test('a place in zone 1 is read in zone 1, though QuestieDB writes its zones as 
   expect(db.places('Object', 910)).toEqual({ 1: [[60, 61]] })
   expect(db.zoneIndex.Npc.get('1')).toEqual([110, 111, 112])
   expect(db.zoneIndex.Npc.has('0')).toBe(false)
-  expect(fixedPins(db).filter((p) => p.name === 'Innkeeper Belm' || p.name === 'Copper Vein').map((p) => p.area)).toEqual([1, 1])
+  expect(fixedPins(db).filter((p) => p.area < 100 && (p.name === 'Innkeeper Belm' || p.name === 'Copper Vein')).map((p) => p.area)).toEqual([1, 1])
   expect(shownFromLog(db, [{ id: 10, done: false, objectives: [] }]).icons.objective).toEqual([{ quest: 10, area: 1, x: 70, y: 71, kind: 'event' }])
 })
 
@@ -558,6 +599,21 @@ test("what the addon's log need not send: a creature, an object or a quest Quest
   expect(['npc 101', 'npc 103', 'npc 104', 'object 900', 'object 901'].map((k) => placed(db, k.split(' ')[0]!, +k.split(' ')[1]!))).toEqual([true, true, false, true, false])
   // A quest whose rats stand somewhere; one that asks for nothing with a place; one QuestieDB has not.
   expect([11, 8, 12345].map((id) => placed(db, 'quest', id))).toEqual([true, false, false])
+})
+
+test('ore and herbs are sent from a zone QuestieDB has none of their kind in; any other object only when it has no place at all', () => {
+  const zone = (id: number, area: number, level: GameMap['level'] = 'zone'): GameMap => ({ id, name: '', parent: 1415, level, continent: 0, rect: null, area })
+  const elwynn = zone(1429, 12), riverglades = zone(2548, 16591)
+  const db = openQuestie(game([...LINES,
+    `## X-Object-911-S: ${b64({ [OBJECT.name]: 'Copper Vein' })}`,
+    `## X-Object-911-${OBJECT.spawns}: ${b64({ 12: [[30, 30]] })}`,
+    `## X-Object-912-S: ${b64({ [OBJECT.name]: 'Peacebloom' })}`,
+    `## X-Object-912-${OBJECT.spawns}: ${b64({ 12: [[40, 40]] })}`,
+  ]))!
+  expect([911, 912, 900].map((id) => placed(db, 'object', id, elwynn))).toEqual([true, true, true])
+  expect([911, 912, 900].map((id) => placed(db, 'object', id, riverglades))).toEqual([false, false, true])
+  // The zone not told, or a continent's map: anywhere will do, as before.
+  expect([placed(db, 'object', 911), placed(db, 'object', 911, zone(1415, 0, 'continent'))]).toEqual([true, true])
 })
 
 test('an NPC met where QuestieDB has it is not sent, one met elsewhere or that QuestieDB lacks is (M15-F24)', () => {

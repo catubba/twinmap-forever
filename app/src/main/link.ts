@@ -2,7 +2,7 @@
 // keeps the character's state up to date.
 import { createGame, type GameState } from '../shared/game'
 import { LOST_AFTER, type LinkSnapshot } from '../shared/link'
-import { decodeRow, readStrip, rowLooks, sharpened, startHidden, stretchAfter } from '../shared/strip'
+import { decodeRow, readStrip, rowLooks, sharpened, startHidden, stretchAfter, watchCover, type Reading } from '../shared/strip'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { worldOfYards } from '../shared/inside'
@@ -85,7 +85,7 @@ function twoLines(rgb: Uint8Array, side: boolean): [Uint8Array, Uint8Array] {
  */
 export function startLink(
   tilesFolder: () => string | null = () => null,
-  looked: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number, loaded?: number) => void = () => {},
+  looked: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number, loaded?: number, heard?: number) => void = () => {},
   // Paused, a strip was seen on the game's window: the addon draws again (a /reload, a login) and is to be asked once more.
   drawnWhilePaused: () => void = () => {},
   // Whether a newer app comes by itself at the next start (update.ts): else the player is told how to get it.
@@ -94,6 +94,9 @@ export function startLink(
   far: () => boolean = () => true,
   // A filter on the game's picture spoils the strip: told once in a run of the app, with the edge.
   filterFound: (edge: Edge) => void = () => {},
+  // Something covers part of the strip: the cells a block may take to end before it. False when the game closes: what
+  // covered it may be gone at the next start, and is looked for again.
+  coverFound: (cells: number | false) => void = () => {},
 ): { snapshot: () => LinkSnapshot; strip: () => string | null; inside: () => ReturnType<ReturnType<typeof startInside>['report']>; cut: (x: number, y: number, width: number, height: number) => ReturnType<typeof readRect>; pause: (on: boolean) => void; stop: () => void } {
   const game = createGame(automaticUpdates)
   // Inside a dungeon the game tells addons no place: there, and only there, it is found from the minimap on the screen.
@@ -102,6 +105,12 @@ export function startLink(
   // A place told again as it was keeps the moment it was first told.
   const held = (place: Inside | null, now: number): (Inside & { at: number }) | null =>
     place && (found && found.u === place.u && found.v === place.v && found.facing === place.facing && found.level === place.level && found.open === place.open && found.z === place.z ? found : { ...place, at: now })
+  let cover = watchCover()
+  const take = (reading: Reading, now: number): void => {
+    game.feed(reading, now)
+    const cells = cover(reading)
+    if (cells !== null) coverFound(cells)
+  }
   const startedAt = Date.now(), cpuAtStart = process.cpuUsage()
   let hwnd: WindowHandle | null = null
   let status: LinkSnapshot['game'] = 'closed'
@@ -165,9 +174,9 @@ export function startLink(
     const told = inside.report(), report = told?.report ?? null
     if (report === said) return
     said = report
-    if (report) look(performance.now() - began, report.why === undefined) // a new report: the look searched (health.ts)
+    if (report) look(performance.now() - began, report.why) // a new report: the look searched (health.ts)
     const cut = at as { x: number; y: number; size: number } | null
-    looked(report, cut && told ? told.seen : null, () => !!cut && showsOnly(window, cut.x, cut.y, cut.size), now, game.state.sections.pos?.load)
+    looked(report, cut && told ? told.seen : null, () => !!cut && showsOnly(window, cut.x, cut.y, cut.size), now, game.state.sections.pos?.load, game.state.updatedAt.pos)
   }
 
   // Gives how long until the next tick: the strip is read every READ_EVERY only while there is one to read.
@@ -179,7 +188,7 @@ export function startLink(
       status = 'open'
       if (!row) return READ_EVERY
       reads++
-      game.feed(decodeRow(row), now)
+      take(decodeRow(row), now)
       // In a trial the minimap is cut from the window TWINMAP_WINDOW names by its title, as the portrait is.
       const stand = process.env.TWINMAP_WINDOW ? findWindow(process.env.TWINMAP_WINDOW) : null
       if (stand !== null) lookInside(stand, now)
@@ -200,6 +209,8 @@ export function startLink(
     if (state === 'gone') {
       hwnd = null
       status = 'closed'
+      cover = watchCover()
+      coverFound(false)
       return READ_EVERY
     }
     status = state
@@ -243,7 +254,7 @@ export function startLink(
     if (reading.kind === 'block') blockAt = now
     if (reading.kind !== 'none') edgeSeenAt = now
     else if (edge === 'top' && startHidden(row)) hiddenAt = now
-    game.feed(reading, now)
+    take(reading, now)
     stretch = stretchAfter(stretch, row, read.drew)
     lookInside(hwnd, now)
   }

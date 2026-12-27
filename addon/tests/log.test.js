@@ -259,6 +259,9 @@ test('a catch told in yards says which way the character faces and the pool the 
   fish('GAME.west = 751'); // a few steps along the shore
   fish('GAME.west = 760'); // somewhere else
   fish('TIP("Косяк шалфокуня")'); // another language
+  fish('TIP("Stonescale Eel Swarm")');
+  fish('TIP("Schwarm großer Weisenfische")');
+  fish('TIP("School of Deviate Fish")');
   addon.run(46);
   fish(''); // long after
   fish('issecretvalue = function(v) return v == GAME.facing or v == "Sagefish School" end; TIP("Sagefish School")'); // what the game hides
@@ -269,6 +272,9 @@ test('a catch told in yards says which way the character faces and the pool the 
     [12, -8881.4, 751, 5.5193, 180682],
     [12, -8881.4, 760, 5.5193, 0],
     [12, -8881.4, 760, 5.5193, 180663],
+    [12, -8881.4, 760, 5.5193, 180712],
+    [12, -8881.4, 760, 5.5193, 180684],
+    [12, -8881.4, 760, 5.5193, 180658],
     [12, -8881.4, 760, 5.5193, 0],
     [12, -8881.4, 760, -1, 0],
   ]);

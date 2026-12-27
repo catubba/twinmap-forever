@@ -512,10 +512,12 @@ body {
     inset 0 0 0 1px var(--bronze-400),
     var(--halo);
 }
-.btn[aria-busy='true'] {
+.btn[aria-busy='true'],
+.pick button[aria-busy='true'] {
   cursor: progress;
 }
-.btn[aria-busy='true']::after {
+.btn[aria-busy='true']::after,
+.pick button[aria-busy='true']::after {
   content: '...';
   display: inline-block;
   width: 1em;

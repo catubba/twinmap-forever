@@ -10,6 +10,7 @@ import { wowheadOf } from '../shared/wowhead'
 import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
 import { dropperFor, MANY, type BossDrops } from '../shared/loot'
+import { GATHER_PLACES } from '../shared/gather-places'
 import { goodsOf, resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
 import { t, type Key } from '../shared/i18n'
 import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
@@ -17,7 +18,7 @@ import { CATCHES, FISH, POOL_GROUPS, POOLS, type PoolGroup } from '../shared/fis
 import { NPC_ALSO, NPC_PLACES } from '../shared/npc-places'
 import { NPC_SELLS } from '../shared/npc-sells'
 import { QUEST_STEPS } from '../shared/quest-steps'
-import { professionWords, trainerKind } from '../shared/trainers'
+import { professionWords, SEEN_TRAINERS, trainerKind } from '../shared/trainers'
 import { gameLocale } from './client-files'
 
 /** The file of QuestieDB this app reads, in a game folder. Questie without it gives the app nothing. */
@@ -392,21 +393,26 @@ export function search(db: Questie, index: SearchIndex[], typed: string, most = 
   return found
 }
 
-/** The services of an NPC by QuestieDB's flags; one the players saw selling (npc-sells.ts) is a vendor, as QuestieDB gives Captain Dirgehammer and Captain O'Neal 4224, an inn and an auction house. */
+/** The services of an NPC by QuestieDB's flags; one the players saw selling (npc-sells.ts) is a vendor, as QuestieDB gives Captain Dirgehammer and Captain O'Neal 4224, an inn and an auction house; one whose trainer's window they saw (trainers-seen.ts) is a trainer too, as Cook Torka, to whom it gives quests only. */
 function servicesOfNpc(id: number, flags: unknown, seen: typeof NPC_SELLS = NPC_SELLS): ServiceLayer[] {
   const listed = typeof flags === 'number' ? servicesOf(flags) : []
-  return seen[id] && !listed.includes('vendors') ? ['vendors'] : listed
+  if (seen[id] && !listed.includes('vendors')) return ['vendors']
+  return SEEN_TRAINERS.has(id) && !listed.includes('trainers') ? [...listed, 'trainers'] : listed
 }
 
 /**
  * The pins that are there whatever the character does: every NPC with a service to offer, on each
- * place it stands, every vein of ore and every herb, and where fish are caught and pools may appear (fishing.ts),
+ * place it stands, every vein of ore and every herb (with those of the new zones it lacks), and where fish are caught and pools may appear (fishing.ts),
  * named in the game's language by QuestieDB.
  */
 export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): FixedPin[] {
   const pins: FixedPin[] = []
   const add = (kind: 'Npc' | 'Object', id: number, pin: Omit<FixedPin, 'area' | 'x' | 'y'>): void => {
     for (const [area, spots] of Object.entries(db.places(kind, id))) for (const [x, y] of spots) pins.push({ area: +area, x, y, ...pin })
+  }
+  const named = (kind: 'Object' | 'Item', id: number, english: string): string => {
+    const name = db.get(kind, id, kind === 'Object' ? OBJECT.name : ITEM.name)
+    return typeof name === 'string' && name ? name : english
   }
   const sold = shops(db, seen)
   for (const id of db.ids.Npc) {
@@ -427,13 +433,9 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     // Told by the English name, shown in the game's language.
     const english = db.get('Object', id, OBJECT.name, true), found = typeof english === 'string' ? resourceOf(english) : null
     if (!found) continue
-    const name = db.get('Object', id, OBJECT.name)
-    add('Object', id, { name: typeof name === 'string' ? name : (english as string), layers: [found.layer], ...(found.kind && { kind: found.kind, need: found.need }) })
+    add('Object', id, { name: named('Object', id, english as string), layers: [found.layer], ...(found.kind && { kind: found.kind, need: found.need }) })
   }
-  const named = (kind: 'Object' | 'Item', id: number, english: string): string => {
-    const name = db.get(kind, id, kind === 'Object' ? OBJECT.name : ITEM.name)
-    return typeof name === 'string' && name ? name : english
-  }
+  pins.push(...morePlaces(pins, (id, english) => named('Object', id, english)))
   const poolName = Object.fromEntries(Object.entries(POOL_GROUPS).map(([group, { objects }]) => [group, named('Object', objects[0], POOL_ENGLISH[group as PoolGroup])]))
   // Wreckage and debris come first in the table: a school at the same place is drawn over them.
   for (const [group, area, x, y] of POOLS) pins.push({ area, x, y, name: poolName[group]!, layers: ['fishing'], kind: group })
@@ -444,6 +446,29 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     pins.push({ area: area!, x: x!, y: y!, name: caught.map(([, name]) => name).join(', '), layers: ['fishing'], caught })
   }
   return pins
+}
+
+const SAME_NODE = 0.5 // percent of the zone: a place this near one QuestieDB has is that one
+
+/**
+ * The ore and herbs of the zones new in Forever that QuestieDB does not have (gather-places.ts), beside those it has
+ * (pins): a place near one of the same kind is that one, and an ore near another takes its place, as ores share one.
+ */
+export function morePlaces(pins: FixedPin[], named: (object: number, english: string) => string, table: typeof GATHER_PLACES = GATHER_PLACES): FixedPin[] {
+  const out: FixedPin[] = []
+  for (const [object, english, area, ...at] of table) {
+    const found = resourceOf(english)
+    if (!found) continue
+    const { layer, kind, need } = found, name = named(object, english)
+    const there = pins.filter((p) => p.area === area && p.layers[0] === layer)
+    for (let i = 0; i + 1 < at.length; i += 2) {
+      const x = at[i]!, y = at[i + 1]!, near = there.filter((p) => Math.hypot(p.x - x, p.y - y) <= SAME_NODE)
+      if (near.some((p) => p.kind === kind)) continue
+      const place = (layer === 'ore' && near[0]) || { x, y }
+      out.push({ area, x: place.x, y: place.y, name, layers: [layer], ...(kind && { kind, need }) })
+    }
+  }
+  return out
 }
 
 /** The English names of the pools, where the player's QuestieDB has none. */
@@ -541,12 +566,15 @@ export function withSteps(shown: QuestieShown, progress: Record<number, QuestObj
 
 /**
  * Whether QuestieDB has this creature, object or quest with a place to show: what the addon's log
- * need not send (gamelog.ts, M15-F14). A quest has one when anything it asks for has one.
+ * need not send (gamelog.ts, M15-F14). A quest has one when anything it asks for has one. Ore and herbs
+ * grow in many zones: they need a place in the zone they were gathered in, `on` (the entry's map).
  */
-export function placed(db: Questie, kind: string, id: number): boolean {
+export function placed(db: Questie, kind: string, id: number, on?: GameMap): boolean {
   // ponytail: a quest as a whole, not the one objective that moved; the objective's number is in the entry if that is ever needed.
   if (kind === 'quest') return shownFromLog(db, [{ id, done: false, objectives: [] }]).icons.objective.length > 0
-  return Object.values(db.places(kind === 'npc' ? 'Npc' : 'Object', id)).some((spots) => spots.length > 0)
+  const places = db.places(kind === 'npc' ? 'Npc' : 'Object', id)
+  if (kind === 'object' && on?.level === 'zone' && resourceOf(String(db.get('Object', id, OBJECT.name, true) ?? ''))) return (places[on.area]?.length ?? 0) > 0
+  return Object.values(places).some((spots) => spots.length > 0)
 }
 
 /** How far, in yards, the player may meet an NPC from where QuestieDB has it before it counts as elsewhere (M15-F24). */

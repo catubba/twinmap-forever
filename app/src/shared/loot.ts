@@ -20,7 +20,6 @@ export interface LootRow { id: number; name: string; quality: number; chance?: n
 const CREATURES: Record<string, number> = {
   'Baron Aquanis': 12876, Noxxion: 13282, Pusillin: 14354, 'Arcanic Enigma': 246016, 'Highland Horror': 260808, 'Lordaeron Captain': 255699, Magmatus: 261316,
   Titanosaur: 253201, Cinder: 261974, 'Direhorn Matriarch': 262127, Thunderhoof: 261812, Venomridge: 261813, Bolt: 262081, Snowtalon: 262297, Vitrix: 272561, Nanaya: 261809, 'King Op': 261993,
-  'Bandalar, Summit Guardian': 249790, 'Old Gloomlurker': 250070, 'Ancient of Decay': 250076, 'Gharalis the Abyssal': 250075,
 }
 
 /** The creature of a boss and the items the table gives it, with their chances in percent (0: not known). Null for a boss nothing is known of. */
@@ -43,8 +42,8 @@ export function lootRows(items: Map<number, number>, told: BossDrops, facts: Ite
   return { own: rows.filter((r) => !many.has(r.id)), shared: rows.filter((r) => many.has(r.id)) }
 }
 
-// The raids whose bosses have no skull on the map: their names, for what is wanted from them.
-const RAIDS: Record<number, string> = { 249: "Onyxia's Lair", 309: "Zul'Gurub", 409: 'Molten Core', 469: 'Blackwing Lair', 509: "Ruins of Ahn'Qiraj", 531: "Ahn'Qiraj Temple", 533: 'Naxxramas' }
+// The raids that are not among the dungeons with pins: their names, for what is wanted from them.
+const RAIDS: Record<number, string> = { 249: "Onyxia's Lair", 309: "Zul'Gurub", 409: 'Molten Core', 469: 'Blackwing Lair', 509: "Ruins of Ahn'Qiraj", 531: "Ahn'Qiraj Temple", 533: 'Naxxramas', 2981: 'Hyjal Summit', 3052: 'The Barrow Deeps' }
 
 /** A boss that drops an item wanted (M10-F20): its map, its name as the map has it, its dungeon or wing, all in English; the chance in percent where it is known. */
 export interface Dropper { map: number; boss: string; place: string; chance?: number }

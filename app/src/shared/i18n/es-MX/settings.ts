@@ -107,6 +107,7 @@ export default {
     custom: 'Personalizada',
     qualityHint: 'Ajusta todo lo de abajo a la vez. Al cambiar una opción, pasa a Personalizada.',
     view3d: 'Vista 3D',
+    damaged: 'Algunos archivos del juego están dañados en esta PC ({count}), por eso aquí faltan algunos edificios y objetos. Para repararlos: Battle.net, el engrane junto a Jugar, Explorar y reparar.',
     buildings: 'Edificios',
     cost: 'Cada opción consume memoria y tiempo de la tarjeta gráfica. Se guarda en esta ventana: el celular o la tableta guardan su propia elección.',
     trees: 'Árboles',
