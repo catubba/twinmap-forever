@@ -94,8 +94,9 @@ export function startLink(
   far: () => boolean = () => true,
   // A filter on the game's picture spoils the strip: told once in a run of the app, with the edge.
   filterFound: (edge: Edge) => void = () => {},
-  // Something covers part of the strip: the cells a block may take to end before it.
-  coverFound: (cells: number) => void = () => {},
+  // Something covers part of the strip: the cells a block may take to end before it. False when the game closes: what
+  // covered it may be gone at the next start, and is looked for again.
+  coverFound: (cells: number | false) => void = () => {},
 ): { snapshot: () => LinkSnapshot; strip: () => string | null; inside: () => ReturnType<ReturnType<typeof startInside>['report']>; cut: (x: number, y: number, width: number, height: number) => ReturnType<typeof readRect>; pause: (on: boolean) => void; stop: () => void } {
   const game = createGame(automaticUpdates)
   // Inside a dungeon the game tells addons no place: there, and only there, it is found from the minimap on the screen.
@@ -104,7 +105,7 @@ export function startLink(
   // A place told again as it was keeps the moment it was first told.
   const held = (place: Inside | null, now: number): (Inside & { at: number }) | null =>
     place && (found && found.u === place.u && found.v === place.v && found.facing === place.facing && found.level === place.level && found.open === place.open && found.z === place.z ? found : { ...place, at: now })
-  const cover = watchCover()
+  let cover = watchCover()
   const take = (reading: Reading, now: number): void => {
     game.feed(reading, now)
     const cells = cover(reading)
@@ -208,6 +209,8 @@ export function startLink(
     if (state === 'gone') {
       hwnd = null
       status = 'closed'
+      cover = watchCover()
+      coverFound(false)
       return READ_EVERY
     }
     status = state

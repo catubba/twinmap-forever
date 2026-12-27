@@ -487,7 +487,8 @@ function createWindow(): void {
     },
     // The addon cuts what it says in shorter blocks, which end before what covers the strip (Strip.lua).
     (cells) => {
-      record.say(`cover: part of the strip is covered, the addon is asked for blocks of ${cells} cells at most`)
+      if (cells === blockCells) return
+      record.say(cells ? `cover: part of the strip is covered, the addon is asked for blocks of ${cells} cells at most` : 'cover: the game closed, the addon is asked for blocks of any length')
       blockCells = cells
       if (!gameFolder || !addonHearsFonts(gameFolder)) return
       try {
@@ -497,8 +498,8 @@ function createWindow(): void {
       }
     },
   )
-  // How many cells of the strip a block may take, false for the whole edge: found again at each run of the app, since what
-  // covered the strip may be gone.
+  // How many cells of the strip a block may take, false for the whole edge: found again at each run of the app and of the
+  // game, since what covered the strip may be gone.
   let blockCells: number | false = false
   // The Pause button: the app stops reading the strip and asks the addon to stop drawing it, for this run
   // of the app and that session of the game's interface alone. The part "pause" is a number new at every
