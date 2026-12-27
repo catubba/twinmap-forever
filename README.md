@@ -98,7 +98,7 @@ The AppImage updates itself in place, so your shortcuts to it keep working. Not 
 
 One click turns the flat map into the land itself: mountains, valleys, coasts and rivers in relief, to turn, tilt and zoom, with your arrow, your quests and your route standing on the ground. In 2D and in 3D the map can turn with your character, as Rotate Minimap does in the game, or keep north up. Come close to a cave, a mine or Ironforge and the ground opens over it.
 
-The 3D view draws the game's own buildings, trees and objects, from your game files, and its light follows the hour of the game's day. Settings, Graphics turns each one on or off, or sets them all with Quality.
+The 3D view draws the game's own buildings, trees and objects, from your game files, and its light follows the hour of the game's day. As you come nearer, the NPCs of quests and services stand at their pins, and your own character walks, runs, swims and rides where the arrow is, in what it wears. Settings, Graphics turns each part on or off, or sets them all with Quality.
 
 ![Twinmap goes from the flat map up to Stormwind and to 3D with one click, down to the Trade District as the sun sets](https://twinmap.app/media/3d.gif)
 
@@ -179,7 +179,7 @@ None of these is needed. When one is installed, Twinmap shows more.
 <summary><b>Privacy</b></summary>
 
 - The app sends nothing by itself unless you turn on, in Settings, Help improve Twinmap or, on the Chinese servers, Share auction prices: both are off until you do. There is no account and no tracking.
-- It connects to the internet to look for a newer version of itself, on GitHub (you can turn this off in Settings, Privacy); to fetch the prices of your auction house from prices.twinmap.app, about once an hour, asking for that house and nothing about you; when you press Send in the Feedback window; to show the pages you open in the Web panel, Wowhead included, as a browser does; if you turn on Help improve Twinmap, to send anonymous data about the world of Forever; and, if you play on a Chinese server and turn on Share auction prices, to send the prices your characters see at the auction house. What is sent and where it goes: [twinmap.app/privacy.html](https://twinmap.app/privacy.html).
+- It connects to the internet to look for a newer version of itself, on GitHub (you can turn this off in Settings, Privacy); to fetch the prices of your auction house from prices.twinmap.app, about once an hour, asking for that house and nothing about you; when you press Send in the Feedback window; to show the pages you open in the Web panel, Wowhead included, as a browser does; if you turn on Help improve Twinmap, to send anonymous data about the world of Forever; if you play on a Chinese server and turn on Share auction prices, to send the prices your characters see at the auction house; and, if you ask for your character's face, to send its name and region to our server, which asks Blizzard. What is sent and where it goes: [twinmap.app/privacy.html](https://twinmap.app/privacy.html).
 - The map on your home network is off until you turn it on.
 - What the app keeps of your characters, their picture included, stays on your computer.
 </details>

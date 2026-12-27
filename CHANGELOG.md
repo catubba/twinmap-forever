@@ -2,6 +2,39 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## 1.15.0 - 2026-12-28
+
+### New
+
+- **NPCs in 3D.** Come near enough to see a whole town in the 3D view, and the NPCs of quests and services stand at their pins as in the game: dressed, armed and moving. They are twice their size, so that you can tell them from above, and the pin is over their head. Click the pin or the NPC. Those under a roof stay a pin. Those you turn off in Filters go away with their pin. In Settings > Graphics, NPCs shows or hides them, and Animated NPCs lets them move or stand still.
+- **Your character in 3D.** From as near as the NPCs, your own character stands on the arrow, in what it wears now. It walks, runs, swims and rides the mount you are on, and druids change form. As a ghost you see through it. In Settings > Appearance, You, in the 3D view, chooses between the arrow, the character or both. From farther away, on a flight and on a few mounts and forms, you see the arrow. Mounts, forms and ghosts have not been tried in the real game yet: if something looks wrong, tell us with Feedback.
+- **Your character's face.** The game does not tell addons your face and hair, but Blizzard does. In Settings > Appearance, press Get it from Blizzard: Twinmap says what is sent, and asks only if you say yes. The answer stays on your computer for 30 days at most. Until then your character has a starting face of its race. It works for the EU and US regions.
+- **Ore and herbs in the new zones.** Riverglades, Zephras Isle, Shen'dralas and Mount Hyjal had few on the map, or none. They now show many more, with Demonsage and Hyjal Silphium, the two herbs of Mount Hyjal. You can make gathering loops there too.
+- **Buttons of other addons.** The panels of other addons can now show which of their buttons is on, or join a few in one choice, such as 2D and 3D on the map. For addon authors: `docs/api.md` tells how.
+- **What the bosses of two more raids drop.** Click a boss of Hyjal Summit or The Barrow Deeps, or Doom'rel in Blackrock Depths for The Seven, and the panel lists what it drops. The chances are not known yet.
+
+### Changed
+
+- **Each character has its own route and pins.** Route, Next stop and My pins were the same for all your characters, so a new one found those of another. Now each character keeps its own, and they come back when you play it again. What you have today goes to the first character you play after the update. Your Shopping list is still one for all.
+- **The line of your guide follows the way on foot.** It went straight to the step, over mountains and through walls. Where there is no way on foot it still does. When your route already leads to the step, only the route is drawn.
+- **A still 3D view works less.** With the view still, Twinmap no longer draws the pins again and again. The difference is large on integrated graphics cards. With NPCs or your character close to the camera it works more than that, unless you turn off Animated NPCs.
+- **When a window covers the strip.** If the bar of an overlay covered part of the addon's strip, the arrow moved but Character, Bags and Professions stayed empty. The addon now sends shorter pieces that end before the bar.
+- **Shortest Path Forever 1.61.** Twinmap reads the new files of this addon. With its beta installed, ways on foot in cities came out longer, or were not found.
+- **Fishing.** Players who share data found 44 more fishing pools, 24 of them in Riverglades. Where a place may have more than one kind of pool, its label now names them all.
+- **Trainers and bosses.** Ten more trainers have their pin, among them Strahad Farsan and Alanndarian Nightsong. The skulls of Skul, Hearthsinger Forresten and Lordaeron Captain are now where players kill them most.
+- **Damaged game files.** If some files of your game are damaged, the 3D view leaves out what they are for. Settings > Graphics now says how many there are, and how to repair them from Battle.net.
+- **What Help improve Twinmap sends.** With it on, ore and herbs you gather in a zone where QuestieDB does not have that kind are now sent too.
+- **Your arrow in dungeons.** Twinmap now finds your place in the smallest huts of Zul'Farrak, where the arrow was missing for minutes, and is surer of it in The Barrow Deeps.
+- **In the water.** In 3D, your arrow is now on the surface when you swim, no longer on the bed.
+
+### Fixed
+
+- **Link lost on a MacBook.** On a MacBook that shows its screen scaled, Twinmap could say Link lost all the time. It now looks for the strip at those sizes too. Nobody has tried it on a MacBook with the game yet: if the link is still lost, tell us with Feedback.
+- **The 3D view no longer shakes.** Up close, a view that followed your character shook a little as you moved.
+- **The arrow in Ironforge.** In 3D the arrow was black in the rooms under the ground.
+- **An empty window.** If the page of the app stopped twice in a minute, the window stayed empty until you opened Twinmap again. It now comes back by itself.
+- **The memory of the graphics card.** After a long look around in 3D, some objects inside buildings below the ground, such as those of Ironforge, stayed in the memory of the graphics card. Twinmap now lets them go.
+
 ## 1.14.0 - 2026-12-27
 
 ### New
