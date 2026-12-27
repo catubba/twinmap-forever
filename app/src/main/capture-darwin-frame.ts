@@ -1,4 +1,4 @@
-import { decodeRow } from '../shared/strip'
+import { readStrip } from '../shared/strip'
 import type { Rect } from '../shared/window'
 
 export type WindowRecord = {
@@ -35,7 +35,7 @@ export function contentTop(
   const expected = Math.min(frame.height - 1, Math.round(frame.titleBar * frame.scale))
   const last = Math.min(frame.height - 1, Math.max(expected, Math.ceil(64 * frame.scale)))
   for (const y of [expected, ...Array.from({ length: last + 1 }, (_, y) => y)]) {
-    if (decodeRow(row(y)).kind === 'block') return { top: y, confirmed: true }
+    if (readStrip(row(y)).reading.kind === 'block') return { top: y, confirmed: true }
   }
   return { top: expected, confirmed: false }
 }

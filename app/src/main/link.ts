@@ -295,7 +295,7 @@ export function startLink(
       if (window === null || replay) return null
       const area = areaOf(window), size = area ?? clientSize(window)
       if (!size) return null
-      const read = area ? area.edges : { x: 0, y: 0, ...size } // on Linux the edges the strip is read on may be inside the window's own
+      const read = area ? area.edges : { x: 0, y: 0, ...size } // on Mac and Linux the edges the strip is read on may be inside the window's own
       const edges = EDGES.map((at) => {
         const side = at === 'left' || at === 'right'
         const line = read && readRect(window, at === 'right' ? read.x + read.width - 1 : read.x, at === 'bottom' ? read.y + read.height - 1 : read.y, side ? 1 : read.width, side ? read.height : 1)
