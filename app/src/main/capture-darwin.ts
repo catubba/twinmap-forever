@@ -11,6 +11,7 @@ import koffi from 'koffi'
 import type { Rect } from '../shared/window'
 import type { Edge } from './capture'
 import { contentTop, FOREVER_PROGRAM, inContent, windowRecord, type WindowRecord } from './capture-darwin-frame'
+import { problemList } from './capture-linux-frame'
 
 const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
 const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')
@@ -147,14 +148,12 @@ type Capture = { id: WindowHandle; geometry: string; child: ChildProcess; lockFd
 
 let active: Capture | undefined
 let retryAt = 0
-let lastProblem = ''
 let swept = false
 
-function problem(message: string): void {
-  if (lastProblem === message) return
-  lastProblem = message
-  console.error(`Twinmap capture: ${message}`)
-}
+const problems = problemList((line) => console.error(line))
+const problem = problems.say
+/** The app's record hears every problem once, those before it listened included. */
+export const onProblem = problems.listen
 
 function forgetFile(dir: string): void {
   try { unlinkSync(join(dir, 'frame')) } catch {}
@@ -338,6 +337,13 @@ function frameColumn(frame: Frame, x: number): Buffer {
   for (let y = 0; y < height; y++) copyOut(column.subarray(y * 4, y * 4 + 4), frame.address + BigInt((frame.top + y) * rowLength + x * 4), 4)
   return column
 }
+
+/** For the app's log: the window in pixels of the screen, and the part of it under the title bar, whose edges readRow reads. */
+export const areaOf = (id: WindowHandle): (Rect & { edges: Rect }) | null =>
+  withFrame(id, (frame, bounds) => ({
+    x: Math.round(bounds.x * frame.scale), y: Math.round(bounds.y * frame.scale), width: frame.width, height: frame.height,
+    edges: { x: 0, y: 0, width: frame.width, height: frame.height - frame.top },
+  }))
 
 export const readRow = (id: WindowHandle, edge: Edge = 'top'): Buffer | null =>
   withFrame(id, (frame) =>
