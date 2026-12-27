@@ -27,7 +27,7 @@ export interface KeptMine {
 /** What kept.json holds: the copy in sight, whose it is once a character was seen, and each character's own. */
 export interface KeptBook {
   kept: Kept
-  /** The character whose route and pins are in sight; null until the first sheet. */
+  /** The character whose route and pins are in sight; null until one is heard. */
   who: string | null
   by: Record<string, KeptMine>
 }

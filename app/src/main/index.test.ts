@@ -23,9 +23,10 @@ const h = vi.hoisted(() => ({
   served: null as ((request: { url: string }) => Promise<Response>) | null,
   picked: '',
   model: null as unknown,
-  sheet: null as unknown,
+  char: null as unknown,
   cut: vi.fn(),
   sent: [] as Record<string, unknown>[],
+  whole: [] as Record<string, unknown>[], // of those, the ones that tell the addon every part
   told: [] as [string, unknown][], // what the page is told
   held: false, // a font of the bank open in another program: nothing can be sent
 }))
@@ -67,7 +68,7 @@ vi.mock('./alerts', () => ({ startAlerts: () => loose({ all: () => [] }) }))
 vi.mock('./link', () => ({
   startLink: () =>
     loose({
-      snapshot: () => ({ game: 'open', seconds: 1, reads: 1, cpu: 0, state: { sections: { ...(h.model ? { model: h.model } : {}), ...(h.sheet ? { sheet: h.sheet } : {}) }, updatedAt: { model: 0 }, protocol: null, blocks: 0, lost: 0, corrupt: 0 } }),
+      snapshot: () => ({ game: 'open', seconds: 1, reads: 1, cpu: 0, state: { sections: { ...(h.model ? { model: h.model } : {}), ...(h.char ? { char: h.char } : {}) }, updatedAt: { model: 0 }, protocol: null, blocks: 0, lost: 0, corrupt: 0 } }),
       cut: h.cut,
       inside: () => null,
     }),
@@ -77,9 +78,10 @@ vi.mock('./signal', async (original) => ({
   ...(await original<typeof import('./signal')>()),
   installChannel: () => Promise.resolve(false),
   channelInstalled: () => true,
-  send: (_addons: string, changed: Record<string, unknown>) => {
+  send: (_addons: string, changed: Record<string, unknown>, whole = false) => {
     if (h.held) throw Object.assign(new Error('busy'), { code: 'EBUSY' })
     h.sent.push(changed)
+    if (whole) h.whole.push(changed)
     return { seq: h.sent.length, pieces: 1, bytes: 0 }
   },
   sentParts: () => ({}),
@@ -112,9 +114,10 @@ beforeEach(() => {
   h.handlers = {}
   h.served = null
   h.model = null
-  h.sheet = null
+  h.char = null
   h.cut.mockReset()
   h.sent = []
+  h.whole = []
   h.told = []
   h.held = false
   process.env.TWINMAP_GAME = h.game
@@ -277,12 +280,12 @@ test('the route and My pins stay with the character: another one has none, and a
   await start()
   const file = (): { who?: string; pins: unknown; shopping: unknown; by?: Record<string, { pins: unknown }> } => JSON.parse(readFileSync(join(h.dir, 'kept.json'), 'utf8')) as { who?: string; pins: unknown; shopping: unknown; by?: Record<string, { pins: unknown }> }
   const told = (): { route: unknown; pins: unknown; shopping: unknown } => h.told.filter(([channel]) => channel === 'kept').at(-1)?.[1] as { route: unknown; pins: unknown; shopping: unknown }
-  expect(file().pins).toEqual([stop]) // before the first sheet, as today
-  h.sheet = { key: 'Catubbio Sucameli', code: 'a1b2c3d4', rev: 1, p: { money: 1 } }
+  expect(file().pins).toEqual([stop]) // before a character is heard, as today
+  h.char = { name: 'Catubbio Sucameli', level: 24 } // no sheet: none comes for a character whose sheet the app holds
   await vi.advanceTimersByTimeAsync(100)
   expect(file().who).toBe('Catubbio Sucameli')
   expect(file().pins).toEqual([stop])
-  h.sheet = { key: 'Brunilde Ferrozampa', code: '00000001', rev: 1, p: { money: 2 } }
+  h.char = { name: 'Brunilde Ferrozampa', level: 1 }
   await vi.advanceTimersByTimeAsync(100)
   expect(told().route).toEqual({ stops: [], next: 0, sent: false })
   expect(told().pins).toEqual([])
@@ -290,10 +293,44 @@ test('the route and My pins stay with the character: another one has none, and a
   expect(file().who).toBe('Brunilde Ferrozampa')
   expect(file().by?.['Catubbio Sucameli']?.pins).toEqual([stop])
   expect(file().shopping).toEqual(shopping)
-  h.sheet = { key: 'Catubbio Sucameli', code: 'a1b2c3d4', rev: 2, p: { money: 3 } }
+  h.char = { name: 'Catubbio Sucameli', level: 24 }
   await vi.advanceTimersByTimeAsync(100)
   expect(told().pins).toEqual([stop])
-  h.sheet = { key: 'Catubbio Sucameli', code: 'a1b2c3d4', rev: 3, p: { money: 4 } } // the same character again, as after a /reload
+  h.char = { name: 'Catubbio Sucameli', level: 25 } // the same character again, as after a /reload
   await vi.advanceTimersByTimeAsync(100)
   expect(told().pins).toEqual([stop])
+})
+
+test('another character: the game is told its route and pins whole, and a route waits for the maps rather than being taken away', async () => {
+  const stop = { name: 'Goldshire', continent: 0, at: { x: 10, y: 20 }, pin: { m: 1429, x: 42, y: 65 } }
+  const addon = join(h.game, '_forever_', 'Interface', 'AddOns', 'TwinmapForever')
+  mkdirSync(addon, { recursive: true })
+  writeFileSync(join(addon, 'TwinmapForever.toc'), '## Version: 1.5.0\n## X-Channel: 2\n')
+  const by = { 'Brunilde Ferrozampa': { route: { stops: [stop], next: 0, sent: true, t: 51 }, pins: [stop] } }
+  writeFileSync(join(h.dir, 'kept.json'), JSON.stringify({ pins: [], who: 'Catubbio Sucameli', by }))
+  h.char = { name: 'Catubbio Sucameli', level: 24 }
+  await start()
+  await until(() => h.sent.some((s) => 'sync' in s))
+  h.char = { name: 'Brunilde Ferrozampa', level: 1 }
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(h.sent.filter((s) => 'route' in s)).toEqual([])
+  const folder = join(h.dir, 'tiles')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, 'maps.json'), JSON.stringify([{ id: 1429, rect: { continent: 0, north: 100, south: 0, west: 100, east: 0 } }]))
+  h.workers.tiles[0]!.emit('message', { state: 'ready', folder, version: '1.60.1', tiles: 1, missing: 0, seconds: 1, converted: true })
+  await vi.advanceTimersByTimeAsync(2500)
+  expect(h.whole).toMatchObject([{ pin: false, guidecmd: false, route: { t: 51, at: 1, stops: [{ m: 1429, x: 42, y: 65 }] }, mark1429x4200y6500: { m: 1429, x: 42, y: 65, name: 'Goldshire' } }])
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(h.whole).toHaveLength(1)
+})
+
+test('a character taken off the list leaves no route or pins behind; the one in the game keeps its own', async () => {
+  const mine = { route: null, pins: [{ name: 'Goldshire', continent: 0, at: { x: 10, y: 20 }, pin: { m: 1429, x: 42, y: 65 } }] }
+  const sheet = { code: 'a1b2c3d4', rev: 1, pieces: {}, at: {} }
+  writeFileSync(join(h.dir, 'sheets.json'), JSON.stringify({ 'Catubbio Sucameli': sheet, 'Brunilde Ferrozampa': sheet }))
+  writeFileSync(join(h.dir, 'kept.json'), JSON.stringify({ pins: mine.pins, who: 'Catubbio Sucameli', by: { 'Catubbio Sucameli': mine, 'Brunilde Ferrozampa': mine } }))
+  await start()
+  await ask('forget-sheet', 'Brunilde Ferrozampa')
+  await ask('forget-sheet', 'Catubbio Sucameli')
+  expect((JSON.parse(readFileSync(join(h.dir, 'kept.json'), 'utf8')) as { by: object }).by).toEqual({ 'Catubbio Sucameli': mine })
 })

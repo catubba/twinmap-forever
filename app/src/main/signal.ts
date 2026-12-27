@@ -344,12 +344,14 @@ function pump(addons: string, box: Outbox): number {
  * Sends news to the game. changed: the parts this send changes, by name; false for a part taken away.
  * The addon has it within a few seconds, in a fight too. seq: the number of this send; the addon
  * tells back the number of the last send it has, this one or a later one. pieces: the fonts it
- * takes, one read of the addon each; bytes: how big the news was.
+ * takes, one read of the addon each; bytes: how big the news was. whole: the addon is told every part, not only what
+ * changed: at another character it takes up again what it had for that one, which this history of sends knows nothing of.
  */
-export function send(addons: string, changed: Record<string, unknown>): { seq: number; pieces: number; bytes: number } {
+export function send(addons: string, changed: Record<string, unknown>, whole = false): { seq: number; pieces: number; bytes: number } {
   if (!channelInstalled(addons)) throw new Error('the channel is not installed')
   const box = readOutbox(addons)
   change(box, changed, box.seq + 1)
+  if (whole) box.floor = box.seq
   writeAtomic(outboxFile(addons), JSON.stringify(box))
   return { seq: box.seq, pieces: pump(addons, box), bytes: Buffer.byteLength(JSON.stringify(changed)) }
 }

@@ -30,7 +30,7 @@ const hearNow = () => {
   const [id, seq, got, piece] = (playing.lua('local ns = ...; local i = ns.db.inbox; return (i.id or "") .. " " .. i.seq .. " " .. (ns.pieces and ns.pieces.seq .. " " .. ns.pieces.i or "")') || '').split(' ');
   if (id) app.hear(addons, { id, seq: Number(seq), ...(got ? { got: [Number(got), Number(piece)] } : {}) });
 };
-const send = (changed) => (hearNow(), app.send(addons, changed));
+const send = (changed, whole) => (hearNow(), app.send(addons, changed, whole));
 
 function world(...parts) {
   const outbox = path.join(addons, SIGNAL, 'outbox.json');
@@ -871,4 +871,24 @@ test('an inbox kept for the whole account is taken by the first character seen',
   enter();
   assert.equal(addon.flags(), 'Inn 437 395');
   assert.equal(addon.lua('return (...).db.inbox.who'), 'Catubbio Sucameli');
+});
+
+test('a mark and a route taken away in the app with the game closed do not come back with their character after another one', () => {
+  const { addon, enter } = world();
+  const as = (surname) => (addon.lua(`GAME.surname = "${surname}"; GAME.mapOpen, GAME.shown = true, 1429`), addon.reload(), enter(), addon.run(8));
+  as('Sucameli');
+  send({ route: threeStops(51), mark1429x4371y6580: INN, mark1429x1000y2000: MINE });
+  addon.run(8);
+  assert.equal(part(addon, 'parts.route.t'), '51');
+  app.send(addons, { route: false, mark1429x1000y2000: false }); // the game is closed: nobody hears it
+  as('Ferrozampa');
+  send({ pin: false, guidecmd: false, route: false, mark1429x4371y6580: false }, true); // as the app does at another character
+  addon.run(8);
+  assert.equal(addon.flags(), '');
+  as('Sucameli');
+  send({ pin: false, guidecmd: false, route: false, mark1429x4371y6580: INN }, true);
+  addon.run(8);
+  assert.equal(part(addon, 'parts.route'), null);
+  assert.equal(part(addon, 'parts.mark1429x1000y2000'), null);
+  assert.equal(addon.flags(), 'Inn 437 395');
 });

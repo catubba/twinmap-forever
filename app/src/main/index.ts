@@ -279,10 +279,10 @@ process.on('unhandledRejection', (why) => fault(`unhandled rejection: ${describe
 // Every send to the game goes in the record: its number, the parts it changes by kind (the name of
 // a mark holds its place, which the record does not keep), and how it goes: in how many fonts, or,
 // to an addon from before the fonts carried everything, in the font or in a slot.
-const send = (addons: string, changed: Record<string, unknown>, fonts: boolean): { seq: number } => {
+const send = (addons: string, changed: Record<string, unknown>, fonts: boolean, whole = false): { seq: number } => {
   const kinds = [...new Set(Object.keys(changed).map((part) => /^[a-z]*/i.exec(part)![0]))].join(' ')
   if (fonts) {
-    const sent = sendSignal(addons, changed)
+    const sent = sendSignal(addons, changed, whole)
     // Not the character's place inside a dungeon, which goes every second and a half, nor the minute's word that the app runs.
     if (kinds !== 'here' && kinds !== 'alive') record.say(`sent ${sent.seq}: ${kinds}, ${sent.bytes} bytes, in ${sent.pieces === 1 ? 'the font' : `${sent.pieces} fonts`}`)
     return sent
@@ -637,7 +637,7 @@ function createWindow(): void {
   // The route and My pins: one copy for every screen, in a file beside the settings. A screen that
   // changes one tells it here, and every screen is told. Written whole to a file of its own and
   // then put in place of the old one: a write cut short never leaves half of the pins.
-  // Each character keeps its own route and pins, by the name the sheet uses. Until the first sheet
+  // Each character keeps its own route and pins, by the name the sheet uses. Until a character is heard
   // the copy is the one kept before, as it was for the whole account.
   const keptFile = join(app.getPath('userData'), 'kept.json')
   let book = keptBookFrom(null)
@@ -667,8 +667,9 @@ function createWindow(): void {
     writeKept()
     tellKept()
   })
-  // The character in the game, from its sheet. The same one again, as after a /reload, keeps the copy in sight.
-  let tellGameKept = (): void => {}
+  // The character in the game, from the section "char": the sheet does not come for one whose sheet the app already holds.
+  // The same one again, as after a /reload, keeps the copy in sight. The game is told at once, or at a later look (gameBehind).
+  let tellGameKept = (): boolean => false, gameBehind = false
   const seeCharacter = (who: string): void => {
     if (!who || book.who === who) return
     const first = !book.who
@@ -677,7 +678,7 @@ function createWindow(): void {
     writeKept()
     if (first) return
     tellKept()
-    tellGameKept()
+    gameBehind = !tellGameKept()
   }
   // The prices of the auction house the window shows (M18-F7): asked for by the window, which knows
   // the house, and kept beside the settings. TWINMAP_PRICES, for trials, names another address.
@@ -979,7 +980,6 @@ function createWindow(): void {
       record.note('sheet', `revision ${news.rev}: ${Object.keys(sent.p).sort().join(', ')}`) // which pieces came, never what is in them
       writeSheets()
     }
-    seeCharacter(news.key)
     tellHeld()
   }
   // The pictures of the characters, read off the game's window while its character window shows the
@@ -1062,6 +1062,9 @@ function createWindow(): void {
     if (retake === key) retake = null
     rmSync(portraitFile(key), { force: true })
     keepPortraits(Object.fromEntries(Object.entries(portraits).filter(([k]) => k !== key)))
+    if (key === book.who || !Object.hasOwn(book.by, key)) return
+    book = { ...book, by: Object.fromEntries(Object.entries(book.by).filter(([k]) => k !== key)) }
+    writeKept()
   })
   // My pins: the game draws them on its own map, so it is to have the points saved here and no
   // other. The window tells them at every change and when it loads; only what changed is sent.
@@ -1085,9 +1088,13 @@ function createWindow(): void {
       // the way to the game is not there yet: they go once it is
     }
   }
-  // Another character: the game is to have that character's route and pins, and no pin of the one before.
-  tellGameKept = (): void => {
-    if (!gameFolder) return
+  // Another character: the game is to have that character's route and pins, and no pin of the one before. The addon is told
+  // everything (whole), or a pin or a route taken away here with the game closed would come back with the character; so the
+  // last command for a guide is taken away first, not to be given again. False: not told, to be tried again.
+  tellGameKept = (): boolean => {
+    if (!gameFolder) return false
+    const made = tiles.status(), route = kept.route?.sent ? kept.route : null
+    if (route && made.state !== 'ready') return false // the route needs the maps: it waits for them, rather than being taken away
     try {
       const addons = addonsFolder(gameFolder)
       const pins = (kept.pins ?? []).flatMap((p) => (p.pin ? [{ ...p.pin, name: p.name }] : []))
@@ -1099,19 +1106,12 @@ function createWindow(): void {
       }
       const have = sentParts(addons)
       const marks = marksNews(pins, have) ?? {}
-      let maps: GameMap[] = []
-      const made = tiles.status()
-      if (made.state === 'ready') {
-        try {
-          maps = JSON.parse(readFileSync(join(made.folder, MAPS_FILE), 'utf8')) as GameMap[]
-        } catch {
-          maps = []
-        }
-      }
-      const news = kept.route?.sent && maps.length ? routeNews(kept.route, maps, kept.route.t ?? Date.now()) : null
-      send(addons, { pin: false, route: news ?? false, ...marks }, addonHearsFonts(gameFolder))
+      const maps = route && made.state === 'ready' ? (JSON.parse(readFileSync(join(made.folder, MAPS_FILE), 'utf8')) as GameMap[]) : []
+      const news = route && routeNews(route, maps, route.t ?? Date.now())
+      send(addons, { pin: false, guidecmd: false, route: news ?? false, ...marks }, addonHearsFonts(gameFolder), true)
+      return true
     } catch {
-      // the way to the game is not there yet: they go once it is
+      return false // the way to the game is not there yet
     }
   }
   // The panels of other addons (ext.ts): told to every screen when they change, and those in sight asked of the game.
@@ -1422,6 +1422,7 @@ function createWindow(): void {
     const inbox = inboxFrom(link.snapshot().state.sections.inbox)
     if (inbox) record.note('game has', `send ${inbox.seq}, ${inbox.left} slots left${inbox.off ? `, ${inbox.off}` : ''}`)
     readyChannel()
+    if (gameBehind) gameBehind = !tellGameKept()
     void lanUrl() // the address of this computer may change while the app is open
     if (!settings.setupDone && setupComplete(setupPages(setup, tiles.status(), linkStatus(link.snapshot(), Date.now())))) {
       settings.setupDone = true
@@ -1491,6 +1492,8 @@ function createWindow(): void {
       quests.show(sections.questie, sections.quests, sections.objectives)
     }
     if (sections.kills !== killsSeen) bosses.kills((killsSeen = sections.kills), now)
+    const char = sections.char as { name?: unknown } | undefined
+    if (typeof char?.name === 'string') seeCharacter(char.name)
     if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))
     lookPortrait(snapshot.state, now)
     ext.look(snapshot.state, now)
