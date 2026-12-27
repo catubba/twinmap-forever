@@ -121,6 +121,46 @@ export default {
     default: 'Default',
   },
 
+  // In Appearance, under the arrow: the face and hair of the player's character, which the 3D view draws. The game tells
+  // addons neither: Blizzard does, asked through our server, and only after the question of ask.
+  face: {
+    // Its subtitle, short.
+    title: "Your character's face",
+    // The button while Blizzard has not been asked; asking is on it while the answer is waited for.
+    get: 'Get it from Blizzard',
+    asking: 'Asking Blizzard',
+    // Once it came: a line of text, {ago} is app-wide words as "2 days ago" (items.ago), and two buttons beside it. Short.
+    got: 'From Blizzard, {ago}',
+    again: 'Ask again',
+    remove: 'Remove',
+    // Small, under the button. {name} is the character's name and surname. The starting face is the first one the game offers when a character is made.
+    start: 'In 3D, {name} has a starting face of its race. Blizzard knows its real face and hair. Twinmap asks for them only if you press the button and say yes.',
+    // Small, under the two buttons. {date} is a day and a month, "January 24".
+    kept: 'After a visit to the barber, log out of the game, then ask again. Blizzard lets Twinmap keep the face for 30 days: on {date} it is deleted, and you can ask again.',
+    // In place of the button: the region of the character is not known yet, or is one Blizzard is not asked about. EU and US are never translated.
+    region: 'Twinmap does not know the region of this character yet. Log in with it once while Twinmap is open.',
+    elsewhere: 'This works only for characters of the EU and US regions.',
+    // Why there is no answer, in red under the button. Privacy: the section of that name in the settings of a Battle.net account.
+    fails: {
+      notFound: 'Blizzard has no character with this name, or it is hidden. If it is new, log out of the game once. If it is hidden, allow the sharing of your game data in the Privacy section of your Battle.net account. Then try again.',
+      tooMany: 'Too many requests. Try again in an hour.',
+      off: 'This is switched off at the moment. Try again another day.',
+      busy: 'Too many players are asking right now. Try again later.',
+      noAnswer: 'No answer. Check your internet connection and try again.',
+    },
+    // The question before anything is sent: a window of about 480 px. {region} is EU or US; {again} and {remove} are the two
+    // buttons above; full is a link right after later; yes and no the two buttons, the same size.
+    ask: {
+      title: 'Ask Blizzard for the face of {name}?',
+      sends: 'Twinmap sends the name, the surname and the region ({region}) of this character to our server. The server asks Blizzard for its race, its sex, its face and its hair, and keeps no copy of the name or of the answer.',
+      gets: 'You get the character as it was when you last logged out of the game. The answer stays on this computer, for 30 days at most. A character hidden in the Privacy section of your Battle.net account is not found.',
+      later: 'Twinmap asks again only when you press "{again}". "{remove}" in Settings deletes the answer. Twinmap is not affiliated with or endorsed by Blizzard.',
+      full: 'All the details',
+      yes: 'Yes, ask Blizzard',
+      no: 'No thanks',
+    },
+  },
+
   // In Appearance, under the arrow: a dropdown of the icons of the quest pins on the map. Its other two choices are the
   // names Twinmap and Questie, never translated.
   icons: {

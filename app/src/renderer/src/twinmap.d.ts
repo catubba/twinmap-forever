@@ -23,6 +23,9 @@ declare global {
       keep: (key: import('../../shared/kept').KeptKey, value: unknown) => Promise<void>
       onSheets: (listener: (sheets: import('../../shared/sheet').Sheets) => void) => void
       forgetSheet: (key: string) => Promise<void>
+      onLooks: (listener: (looks: import('../../shared/player-look').KeptLooks) => void) => void
+      askLook: (key: string, region: string) => Promise<import('../../shared/player-look').LookFailure | null>
+      forgetLook: (key: string) => Promise<void>
       onPortraits: (listener: (told: import('../../shared/portrait').PortraitsTold) => void) => void
       retakePortrait: (key: string | null) => Promise<void>
       savePortrait: (key: string) => Promise<void>

@@ -86,6 +86,35 @@ export default {
     default: 'Predeterminado',
   },
 
+  face: {
+    title: 'El rostro de tu personaje',
+    get: 'Pedirlo a Blizzard',
+    asking: 'Preguntando a Blizzard',
+    got: 'De Blizzard, {ago}',
+    again: 'Pedir de nuevo',
+    remove: 'Quitar',
+    start: 'En 3D, {name} tiene un rostro inicial de su raza. Blizzard conoce su rostro y su pelo de verdad. Twinmap solo los pide si pulsas el botón y dices que sí.',
+    kept: 'Después de pasar por la peluquería, desconéctate del juego y pídelo de nuevo. Blizzard permite a Twinmap guardar el rostro 30 días: el {date} se borra y puedes volver a pedirlo.',
+    region: 'Twinmap aún no conoce la región de este personaje. Conéctate una vez con él mientras Twinmap está abierto.',
+    elsewhere: 'Solo funciona con personajes de las regiones EU y US.',
+    fails: {
+      notFound: 'Blizzard no tiene ningún personaje con este nombre, o está oculto. Si es nuevo, desconéctate una vez del juego. Si está oculto, permite que se compartan tus datos de juego en la sección Privacidad de tu cuenta de Battle.net. Después, inténtalo de nuevo.',
+      tooMany: 'Demasiadas peticiones. Inténtalo de nuevo dentro de una hora.',
+      off: 'Ahora mismo está desactivado. Inténtalo otro día.',
+      busy: 'Demasiados jugadores lo están pidiendo ahora mismo. Inténtalo de nuevo más tarde.',
+      noAnswer: 'No hay respuesta. Comprueba tu conexión a internet e inténtalo de nuevo.',
+    },
+    ask: {
+      title: '¿Pedir a Blizzard el rostro de {name}?',
+      sends: 'Twinmap envía el nombre, el apellido y la región ({region}) de este personaje a nuestro servidor. El servidor pide a Blizzard su raza, su sexo, su rostro y su pelo, y no guarda copia ni del nombre ni de la respuesta.',
+      gets: 'Recibes el personaje tal como estaba la última vez que te desconectaste del juego. La respuesta se queda en este ordenador, 30 días como máximo. Un personaje oculto en la sección Privacidad de tu cuenta de Battle.net no se encuentra.',
+      later: 'Twinmap solo vuelve a preguntar si pulsas «{again}». «{remove}», en las Opciones, borra la respuesta. Twinmap no está afiliado a Blizzard ni cuenta con su aprobación.',
+      full: 'Todos los detalles',
+      yes: 'Sí, pedirlo a Blizzard',
+      no: 'No, gracias',
+    },
+  },
+
   icons: {
     label: 'Iconos del mapa',
     game: 'Juego',

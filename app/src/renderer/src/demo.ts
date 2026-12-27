@@ -323,6 +323,9 @@ window.twinmap = {
   extChoose: nothing,
   onSheets: on('sheets'),
   forgetSheet: nothing,
+  onLooks: () => {}, // the face comes from the app alone
+  askLook: () => Promise.resolve(null),
+  forgetLook: nothing,
   onPortraits: on('portraits'),
   retakePortrait: nothing,
   savePortrait: nothing, // a browser downloads the picture by itself (Items.svelte)
