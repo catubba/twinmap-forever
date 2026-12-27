@@ -6,6 +6,7 @@
   import { minutesFrom } from '../../shared/light'
   import { groupFrom } from '../../shared/group'
   import { deathFrom, type Place as DeathPlace } from '../../shared/death'
+  import type { KeptLooks } from '../../shared/player-look'
   import { feedbackDetails } from '../../shared/feedback'
   import { tilesHelp, tilesLine, type TilesStatus } from '../../shared/tiles-status'
   import { onMount, tick, untrack } from 'svelte'
@@ -287,6 +288,11 @@
   let portraits = $state.raw<PortraitsTold>({ taken: {}, retake: null })
   window.twinmap.onPortraits((told) => {
     portraits = told
+  })
+  // How the characters look, as Blizzard gave it when the player asked (Settings).
+  let looks = $state.raw<KeptLooks>({})
+  window.twinmap.onLooks((all) => {
+    looks = all
   })
   const inGame = $derived(live ? (char?.name ?? null) : null)
   let picked = $state<string | null>(null)
@@ -605,7 +611,7 @@
 {/if}
 <!-- Settings is a window over what is on screen: the map, Items or the Auction House stay under it. -->
 {#if onSettings && setup && onSetup === false}
-  <Settings {setup} {tiles} {ext} {china} onback={() => (onSettings = false)} onfeedback={() => (onFeedback = true)} onfirstrun={() => ((onSettings = false), (onSetup = true))} onnews={() => (newsAll = true)} />
+  <Settings {setup} {tiles} {ext} {china} who={shown?.key ?? null} region={shown ? ((shown.key === char?.name ? char.region : undefined) ?? homes[shown.key]?.region ?? null) : null} look={shown ? looks[shown.key] : undefined} onback={() => (onSettings = false)} onfeedback={() => (onFeedback = true)} onfirstrun={() => ((onSettings = false), (onSetup = true))} onnews={() => (newsAll = true)} />
 {/if}
 {#if onSetup === false}
 <!-- The workspaces; the sections made once, in the stash until a panel of the open workspace takes them (frame.svelte.ts). -->

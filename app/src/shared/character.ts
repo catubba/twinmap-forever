@@ -2,12 +2,7 @@
 // it asks for characterPath() of how it looks and what it wears now: another look or another piece worn is another path,
 // and the app makes the model the first time a path is asked for (main/characters.ts).
 
-/** How a character looks: numbers of the game's ChrRaces and ChrCustomizationChoice; 0 a man, 1 a woman. */
-export interface PlayerLook {
-  race: number
-  sex: 0 | 1
-  choices: number[]
-}
+import type { PlayerLook } from './player-look'
 
 /** The slots of the character window that show on the model, by the game's number. */
 export const SLOT = { head: 1, shoulders: 3, shirt: 4, chest: 5, waist: 6, legs: 7, feet: 8, wrists: 9, hands: 10, back: 15, right: 16, left: 17, tabard: 19 } as const

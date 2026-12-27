@@ -86,6 +86,35 @@ export default {
     default: 'Standard',
   },
 
+  face: {
+    title: 'Das Gesicht Eures Charakters',
+    get: 'Von Blizzard holen',
+    asking: 'Blizzard wird gefragt',
+    got: 'Von Blizzard, {ago}',
+    again: 'Erneut fragen',
+    remove: 'Entfernen',
+    start: 'In 3D hat {name} ein Anfangsgesicht seines Volkes. Blizzard kennt das echte Gesicht und die echte Frisur. Twinmap fragt nur danach, wenn Ihr die Schaltfläche drückt und Ja sagt.',
+    kept: 'Loggt Euch nach einem Besuch beim Barbier aus dem Spiel aus und fragt dann erneut. Blizzard erlaubt Twinmap, das Gesicht 30 Tage zu behalten: Am {date} wird es gelöscht, und Ihr könnt erneut fragen.',
+    region: 'Twinmap kennt die Region dieses Charakters noch nicht. Loggt Euch einmal mit ihm ein, während Twinmap offen ist.',
+    elsewhere: 'Das geht nur für Charaktere der Regionen EU und US.',
+    fails: {
+      notFound: 'Blizzard hat keinen Charakter mit diesem Namen, oder er ist verborgen. Ist er neu, loggt Euch einmal aus dem Spiel aus. Ist er verborgen, erlaubt im Bereich Datenschutz Eures Battle.net-Accounts, dass Eure Spieldaten geteilt werden. Versucht es dann erneut.',
+      tooMany: 'Zu viele Anfragen. Versucht es in einer Stunde erneut.',
+      off: 'Das ist im Moment abgeschaltet. Versucht es ein andermal.',
+      busy: 'Im Moment fragen zu viele Spieler. Versucht es später erneut.',
+      noAnswer: 'Keine Antwort. Prüft Eure Internetverbindung und versucht es erneut.',
+    },
+    ask: {
+      title: 'Blizzard nach dem Gesicht von {name} fragen?',
+      sends: 'Twinmap schickt Vornamen, Nachnamen und Region ({region}) dieses Charakters an unseren Server. Der Server fragt Blizzard nach Volk, Geschlecht, Gesicht und Frisur und behält weder den Namen noch die Antwort.',
+      gets: 'Ihr bekommt den Charakter so, wie er beim letzten Ausloggen aus dem Spiel war. Die Antwort bleibt höchstens 30 Tage auf diesem Computer. Ein Charakter, der im Bereich Datenschutz Eures Battle.net-Accounts verborgen ist, wird nicht gefunden.',
+      later: 'Twinmap fragt nur dann erneut, wenn Ihr „{again}“ drückt. „{remove}“ in den Optionen löscht die Antwort. Twinmap ist weder mit Blizzard verbunden noch von Blizzard unterstützt.',
+      full: 'Alle Einzelheiten',
+      yes: 'Ja, Blizzard fragen',
+      no: 'Nein, danke',
+    },
+  },
+
   icons: {
     label: 'Kartensymbole',
     game: 'Spiel',

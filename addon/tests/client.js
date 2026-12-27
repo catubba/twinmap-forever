@@ -76,6 +76,7 @@ const STUB = `
   BACKPACK_CONTAINER, KEYRING_CONTAINER, NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0, -1, 4, 5
   function UnitFullName(unit) if unit == "player" and GAME.surname then return "Catubbio", GAME.surname end end
   function UnitRace(unit) if unit == "player" then return GAME.race, GAME.race end end
+  function UnitSex(unit) if unit == "player" then return GAME.sex or 2 end end
   function GetMoney() return GAME.money end
   C_Container = {
     GetContainerNumSlots = function(bag) local c = GAME.bags and GAME.bags[bag] return c and c.size or 0 end,

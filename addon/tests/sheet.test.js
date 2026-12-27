@@ -42,7 +42,7 @@ test('the whole sheet goes out at first, with who, money, bags with the reagent 
   assert.equal(sent.key, KEY);
   assert.match(sent.code, /^[0-9a-f]{8}$/);
   assert.deepEqual(sent.p, {
-    who: { name: KEY, race: 'Gnome', class: 'WARLOCK', level: 24 },
+    who: { name: KEY, race: 'Gnome', class: 'WARLOCK', level: 24, sex: 2 },
     money: 3440,
     bags: [{ b: 0, n: 16, s: [[1, 6948, 1], [3, 159, 5]] }, { b: 1, n: 6, s: [] }, { b: 5, n: 12, s: [[2, 2447, 7]] }, { b: -1, n: 32, s: [[1, 5396, 1]] }],
     gear: [[1, 4245, 30, 35], [5, 6097]],

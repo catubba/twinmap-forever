@@ -52,7 +52,7 @@ export async function hash(text: string): Promise<string> {
 }
 
 const HOUR = 3_600_000, MINUTE = 60_000
-/** Characters asked of Blizzard, not those the cache answered: by one visitor in a minute and in an hour, and by everyone in an hour (nine calls each, of the 36,000 an hour the API allows). */
+/** Characters asked of Blizzard, not those the cache answered: by one visitor in a minute and in an hour, and by everyone in an hour (nine calls each at the most, of the 36,000 an hour the API allows). */
 export const MOST = { minute: 5, hour: 20, all: 1000 } as const
 /** What is used of a Durable Object's storage. */
 export interface Storage {
@@ -122,6 +122,25 @@ async function ask(keys: Keys, who: Who, page: string): Promise<{ status: number
     if (status === 401) token = null
     if (!again || (status !== 0 && status !== 401 && status < 500)) return { status, json: null }
   }
+}
+
+/** How a character looks, as the app keeps it (app/src/shared/player-look.ts): the game's numbers of its race, its sex (0 male, 1 female) and the choices of its face, hair and the rest. */
+export interface Look { race: number; sex: 0 | 1; choices: number[] }
+/** The look of the character, and nothing else of it: one page. null, "later" and "failed" as for characterOf. */
+export async function lookOf(keys: Keys, who: Who): Promise<{ look: Look | null } | 'later' | 'failed'> {
+  const { status, json } = await ask(keys, who, '/appearance')
+  if (status === 404) return { look: null }
+  if (status !== 200) {
+    console.error(`look: answered ${status}`)
+    return status === 429 ? 'later' : 'failed'
+  }
+  const race: unknown = json?.playable_race?.id, sex = ['MALE', 'FEMALE'].indexOf(json?.gender?.type), told: unknown = json?.customizations
+  const choices: unknown[] = Array.isArray(told) ? told.map((one) => one?.choice?.id) : [null]
+  if (!Number.isInteger(race) || sex < 0 || !choices.every(Number.isInteger)) {
+    console.error('look: not as expected')
+    return 'failed'
+  }
+  return { look: { race: race as number, sex: sex as 0 | 1, choices: choices as number[] } }
 }
 
 const PAGES = { equipment: '/equipment', portrait: '/character-media', statistics: '/statistics', talents: '/specializations', professions: '/professions', quests: '/quests', done: '/quests/completed' } as const

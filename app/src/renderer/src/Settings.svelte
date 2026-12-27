@@ -10,6 +10,8 @@
   import Glyph from './Glyph.svelte'
   import Logo from './Logo.svelte'
   import type { GlyphName } from './marks'
+  import Face from './Face.svelte'
+  import type { KeptLook } from '../../shared/player-look'
   import qrcode from 'qrcode-generator'
   import { chooses, demo, inApp } from './web'
   import { ZOOMS } from '../../shared/window'
@@ -25,7 +27,8 @@
   import { ACCENT_SWATCHES, DEFAULT_THEME, densityOf, type Density, type Look as Whole } from '../../shared/themes'
   import { showLook, showTheme, themeName, THEMES, THEME_PICTURES } from './themes'
 
-  let { setup, tiles, ext, china, onback, onfirstrun, onfeedback, onnews }: { setup: SetupStatus; tiles: TilesStatus | null; ext: ExtTold | null; china: boolean; onback: () => void; onfirstrun: () => void; onfeedback: () => void; onnews: () => void } = $props()
+  // who: the character on show, its region ("EU") where the game told it, and its look as Blizzard gave it.
+  let { setup, tiles, ext, china, who, region, look: face, onback, onfirstrun, onfeedback, onnews }: { setup: SetupStatus; tiles: TilesStatus | null; ext: ExtTold | null; china: boolean; who: string | null; region: string | null; look: KeptLook | undefined; onback: () => void; onfirstrun: () => void; onfeedback: () => void; onnews: () => void } = $props()
 
   let dialog: HTMLDialogElement
   onMount(() => dialog.showModal())
@@ -227,6 +230,8 @@
         </div>
         <label class="choice">{t('settings.arrow.size')} <select class="field size" value={arrow.size} onchange={(e) => setArrow({ size: Number(e.currentTarget.value) })}>{#each ARROW_SIZES as z (z)}<option value={z}>{num(z, { style: 'percent' })}</option>{/each}</select></label>
       </div>
+      <!-- The character's face (M36-F10): on the computer alone, whose app asks for it. -->
+      {#if inApp && who}{#key who}<Face {who} {region} kept={face} />{/key}{/if}
       <!-- The icons of the quest pins (M21-F4): Twinmap's, the game's, or Questie's where Questie is installed. Twinmap and Questie are names: never translated. -->
       <div class="setting">
         <label class="choice">{t('settings.icons.label')} <select class="field size" value={packs.chosen === 'questie' && !questieHere() ? 'twinmap' : packs.chosen} onchange={(e) => setPack(e.currentTarget.value as typeof packs.chosen)}><option value="twinmap">Twinmap</option><option value="game">{t('settings.icons.game')}</option>{#if questieHere()}<option value="questie">Questie</option>{/if}</select></label>

@@ -8,7 +8,8 @@
 -- saved) is sent everything again, under a revision past the app's.
 -- Section "sheet": { key = full name, code, rev, p = { piece = data, ... } }, only the pieces newer
 -- than what the app holds; nothing at all when it holds everything.
---   who   { name, race, class, level }   race and class as the game's tokens ("Gnome", "WARLOCK")
+--   who   { name, race, class, level, sex }   race and class as the game's tokens ("Gnome", "WARLOCK"); sex as UnitSex
+--         numbers it, 2 male and 3 female
 --   money copper
 --   bags  { { b = container, n = slots, s = { { slot, item, count, key }, ... } }, ... } backpack, bags, reagent bag, keyring
 --   bank  the same for the bank and its bags, as they were when last open
@@ -701,7 +702,7 @@ local function Read(s)
   local _, race = Try(UnitRace, "player")
   local _, class = Try(UnitClass, "player")
   local pieces = {
-    who = { name = Key(), race = Str(race), class = Str(class), level = Num(Try(UnitLevel, "player")) },
+    who = { name = Key(), race = Str(race), class = Str(class), level = Num(Try(UnitLevel, "player")), sex = Num(Try(UnitSex, "player")) },
     money = Num(Try(GetMoney)),
     bags = Containers(BAGS),
     gear = Worn(),

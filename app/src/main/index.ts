@@ -8,6 +8,7 @@ import { hostname, userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 import { keep, keptFrom } from '../shared/kept'
 import { burnt } from '../shared/hdr'
+import { startLooks } from './looks'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
 import { ITEM_LINES_FILE } from '../shared/item-stats'
@@ -1025,11 +1026,18 @@ function createWindow(): void {
     if (typeof key !== 'string' || !Object.hasOwn(sheets, key)) return
     sheets = Object.fromEntries(Object.entries(sheets).filter(([k]) => k !== key))
     writeSheets()
+    looks.forget(key)
     tellHeld()
     if (retake === key) retake = null
     rmSync(portraitFile(key), { force: true })
     keepPortraits(Object.fromEntries(Object.entries(portraits).filter(([k]) => k !== key)))
   })
+  // How the characters look, as Blizzard gave it. The window's own: no other device of the home network may have Blizzard
+  // asked. TWINMAP_LOOK, for trials, names another address.
+  const looks = startLooks(join(app.getPath('userData'), 'looks.json'), (key) => Object.hasOwn(sheets, key), (all) => void (win.isDestroyed() || win.webContents.send('looks', all)), process.env.TWINMAP_LOOK)
+  win.webContents.on('did-finish-load', () => win.webContents.send('looks', looks.all()))
+  ipcMain.handle('ask-look', (_event, key: unknown, region: unknown) => looks.ask(key, region))
+  ipcMain.handle('forget-look', (_event, key: unknown) => looks.forget(key))
   // My pins: the game draws them on its own map, so it is to have the points saved here and no
   // other. The window tells them at every change and when it loads; only what changed is sent.
   // A send the addon has not read yet when the next one leaves costs one of its slots, and it reads
@@ -1565,6 +1573,9 @@ function createWindow(): void {
     ipcMain.removeHandler('set-far')
     ipcMain.removeHandler('set-updates')
     ipcMain.removeHandler('save-portrait')
+    ipcMain.removeHandler('ask-look')
+    ipcMain.removeHandler('forget-look')
+    looks.stop()
     for (const name of Object.keys(calls)) ipcMain.removeHandler(name)
     lan?.stop()
     if (marksTimer) clearTimeout(marksTimer)
