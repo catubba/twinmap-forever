@@ -325,6 +325,7 @@ export class Props {
   private dispose(m: Pick<Required<Model>, 'meshes' | 'textures'> & Pick<Model, 'under'>): void {
     for (const mesh of m.under?.meshes ?? []) {
       this.group.remove(mesh)
+      mesh.geometry.dispose()
       ;(mesh.material as THREE.Material).dispose()
     }
     this.models3d.dispose(m)
