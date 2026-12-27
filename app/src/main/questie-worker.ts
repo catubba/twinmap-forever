@@ -49,7 +49,7 @@ parentPort?.on('message', (asked: Asked) => {
   else if ('placed' in asked) {
     const maps = mapsOf(asked.maps)
     const of = (kind: string): string => (ABOUT_NPC.includes(kind) ? 'npc' : kind)
-    tell({ id: asked.id, placed: asked.placed.map(([kind, id, ...rest]) => !db || (kind === 'talk' ? metWhereQuestieSays(db, id, rest as number[], maps) : placed(db, of(kind), id))) })
+    tell({ id: asked.id, placed: asked.placed.map(([kind, id, ...rest]) => !db || (kind === 'talk' ? metWhereQuestieSays(db, id, rest as number[], maps) : placed(db, of(kind), id, maps?.find((m) => m.id === rest[0])))) })
   }
   else if ('sources' in asked) tell({ id: asked.id, sources: db ? itemSources(db, asked.sources) : { sold: [], drops: [], found: [] } })
   else if ('boss' in asked) tell({ id: asked.id, drops: db ? bossDrops(db, asked.boss, asked.items) : { drops: [], many: [] } })

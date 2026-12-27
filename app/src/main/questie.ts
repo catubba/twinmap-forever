@@ -565,12 +565,15 @@ export function withSteps(shown: QuestieShown, progress: Record<number, QuestObj
 
 /**
  * Whether QuestieDB has this creature, object or quest with a place to show: what the addon's log
- * need not send (gamelog.ts, M15-F14). A quest has one when anything it asks for has one.
+ * need not send (gamelog.ts, M15-F14). A quest has one when anything it asks for has one. Ore and herbs
+ * grow in many zones: they need a place in the zone they were gathered in, `on` (the entry's map).
  */
-export function placed(db: Questie, kind: string, id: number): boolean {
+export function placed(db: Questie, kind: string, id: number, on?: GameMap): boolean {
   // ponytail: a quest as a whole, not the one objective that moved; the objective's number is in the entry if that is ever needed.
   if (kind === 'quest') return shownFromLog(db, [{ id, done: false, objectives: [] }]).icons.objective.length > 0
-  return Object.values(db.places(kind === 'npc' ? 'Npc' : 'Object', id)).some((spots) => spots.length > 0)
+  const places = db.places(kind === 'npc' ? 'Npc' : 'Object', id)
+  if (kind === 'object' && on?.level === 'zone' && resourceOf(String(db.get('Object', id, OBJECT.name, true) ?? ''))) return (places[on.area]?.length ?? 0) > 0
+  return Object.values(places).some((spots) => spots.length > 0)
 }
 
 /** How far, in yards, the player may meet an NPC from where QuestieDB has it before it counts as elsewhere (M15-F24). */

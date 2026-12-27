@@ -80,7 +80,7 @@ export const ABOUT_NPC = ['about', 'name', 'opens', 'sells', 'gives', 'takes']
 /**
  * The kinds of entry that are sent only where QuestieDB has no place for their number (the third
  * value of the entry); "talk", an NPC the player talked to, also where QuestieDB has it somewhere
- * else (M15-F24).
+ * else (M15-F24); "object", when it is ore or a herb, also where QuestieDB has none in that zone.
  */
 const ASKED = new Set(['npc', 'object', 'quest', 'talk', ...ABOUT_NPC])
 /** What is asked of QuestieDB for an entry: its kind, its number, and the rest of it after the number (for "talk", the place). */
