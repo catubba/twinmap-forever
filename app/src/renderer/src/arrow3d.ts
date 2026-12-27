@@ -192,7 +192,11 @@ export class Arrow3d {
       floor = inside !== undefined ? inside : street !== null && (w.floor === null || Math.abs(w.floor - ground) <= FLOOR) ? street : w.floor,
       lifted = inside !== undefined || (floor !== null && floor > ground + FLOOR),
       room = !lifted && floor !== null && floor < ground - FLOOR ? this.terrain.floorAt(w.x, w.z) : null,
-      y = lifted ? floor! : room ? ground + (floor! - ground) * room.open : ground,
+      walked = lifted ? floor! : room ? ground + (floor! - ground) * room.open : ground,
+      // one that swims is at the surface, not on the bed: how deep it is the game does not tell
+      water = this.terrain.player.going.swims && !this.terrain.bare && !room ? this.terrain.waterAt(w.x, w.z) : null,
+      afloat = water !== null && water > walked,
+      y = afloat ? water : walked,
       paved = lifted && (street !== null || inside !== undefined) // its shadow on the street or on the floor, not on the ground under it
     for (const o of [this.group, this.shadow, this.stem, this.terrain.player.group]) this.terrain.sink(o, !!room && room.open > 0.5)
     this.look(arrow.colour)
@@ -206,7 +210,7 @@ export class Arrow3d {
         const g = this.terrain.groundAt(w.x + dx, w.z + dz)
         return Number.isFinite(g) ? g : ground
       }
-    const slope = lifted || room ? UP : new THREE.Vector3(-(at(reach, 0) - at(-reach, 0)) / (2 * reach), 1, -(at(0, reach) - at(0, -reach)) / (2 * reach)).normalize()
+    const slope = lifted || room || afloat ? UP : new THREE.Vector3(-(at(reach, 0) - at(-reach, 0)) / (2 * reach), 1, -(at(0, reach) - at(0, -reach)) / (2 * reach)).normalize()
     const k = this.y === null ? 1 : 1 - Math.exp(-dt / EASE)
     this.up.lerp(slope, k).normalize()
     this.y = this.y === null ? y : this.y + (y - this.y) * (1 - Math.exp(-dt / (EASE / 2)))
@@ -220,7 +224,7 @@ export class Arrow3d {
     this.group.position.set(w.x, this.y, w.z).addScaledVector(this.up, LIFT * size * (1 - flat) + PLATE.lift * flat)
     this.group.scale.set(1 - (1 - PLATE.wide) * flat, 1 - (1 - PLATE.high) * flat, 1 - (1 - PLATE.wide) * flat).multiplyScalar(size)
     // the character stands on the plate, or on the ground when that goes
-    const feet = this.y + (arrow.shows === 'both' ? (PLATE.lift + HEIGHT * 1.2 * PLATE.high * size) * flat : 0),
+    const feet = this.y - (afloat ? this.terrain.player.deep(arrow.shows === 'both') : 0) + (arrow.shows === 'both' ? (PLATE.lift + HEIGHT * 1.2 * PLATE.high * size) * flat : 0),
       stands = this.terrain.player.stand(w.x, feet, w.z, this.pointing)
     const seen = this.group.position.clone().project(camera), { width, height } = this.terrain.size
     const r = (LEAST * arrow.size * size) / least / 2, tall = (this.terrain.player.tall * r) / (size / 2),

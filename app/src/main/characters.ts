@@ -5,6 +5,7 @@
 // this: the layers of the skin, the face, the brows and the rest that was chosen (ChrModelTextureLayer: in which order,
 // mixed how, over which parts of the body), then each piece worn on the parts it covers (ItemDisplayInfoMaterialRes).
 // The rest is as for an NPC (npcs.ts, makeSomebody): which parts are drawn, the bones of the face, what hangs on a hook.
+// On a mount the two are one model (makeRider); in a form (a druid's cat) it is that creature and nothing of the character.
 //
 //   buildings/npcs/<format>/characters/<number>.bin    a character, as an NPC
 //   buildings/npcs/<format>/characters/<number>.tex    the picture of its body, as a texture of buildings/tex, asked for as one
@@ -13,22 +14,24 @@ import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { decodeBlpCutout, type Cutout } from '../shared/blp'
-import { characterPath, SLOT, type Character } from '../shared/character'
+import { pathOf, SLOT, type Character } from '../shared/character'
 import type { Row, Table } from '../shared/wdc5'
 import { BUILDINGS_FOLDER, textureKeeper, type Texture } from './buildings'
 import type { ClientFiles } from './client-files'
 import { dxt1Levels } from './dxt'
-import { clearOthers, makeSomebody, peopleFolder, pictureOf, reader, type Looks } from './npcs'
+import { clearOthers, itemOf, makeRider, makeSomebody, peopleFolder, pictureOf, reader, somebodyOf, type Looks } from './npcs'
 import { keep } from './tiles'
 
-/** How many characters are kept, the last made: a player goes back and forth between two sets, and may have a second screen on another one. */
-const KEPT = 4
+/** How many characters are kept, the last made: a player goes back and forth between two sets, on foot and on a mount, and in and out of a form or two. */
+const KEPT = 8
+/** What a character does on the map, by the game's number, standing first: it walks, runs, walks backwards, floats and swims. The view chooses (shared/player-moves.ts). */
+export const MOVES = [0, 4, 5, 13, 41, 42]
 /** The pictures of the bodies are numbered from here: no file of the game is. */
 const FIRST = 100_000_000
 
 const folderOf = (base: string): string => join(peopleFolder(base), 'characters')
 /** The number of a character: always the same for a look and what is worn with it. */
-const numberOf = (who: Character): number => FIRST + (createHash('sha1').update(characterPath(who, [...who.items])).digest().readUInt32LE(0) % (9 * FIRST))
+const numberOf = (who: Character): number => FIRST + (createHash('sha1').update(pathOf(who)).digest().readUInt32LE(0) % (9 * FIRST))
 /** Where the model of a character is kept. */
 export const characterFile = (base: string, who: Character): string => join(folderOf(base), `${numberOf(who)}.bin`)
 /** Where the picture of a body is kept, by the number its model gives it; null for the number of a texture of the game. */
@@ -153,7 +156,7 @@ export function bodyOf(who: Character, chosen: number[], t: Looks, p: Players, r
     else for (const box of over === -1 ? [[0, 0, width, height] as Box] : [...boxes].filter(([part]) => over & (1 << part)).map(([, box]) => box)) lay(rgba, width, on, box, blend)
   }
   for (const slot of PAINTED)
-    for (const [part, material] of p.clothes.get(t.held.get(who.items.get(slot) ?? 0) ?? 0) ?? []) {
+    for (const [part, material] of p.clothes.get(itemOf(t, who.items.get(slot) ?? 0)[1]) ?? []) {
       if (part === FOOT && p.barefoot.has(who.race)) continue
       const on = picture(material), box = boxes.get(part)
       if (on && box) lay(rgba, width, on, box)
@@ -164,18 +167,25 @@ export function bodyOf(who: Character, chosen: number[], t: Looks, p: Players, r
 
 /**
  * A character as one model that stands as in the game, and the picture of its body, which the model has by this number.
- * null for a people the game has no model of. moves: as for makeSomebody. left: told of what is left out, for the trials.
+ * null for a people the game has no model of, a mount with no place for a rider, a form that is not the one the game shows.
+ * A form has no picture of its own. moves: as for makeSomebody. left: told of what is left out, for the trials.
  */
-export function makeCharacter(who: Character, number: number, t: Looks, p: Players, read: (id: number) => Buffer | null, texture: (id: number) => Texture | null, left?: (why: string) => void, moves?: number[]): { body: Buffer; picture: Buffer } | null {
+export function makeCharacter(who: Character, number: number, t: Looks, p: Players, read: (id: number) => Buffer | null, texture: (id: number) => Texture | null, left?: (why: string) => void, moves = MOVES): { body: Buffer; picture?: Buffer } | null {
+  if (who.form) {
+    const form = somebodyOf(who.form.look, t)
+    return form && (!who.form.file || who.form.file === form.file) ? makeSomebody(form, [0, 0], t, read, texture, left, moves) : null
+  }
+  const mount = who.mount ? somebodyOf(who.mount, t) : null
+  if (who.mount && !mount) return null
   const file = t.model.get(t.look.get(p.modelOf.get(who.race * 2 + who.sex)?.look ?? 0)?.int(1) ?? 0)?.int(2), chosen = chosenOf(who, t, p), skin = file ? bodyOf(who, chosen, t, p, read, left) : null
   if (!file || !skin) return null
-  const { bytes, levels } = dxt1Levels(skin.rgba, skin.width, skin.height), lookOf = (slot: number): number => t.held.get(who.items.get(slot) ?? 0) ?? 0
+  const { bytes, levels } = dxt1Levels(skin.rgba, skin.width, skin.height), lookOf = (slot: number): number => itemOf(t, who.items.get(slot) ?? 0)[1]
   const worn = PLACES.flatMap(([slot, place]): [number, number][] => (lookOf(slot) ? [[place, lookOf(slot)]] : []))
-  const made = makeSomebody(
-    { file, people: who.race, sex: who.sex, size: SIZES[who.race]?.[who.sex] ?? 1, opacity: 1, pictures: { [BODY]: number }, person: { chosen, worn } },
-    [who.items.get(SLOT.right) ?? 0, who.items.get(SLOT.left) ?? 0], t, read,
-    (id) => (id === number ? { kind: 'dxt1', width: skin.width, height: skin.height, levels } : texture(id)), left, moves,
-  )
+  const self = { file, people: who.race, sex: who.sex, size: SIZES[who.race]?.[who.sex] ?? 1, opacity: 1, pictures: { [BODY]: number }, person: { chosen, worn } }
+  const painted = (id: number): Texture | null => (id === number ? { kind: 'dxt1', width: skin.width, height: skin.height, levels } : texture(id))
+  const made = mount
+    ? makeRider(mount, self, t, read, painted, left, moves)
+    : makeSomebody(self, [who.items.get(SLOT.right) ?? 0, who.items.get(SLOT.left) ?? 0], t, read, painted, left, moves)
   return made && { body: made.body, picture: bytes }
 }
 
@@ -194,7 +204,7 @@ export function characterMaker(files: () => ClientFiles, folder: string, looks: 
       const made = makeCharacter(who, number, looks(), players(), read, texture)
       if (!made) return false
       // the picture first: a model that is there has it
-      keep(bodyFile(folder, number)!, () => deflateSync(made.picture))
+      if (made.picture) keep(bodyFile(folder, number)!, () => deflateSync(made.picture!))
       keep(file, () => deflateSync(made.body))
       prune(folderOf(folder), number)
       return true

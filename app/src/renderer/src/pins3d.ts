@@ -242,14 +242,20 @@ export class Pins3d {
   }
 
   /**
-   * At every frame of the view. The arrow is told where it is; the rest is painted again only when the view was drawn
-   * again (moved), a pin came, went or moved, or now and then: a still view does not work. True when it was.
+   * Before every frame of the view: the arrow is told where it is. Not after it, for the next one: the camera that follows
+   * it goes with the map at once, and from one frame to the next the arrow and the character would shake under it.
+   */
+  place(): void {
+    if (!this.map.hasLayer(this.arrow)) return this.body.hide()
+    const ll = this.arrow.getLatLng()
+    this.body.set(ll.lng * YARDS_PER_UNIT, -ll.lat * YARDS_PER_UNIT, this.heading(), this.arrow.options.opacity ?? 1, this.floor())
+  }
+
+  /**
+   * After every frame of the view. All is painted again only when the view was drawn again (moved), a pin came, went or
+   * moved, or now and then: a still view does not work. True when it was.
    */
   frame(moved: boolean): boolean {
-    if (this.map.hasLayer(this.arrow)) {
-      const ll = this.arrow.getLatLng()
-      this.body.set(ll.lng * YARDS_PER_UNIT, -ll.lat * YARDS_PER_UNIT, this.heading(), this.arrow.options.opacity ?? 1, this.floor())
-    } else this.body.hide()
     if (!moved && !this.stale && performance.now() - this.drawnAt < AGAIN_MS && !this.sorted?.markers.some((m) => this.copies.get(m)?.at !== m.getLatLng() || this.copies.get(m)?.from !== m.getElement())) return false
     this.draw()
     return true

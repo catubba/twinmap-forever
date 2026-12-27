@@ -16,7 +16,7 @@ import { cellarOf, solidAt, type Piece } from '../../shared/inside'
 import { BLOCK_ZOOM, HOLE, unpackLevels, type Levels } from '../../shared/levels'
 import { pictureOfBlock } from '../../shared/pixels'
 import { STANDS_FILE, type Stands } from '../../shared/stands'
-import { DRY, TAR } from '../../shared/water'
+import { DRY, TAR, WATER } from '../../shared/water'
 import { BLOCKS, BLOCK_YARDS, FLOORS, WORLDS } from '../../shared/world'
 import { Buildings, DUNGEON_CUT } from './buildings3d'
 import { Daylight } from './daylight3d'
@@ -783,7 +783,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
 
   /** Puts the camera there at once. */
   look(at: Look): void {
-    const ground = this.standAt(at.x, at.z) // where the point looked at is held (hold): a street, the floor of an open room
+    const ground = this.heldAt(at.x, at.z)
     this.controls.target.set(at.x, Number.isFinite(ground) ? ground : this.controls.target.y, at.z)
     this.place(at.seen / 2 / Math.tan((FOV * Math.PI) / 360), at.polar, at.azimuth)
     this.dirty = true
@@ -1031,10 +1031,15 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
 
   // The point looked at stays on the ground as it rises and falls under it, and the camera never
   // goes into the ground: it is drawn from over hills and mountains (ui.md), the controls left where they were.
+  // The height the point looked at is held at: a street, the floor of an open room; the water, while the character followed swims in it (arrow3d.ts).
+  private heldAt(x: number, z: number): number {
+    const under = this.standAt(x, z), water = this.character && this.player.going.swims && !this.bare ? this.waterAt(x, z) : null
+    return water !== null && water > under ? water : under
+  }
   private hold(): void {
     const t = this.controls.target,
       c = this.camera.position
-    const under = this.standAt(t.x, t.z)
+    const under = this.heldAt(t.x, t.z)
     if (Number.isFinite(under) && Math.abs(under - t.y) > 0.05) {
       const dy = (under - t.y) * 0.2
       t.y += dy
@@ -1053,23 +1058,38 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
 
   /** The height of the ground at a point, from the finest node there that is in; NaN where none is. */
   groundAt(x: number, z: number): number {
-    if (!(x >= 0 && z >= 0 && x < WORLD && z < WORLD)) return NaN
+    const found = this.squareAt(x, z)
+    if (!found) return NaN
+    const { i, j, a, b } = found,
+      h = found.grid.heights
+    const v = (h[i * N + j]! * (1 - a) + h[i * N + j + 1]! * a) * (1 - b) + (h[(i + 1) * N + j]! * (1 - a) + h[(i + 1) * N + j + 1]! * a) * b
+    // round the rooms of a dungeon dug in rock the ground is cut (inside3d.ts, cutAt): what is left there is the cut
+    return this.inside ? Math.min(v, this.inside.cutAt(x, z)) : v
+  }
+
+  /** The level of the water at a point, in yards; null where there is none. */
+  waterAt(x: number, z: number): number | null {
+    const found = this.squareAt(x, z)
+    if (!found || (found.grid.kinds[found.i * (N - 1) + found.j]! & ~HOLE) !== WATER) return null
+    const { i, j, grid } = found,
+      levels = [grid.water[i * N + j]!, grid.water[i * N + j + 1]!, grid.water[(i + 1) * N + j]!, grid.water[(i + 1) * N + j + 1]!].filter(Number.isFinite)
+    return levels.length ? Math.max(...levels) : null
+  }
+
+  // The square of the ground a point is in, of the finest node there that is in: its row and column, and how far in it.
+  private squareAt(x: number, z: number): { grid: Grid; i: number; j: number; a: number; b: number } | null {
+    if (!(x >= 0 && z >= 0 && x < WORLD && z < WORLD)) return null
     this.finest ??= this.indexFinest()
     const cells = 2 ** FINEST,
       found = this.finest[Math.floor((z / WORLD) * cells) * cells + Math.floor((x / WORLD) * cells)]
-    if (!found?.grid) return NaN
+    if (!found?.grid) return null
     const size = WORLD / 2 ** found.z,
       step = size / (N - 1)
     const fx = Math.min(N - 1.001, Math.max(0, (x - found.x * size) / step)),
       fz = Math.min(N - 1.001, Math.max(0, (z - found.y * size) / step))
     const j = Math.floor(fx),
-      i = Math.floor(fz),
-      a = fx - j,
-      b = fz - i,
-      h = found.grid.heights
-    const v = (h[i * N + j]! * (1 - a) + h[i * N + j + 1]! * a) * (1 - b) + (h[(i + 1) * N + j]! * (1 - a) + h[(i + 1) * N + j + 1]! * a) * b
-    // round the rooms of a dungeon dug in rock the ground is cut (inside3d.ts, cutAt): what is left there is the cut
-    return this.inside ? Math.min(v, this.inside.cutAt(x, z)) : v
+      i = Math.floor(fz)
+    return { grid: found.grid, i, j, a: fx - j, b: fz - i }
   }
 
   // The finest node that is in, at each place, as one array: groundAt is asked thousands of times a

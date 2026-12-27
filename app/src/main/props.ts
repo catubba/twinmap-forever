@@ -145,7 +145,7 @@ export function piecesOf(f: Buffer, read: (id: number) => Buffer | null, texture
 const go = (m: M, v: number[], whole = 1): number[] => [0, 1, 2].map((i) => m[i]! * v[0]! + m[3 + i]! * v[1]! + m[6 + i]! * v[2]! + whole * m[9 + i]!)
 
 /** A move of a model before it is put in a file: where each of its bones is at each frame, in the axes of the model's own file. */
-export interface MadeMove { id: number; ms: number; frames: M[][] }
+export interface MadeMove { id: number; ms: number; speed?: number; frames: M[][] }
 
 /** The file of a model made of these pieces (PropHead), one at least. plant: whether it may be a tree. moves: those of one whose pieces go with bones. */
 export function packed(pieces: MadePiece[], plant = true, moves: MadeMove[] = []): { head: PropHead; body: Buffer } {
@@ -177,7 +177,7 @@ export function packed(pieces: MadePiece[], plant = true, moves: MadeMove[] = []
     }
   })
   const head: PropHead = { radius: Math.ceil(radius), tree: plant && radius >= TREE_RADIUS && pieces.some((p) => p.piece.blend === 1), low: Number(low.toFixed(2)), tall: Number((high - low).toFixed(2)), pieces: pieces.map((p) => p.piece) }
-  if (moves.length) Object.assign(head, { bones: kept.size, moves: moves.map((m) => ({ id: m.id, ms: m.ms, frames: m.frames.length })) })
+  if (moves.length) Object.assign(head, { bones: kept.size, moves: moves.map((m) => ({ id: m.id, ms: m.ms, frames: m.frames.length, ...(m.speed && { speed: m.speed }) })) })
   const json = Buffer.from(JSON.stringify(head)), pad = (b: Buffer): Buffer => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)])
   const body = Buffer.concat([
     Buffer.from(new Uint32Array([json.length]).buffer),

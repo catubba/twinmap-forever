@@ -44,13 +44,18 @@ export interface Move {
   id: number
   ms: number
   frames: number
+  /** Yards a second it was made for, at the model's own size: missing where the game does not say, as for one that stays where it is. */
+  speed?: number
 }
 
-/** A moment of a move, which goes round: the frame before it, the one after, and how far it is from the one to the other. */
-export function frameAt({ ms, frames }: Move, at: number): [before: number, after: number, on: number] {
+/** A moment of a move, which goes round: the frame before it, the one after, and how far it is from the one to the other. first: the row of its first frame, after those of the moves before it (firstRow). */
+export function frameAt({ ms, frames }: Move, at: number, first = 0): [before: number, after: number, on: number] {
   const f = ((at / ms) % 1) * frames, before = Math.floor(f) % frames
-  return [before, (before + 1) % frames, f - Math.floor(f)]
+  return [first + before, first + ((before + 1) % frames), f - Math.floor(f)]
 }
+
+/** The row of the first frame of a move, among those of all the moves of its model. */
+export const firstRow = (moves: Move[], move: number): number => moves.slice(0, move).reduce((n, m) => n + m.frames, 0)
 
 /** Yards of a model's radius from which one with leaves is a tree, not a bush or a plant in a pot. */
 export const TREE_RADIUS = 4
