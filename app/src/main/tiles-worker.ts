@@ -40,6 +40,7 @@ import { MIDDLE_YARDS } from '../shared/inside'
 import { ICONS_MADE, writeIcons } from './icons'
 import { dungeonMaker } from './dungeons'
 import { groundMaker } from './ground'
+import { lookTables, npcMaker, type Looks } from './npcs'
 import { gamePictures, itemIcons } from './item-icons'
 import { convertParchment, parchmentFolder, parchmentSea } from './parchment'
 import startParchmentWorker from './parchment-worker?nodeWorker'
@@ -143,17 +144,19 @@ try {
   const collect = runInNewContext('gc') as () => void
   const rest = (): void => {
     clearTimeout(idle)
-    idle = setTimeout(() => making || ((client = maps = undefined), collect()), IDLE)
+    idle = setTimeout(() => making || ((client = maps = looks = undefined), collect()), IDLE)
   }
   // The picture of an item, or of a spell by its file, when a screen asks for one the folder does not have yet (item-icons.ts).
   // Asked while the map is being made, it is answered once the making is done.
   const table = (b: Buffer) => readTable(b, (keyName) => open().opens(keyName))
   // The ground's own textures of the 3D view, the same way (ground.ts), and the buildings and objects of a dungeon (dungeons.ts).
   let maps: Table | undefined
+  // And the NPCs (npcs.ts): what tells their looks is let go with the archive.
+  let looks: Looks | undefined
   const dungeonWorld = (map: number): number | null => dungeonWorldFile((maps ??= table(open().read(MAP_FILE, true)!)), map)
-  const makers = { items: itemIcons(open, folder), pictures: gamePictures(open, folder), ground: groundMaker(open, folder, dungeonWorld), dungeon: dungeonMaker(open, folder, table) }
+  const makers = { items: itemIcons(open, folder), pictures: gamePictures(open, folder), ground: groundMaker(open, folder, dungeonWorld), dungeon: dungeonMaker(open, folder, table), npc: npcMaker(open, folder, () => (looks ??= lookTables((file) => { const b = open().read(file, true); return b && table(b) }))) }
   parentPort?.on('message', (asked: { kind?: unknown; id?: unknown }) => {
-    if ((asked.kind === 'items' || asked.kind === 'pictures' || asked.kind === 'ground' || asked.kind === 'dungeon') && typeof asked.id === 'number') {
+    if ((asked.kind === 'items' || asked.kind === 'pictures' || asked.kind === 'ground' || asked.kind === 'dungeon' || asked.kind === 'npc') && typeof asked.id === 'number') {
       parentPort?.postMessage({ asked: `${asked.kind}/${asked.id}`, made: makers[asked.kind](asked.id) })
       rest()
     }

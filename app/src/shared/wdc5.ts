@@ -89,6 +89,9 @@ export function readTable(b: Buffer, opens: (keyName: string) => boolean = () =>
 
   // Up to 32 bits from any bit of the file.
   const bitsAt = (byte: number, bit: number, count: number): number => {
+    // nearly all lie within four bytes
+    const from = byte + (bit >> 3), shift = bit & 7
+    if (shift + count <= 32 && from + 4 <= b.length) return count === 32 ? b.readUInt32LE(from) : (b.readUInt32LE(from) >>> shift) & ((1 << count) - 1)
     let value = 0n
     for (let i = 7; i >= 0; i--) {
       const p = byte + (bit >> 3) + i
