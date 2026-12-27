@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { characterAsked, characterPath } from './character'
 import { LOOK_KEPT, lookFrom, looksFrom, playerLook, type KeptLook } from './player-look'
 
 const LOOK = { race: 7, sex: 0 as const, choices: [1177, 1213] }, NOW = 1_800_000_000_000, KEPT: KeptLook = { look: LOOK, at: NOW }
@@ -19,9 +20,8 @@ test('a look is kept 30 days and no more, and one from the future not at all', (
 test('every race a player has gets a starting face for each sex', () => {
   for (const race of ['Human', 'Orc', 'Dwarf', 'NightElf', 'Scourge', 'Tauren', 'Gnome', 'Troll', 'Skyborne']) for (const sex of [2, 3]) {
     const look = playerLook({ race, sex })
-    expect(look, race).toEqual(lookFrom(look))
-    expect(look!.sex).toBe(sex - 2)
-    expect(look!.choices.length).toBeGreaterThan(4)
+    expect(look, race).toEqual({ race: expect.any(Number), sex: sex - 2, choices: [] })
+    expect(characterAsked(`/buildings/${characterPath(look!, [])}.bin`)).toEqual({ ...look, items: new Map() })
   }
 })
 
