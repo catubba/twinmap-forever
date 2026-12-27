@@ -19,6 +19,11 @@ test('an NPC stands as high and faces as it does at the place nearest to its pin
   expect(npcStanding(66, 0, -9495, 84)).toEqual({ look: 1298, scale: 1, held: [0, 0], height: 56.7, facing: 5.97 })
 })
 
+test('the scale is what goes over the size of the look, which the model has already', () => {
+  // Cairne Bloodhoof: 1.62 in all, his look is 1.2; Talvash del Kissel: 1.09 and 0.95
+  expect([NPC_LOOKS[3057]![1], NPC_LOOKS[6826]![1]]).toEqual([1.35, 1.15])
+})
+
 test('away from the places known, or in another world, it stands on the ground and faces south', () => {
   expect(npcStanding(66, 0, -9400, 84)).toEqual({ look: 1298, scale: 1, held: [0, 0], facing: Math.PI })
   expect(npcStanding(66, 1, -9495, 84)?.height).toBeUndefined()
