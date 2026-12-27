@@ -242,6 +242,22 @@ test('actions: what may be in the block, and a panel with no act has none', asyn
   assert.equal(addon.lua('return tostring(api.Has("actions")) .. tostring(api.Has("notices"))'), 'truetrue');
 });
 
+test('a button that is lit, and buttons that are one choice', async () => {
+  const { shownOf } = await ext;
+  const addon = await load(`p = me:Panel("p", { title = "P", act = print, build = function() return {
+      { type = "actions", items = { { key = "a", label = "A", on = true }, { key = "b", label = "B", on = false } } },
+      { type = "actions", pick = true, items = { { key = "zone", label = "Zone", on = true }, { key = "all", label = "Global" } } },
+      { type = "actions", pick = "yes", items = { { key = "c", label = "C" } } },
+    } end })`);
+  assert.deepEqual(shownOf({ rev: 1, at: 0, blocks: addon.build('A:p') }).blocks, [
+    { type: 'actions', items: [{ key: 'a', label: 'A', on: true }, { key: 'b', label: 'B' }] },
+    { type: 'actions', pick: true, items: [{ key: 'zone', label: 'Zone', on: true }, { key: 'all', label: 'Global' }] },
+    { type: 'actions', items: [{ key: 'c', label: 'C' }] },
+  ]);
+  assert.match(addon.report(), /pick is not right, left out/);
+  assert.equal(addon.lua('return tostring(api.Has("pick")) .. api.version'), 'true2');
+});
+
 test('notices: up, changed, taken away; three at once and six a minute at most; none of an addon turned off', async () => {
   const { noticesOf } = await ext;
   const addon = await load('');

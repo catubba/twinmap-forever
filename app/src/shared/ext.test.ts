@@ -215,6 +215,12 @@ test('buttons and boxes: what holds of them, one key once in a whole panel, twel
   expect((blocks[1] as { items: unknown[] }).items).toHaveLength(9)
 })
 
+test('buttons that are one choice: only a true pick, and the one that is on', () => {
+  const items = [{ key: 'a', label: 'A', on: true }, { key: 'b', label: 'B' }]
+  const { blocks } = shownOf({ rev: 1, at: 0, blocks: [{ type: 'actions', pick: true, items }, { type: 'actions', pick: 1, items: [{ key: 'c', label: 'C' }] }] })
+  expect(blocks).toEqual([{ type: 'actions', pick: true, items }, { type: 'actions', items: [{ key: 'c', label: 'C' }] }])
+})
+
 test('the notices: three of an addon at most, each once, the text as a text', () => {
   expect(noticesOf({ all: [
     { id: 'A:a', text: 'One' }, { id: 'A:a', text: 'Again' }, { id: 'A:b', text: '<i>Two</i>', tone: 'pink' }, { id: 'A:c', text: 'Three', place: { map: 1, x: 200, y: 1 } }, { id: 'A:d', text: 'Four' },

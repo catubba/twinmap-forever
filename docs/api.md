@@ -50,7 +50,7 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | | |
 |---|---|
 | `api.version` | A number that goes up with every addition. |
-| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, and what later versions add. Better than comparing versions. |
+| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, and what later versions add. Better than comparing versions. |
 | `api.Register(id, info)` | Your addon, once. `id` is its folder's name, as the game knows it. `info` is optional: `title` (else the one of your `.toc`). |
 | `api.IsConnected()` | Whether the Twinmap app is listening now. You do not need it to use panels. |
 | `api.On("link", fn)` | Calls `fn(connected)` when that changes. Gives back a function that stops it. |
@@ -197,7 +197,9 @@ An `actions` block is a row of buttons and, under them, boxes. A click of the pl
 | **`key`** | What it is, the same at every build, different for each button and box of the panel. It comes back to `act`. |
 | **`label`** | Its words. |
 | `check` | `true`: a box, not a button. |
-| `on` | Of a box: `true` when it is ticked. |
+| `on` | Of a box: `true` when it is ticked. Of a button: `true` when it is lit. |
+
+When the buttons of a block are one choice, give the block `pick = true`: they are drawn joined, as the 2D and 3D of Twinmap's map. Give `on` to the one picked. A click lights the new one at once and `act` gets its key; a click on the one already picked sends nothing. An older Twinmap shows plain buttons: `api.Has("pick")` tells.
 
 - `act` runs once for each click, at a frame of its own, and never during a fight: a click in a fight waits for its end, a minute at most, and is then not done. A `/reload` never runs a click twice.
 - The game reads what the app sends every 5 seconds (1.5 in a dungeon), so a click takes up to that long. The button says so, and cannot be pressed again until it has an answer.
@@ -238,7 +240,7 @@ A block is a table with a `type`. In bold what must be there. `false` is the sam
 | `progress` | **`what`**: a value, **`progress`**: as in a row of a list, `note`, `tone` |
 | `list` | **`key`**, **`rows`** (below), `title`, `empty` |
 | `table` | **`key`**, **`columns`**: up to 8 of { **`title`** }, **`rows`**: { **`key`**, **`cells`**, `tone` }, `title`, `empty` |
-| `actions` | **`items`**: { **`key`**, **`label`**, `check`, `on` }, up to 12 in a panel. Only in a panel with `act`: [Buttons and boxes](#buttons-and-boxes). |
+| `actions` | **`items`**: { **`key`**, **`label`**, `check`, `on` }, up to 12 in a panel, and `pick`. Only in a panel with `act`: [Buttons and boxes](#buttons-and-boxes). |
 
 - `title` of a list or a table: a heading above it, with how many rows it has. The player can fold it.
 - `empty`: what to say when it has no rows.
