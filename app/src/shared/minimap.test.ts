@@ -79,6 +79,29 @@ test('a small room alone on the black is found under the dots of the party as we
   expect(Math.abs(found.v - 2290)).toBeLessThanOrEqual(1.5)
 })
 
+// One hut of 27 yards around (1320, 2290), hardly wider than the arrow: two or three pixels in a thousand are lit.
+function hut(): Mosaic {
+  const all = rooms(700, 640), grey = all.grey.map((g, i) => (Math.abs((i % 700) - 320) <= 13 && Math.abs(Math.floor(i / 700) - 290) <= 13 ? 60 + g / 2 : 0))
+  return { ...all, grey }
+}
+
+test('a hut hardly wider than the arrow is found a step from the last place, and nowhere else', () => {
+  const alone = hut(), levels = levelsOf(alone), box = shown(alone, 1322, 2289, 238), found = locate(levels, box, 0, { u: 1314, v: 2284 }, undefined, 60)!
+  expect(found.score).toBeGreaterThan(0.8)
+  expect(Math.hypot(found.u - 1322, found.v - 2289)).toBeLessThanOrEqual(3)
+  expect(locate(levels, box, 0, { u: 1362, v: 2289 }, undefined, 60)).toBeNull() // forty yards off: another hut may be as like it
+  expect(locate(levels, box, 0)).toBeNull()
+})
+
+test('the red glow of low health over the black is not dark ground', () => {
+  const alone = hut(), box = shown(alone, 1322, 2289, 238)
+  for (let y = 0; y < 238; y++) for (let x = 0; x < 238; x++) box.rgb[(y * 238 + x) * 3] = Math.min(255, box.rgb[(y * 238 + x) * 3]! + Math.round((x / 238) * 60))
+  // Ground that grows lighter eastwards, as the glow does.
+  const slope: Mosaic = { ...alone, grey: alone.grey.map((_, i) => 8 + ((i % 700) / 700) * 30) }
+  expect(locate(levelsOf(slope), box, 0)).toBeNull()
+  expect(locate(levelsOf(alone), box, 0, { u: 1318, v: 2287 })!.score).toBeGreaterThan(0.8)
+})
+
 test('a picture that is not of these rooms is not a place', () => {
   const levels = levelsOf(rooms(700, 640))
   const other = shown(rooms(900, 900), 1700, 2700, 238) // the same recipe further on: other rooms
