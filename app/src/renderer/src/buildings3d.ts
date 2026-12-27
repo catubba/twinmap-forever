@@ -146,6 +146,13 @@ export class Buildings {
     return null
   }
 
+  /** The height the building inside the ground that reaches over a place is cut at now (the highest, of several); null where none is on show. */
+  cutOver(x: number, z: number): number | null {
+    let cut: number | null = null
+    for (const c of this.cuts.values()) if (Math.hypot(x - c.x, z - c.z) < c.reach) cut = Math.max(cut ?? -Infinity, c.plane.constant)
+    return cut
+  }
+
   /**
    * The heights of the floors under a place in the buildings of the dungeon on show, the ones drawn open; null while
    * its list or one of those chosen is still being read: a floor taken before they are all in would be kept after.

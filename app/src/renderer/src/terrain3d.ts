@@ -21,6 +21,7 @@ import { BLOCKS, BLOCK_YARDS, FLOORS, WORLDS } from '../../shared/world'
 import { Buildings, DUNGEON_CUT } from './buildings3d'
 import { Daylight } from './daylight3d'
 import { Ground } from './ground3d'
+import { Npcs } from './npcs3d'
 import { Props } from './props3d'
 import type { Density } from '../../shared/props'
 import { ROOF_STEP } from './inside3d'
@@ -248,6 +249,8 @@ export class Terrain {
   private buildings: Buildings
   // The trees and objects (props3d.ts), the same way.
   private props: Props
+  /** The NPCs with a pin on the map (npcs3d.ts): pins3d.ts tells which, and lays their pins over their heads. */
+  readonly npcs: Npcs
   /** The ground's own textures near the camera (ground3d.ts). */
   private ground: Ground
   /** The light by the hour of the game's day (M23-F10). */
@@ -364,6 +367,13 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.scene.add(this.buildings.group)
     this.props = new Props(this.renderer, (x, z) => this.buildings.cutAt(x, z), this.over)
     this.scene.add(this.props.group)
+    this.npcs = new Npcs(this.renderer, this.over, {
+      ground: (x, z) => this.groundAt(x, z),
+      stand: (x, z) => this.heightAt(x, z),
+      cut: (x, z) => this.buildings.cutOver(x, z),
+      buildings: () => this.streets,
+    })
+    this.scene.add(this.npcs.group)
     this.ground = new Ground(this.renderer, this.s3tc)
     this.controls = new Controls(this.camera, this.renderer.domElement)
     this.controls.enableDamping = true
@@ -433,6 +443,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.daylight.again()
     this.buildings.show(folder, bare)
     this.props.show(folder)
+    this.npcs.show(bare ? null : (WORLDS.find((w) => w.name === folder)?.continent ?? null))
     this.ground.show(folder)
     this.stands = null
     this.standsAsked = -Infinity
@@ -486,6 +497,12 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
   /** Which trees and objects are drawn (Settings > Graphics). */
   showProps(trees: boolean, density: Density, objects: boolean): void {
     this.props.turn(trees, density, objects)
+    this.dirty = true
+  }
+
+  /** Whether the NPCs stand at their pins up close (Settings > Graphics). */
+  showNpcs(on: boolean): void {
+    this.npcs.turn(on)
     this.dirty = true
   }
 
@@ -824,6 +841,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.drop()
     this.buildings.turn(false)
     this.props.turn(false, 'some', false)
+    this.npcs.turn(false)
     this.ground.dispose()
     this.controls.dispose()
     this.seen.dispose()
@@ -926,6 +944,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     // a dungeon is cut over the character in it, followed or not: the view moved by hand stays on its floor
     if (this.buildings.step(this.camera.position, this.controls.target, this.farthest(fog.far), this.height / 2 / Math.tan((FOV * Math.PI) / 360), this.bare ? this.arrow : this.character)) this.dirty = true
     if (this.props.step(this.controls.target, distance, this.arrow)) this.dirty = true
+    if (this.npcs.step(this.camera.position, now)) this.dirty = true
     // a dungeon keeps the light of today: the light of the day is the sky's
     if (this.daylight.step(this.controls.target, this.bare ? null : (WORLDS.find((w) => w.name === this.folder)?.continent ?? null))) this.dirty = true
     // the ground over the character under a roof, cut as the dungeon is

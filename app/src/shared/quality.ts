@@ -7,6 +7,7 @@ export interface Switches {
   trees: boolean
   density: Density
   objects: boolean
+  npcs: boolean
   ground: boolean
   daynight: boolean
 }
@@ -17,9 +18,9 @@ export interface Switches {
  * starts on High with a graphics card, Low on a phone, a tablet or without a card (renderer/src/graphics.svelte.ts).
  */
 export const QUALITIES = {
-  low: { buildings: false, trees: false, objects: false, ground: false, daynight: true },
-  medium: { buildings: true, trees: false, objects: false, ground: false, daynight: true },
-  high: { buildings: true, trees: true, density: 'some', objects: true, ground: true, daynight: true },
+  low: { buildings: false, trees: false, objects: false, npcs: false, ground: false, daynight: true },
+  medium: { buildings: true, trees: false, objects: false, npcs: true, ground: false, daynight: true },
+  high: { buildings: true, trees: true, density: 'some', objects: true, npcs: true, ground: true, daynight: true },
 } as const satisfies Record<string, Partial<Switches>>
 export type Quality = keyof typeof QUALITIES
 export const QUALITY_NAMES = Object.keys(QUALITIES) as Quality[]

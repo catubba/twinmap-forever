@@ -168,6 +168,9 @@ export default {
     // A switch: the other things the game places in the world, as listed under it.
     objects: 'Objects',
     objectsHint: 'Fences, carts, lamps, tents, braziers.',
+    // A switch: the people and creatures who give quests or offer a service, drawn in the 3D view as they look in the game, near the camera only.
+    npcs: 'NPCs',
+    npcsHint: 'People and creatures of quests and services, up close.',
     // A switch: near the camera the ground of the 3D view is drawn with the game's own ground textures, not the blurred picture of the map.
     ground: 'Ground texture up close',
     groundHint: "Up close the ground is drawn with the game's own textures, so it stays sharp.",
