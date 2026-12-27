@@ -601,6 +601,21 @@ test("what the addon's log need not send: a creature, an object or a quest Quest
   expect([11, 8, 12345].map((id) => placed(db, 'quest', id))).toEqual([true, false, false])
 })
 
+test('ore and herbs are sent from a zone QuestieDB has none of their kind in; any other object only when it has no place at all', () => {
+  const zone = (id: number, area: number, level: GameMap['level'] = 'zone'): GameMap => ({ id, name: '', parent: 1415, level, continent: 0, rect: null, area })
+  const elwynn = zone(1429, 12), riverglades = zone(2548, 16591)
+  const db = openQuestie(game([...LINES,
+    `## X-Object-911-S: ${b64({ [OBJECT.name]: 'Copper Vein' })}`,
+    `## X-Object-911-${OBJECT.spawns}: ${b64({ 12: [[30, 30]] })}`,
+    `## X-Object-912-S: ${b64({ [OBJECT.name]: 'Peacebloom' })}`,
+    `## X-Object-912-${OBJECT.spawns}: ${b64({ 12: [[40, 40]] })}`,
+  ]))!
+  expect([911, 912, 900].map((id) => placed(db, 'object', id, elwynn))).toEqual([true, true, true])
+  expect([911, 912, 900].map((id) => placed(db, 'object', id, riverglades))).toEqual([false, false, true])
+  // The zone not told, or a continent's map: anywhere will do, as before.
+  expect([placed(db, 'object', 911), placed(db, 'object', 911, zone(1415, 0, 'continent'))]).toEqual([true, true])
+})
+
 test('an NPC met where QuestieDB has it is not sent, one met elsewhere or that QuestieDB lacks is (M15-F24)', () => {
   const db = openQuestie(game(LINES))!
   const maps: GameMap[] = [
