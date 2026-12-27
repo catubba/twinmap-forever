@@ -17,8 +17,18 @@ const AFTER_FAILURE = 5 * 60_000
 const WAIT = 30_000 // the longest one asking waits for
 const DAY_DONE = 2 * 3_600_000 // a day's file fetched this long after the day is over has all of it
 
+/**
+ * Asks for a file as the released app does, with the key put in it when it is built (MAIN_VITE_PRICES_KEY, a secret of release.yml): the prices are
+ * Blizzard's, to be given to the players through this app alone, and prices.twinmap.app may turn away who asks without it.
+ * An app built from the source has no key, and asks without it.
+ */
+const withKey: typeof fetch = (url, init) => {
+  const key = import.meta.env.MAIN_VITE_PRICES_KEY
+  return fetch(url, key ? { ...init, headers: { ...init?.headers, 'x-twinmap': key } } : init)
+}
+
 /** get: how a file is asked for. In the live demo of the site (renderer/src/demo-worker.ts) there is no disk: what is kept is kept in memory. */
-export function startPrices(folder: string, tell: (told: PricesTold) => void, base = PRICES_URL, now = Date.now, get: typeof fetch = fetch): { want: (region: unknown, house: unknown) => void; again: () => void; told: () => PricesTold; history: (keys: unknown, days?: unknown) => Promise<Record<string, History>>; dayLows: () => Promise<DayLows | null>; stop: () => void } {
+export function startPrices(folder: string, tell: (told: PricesTold) => void, base = PRICES_URL, now = Date.now, get: typeof fetch = withKey): { want: (region: unknown, house: unknown) => void; again: () => void; told: () => PricesTold; history: (keys: unknown, days?: unknown) => Promise<Record<string, History>>; dayLows: () => Promise<DayLows | null>; stop: () => void } {
   mkdirSync(folder, { recursive: true })
   for (const name of readdirSync(folder))
     try {
