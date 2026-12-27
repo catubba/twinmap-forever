@@ -8,12 +8,15 @@
 -- saved) is sent everything again, under a revision past the app's.
 -- Section "sheet": { key = full name, code, rev, p = { piece = data, ... } }, only the pieces newer
 -- than what the app holds; nothing at all when it holds everything.
---   who   { name, race, class, level }   race and class as the game's tokens ("Gnome", "WARLOCK")
+--   who   { name, race, class, level, sex }   race and class as the game's tokens ("Gnome", "WARLOCK"); sex as UnitSex
+--         numbers it, 2 male and 3 female
 --   money copper
 --   bags  { { b = container, n = slots, s = { { slot, item, count, key }, ... } }, ... } backpack, bags, reagent bag, keyring
 --   bank  the same for the bank and its bags, as they were when last open
 --   gear  { { slot, item, durability, most, key }, ... } durability missing for what does not wear (0 and 0 before a key)
 --         key: the item's link (below) when it is more than "item:ID", as one with a suffix ("of the Bear") or an enchant
+--   shown { { slot, item, look }, ... } how each piece worn looks, as the wardrobe has it: a row of the client's
+--         ItemModifiedAppearance, beside the item it is of (Moves.lua). Missing until the game has told it
 --   tips  { [key] = { { left, colour, right, colour }, ... } } the lines of the game's own tooltips (C_TooltipInfo), sent
 --         until the app holds them, then no more: the app keeps them all. Those of items never met too, when the app asks
 --         for them (its part "tips", a list of keys). Colour "rrggbb", "" for white; right and its
@@ -701,11 +704,12 @@ local function Read(s)
   local _, race = Try(UnitRace, "player")
   local _, class = Try(UnitClass, "player")
   local pieces = {
-    who = { name = Key(), race = Str(race), class = Str(class), level = Num(Try(UnitLevel, "player")) },
+    who = { name = Key(), race = Str(race), class = Str(class), level = Num(Try(UnitLevel, "player")), sex = Num(Try(UnitSex, "player")) },
     money = Num(Try(GetMoney)),
     bags = Containers(BAGS),
     gear = Worn(),
   }
+  pieces.shown = ns.Shown(pieces.gear)
   if bankOpen then pieces.bank = Containers(BANK) end
   local now = GetTime()
   if now >= slowAt then

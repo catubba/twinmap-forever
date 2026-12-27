@@ -424,7 +424,7 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     // Told by the English title, whatever the game's language.
     const title = String(db.get('Npc', id, NPC.sub, true) ?? '')
     const trains = layers.includes('trainers') ? trainerKind(id, title) : undefined, goods = layers.includes('vendors') ? goodsOf(title) : undefined
-    const pin = { name, ...(typeof sub === 'string' && sub ? { sub } : {}), layers, side, ...(panel && { npc: id }), ...(sold.has(id) && { sells: sold.get(id) }), ...(trains && { trains }), ...(goods && { goods }) }
+    const pin = { name, ...(typeof sub === 'string' && sub ? { sub } : {}), layers, side, who: id, ...(panel && { npc: id }), ...(sold.has(id) && { sells: sold.get(id) }), ...(trains && { trains }), ...(goods && { goods }) }
     add('Npc', id, pin)
     // A trainer inside a dungeon, where QuestieDB has no place: on the map of the dungeon only.
     if (inside) pins.push({ area: 0, x: 0, y: 0, ...pin, inside })
@@ -693,6 +693,8 @@ export function questPins(db: Questie, shown: QuestieShown, money: Map<number, n
       numbered.set(pin, (numbered.get(pin) ?? new Set()).add(icon.quest))
       const stands = found && (type === 'objective' || found.far < SAME_SPOT) ? found.who : who.length === 1 ? who[0]! : null
       if (stands && !standing.has(pin)) standing.set(pin, stands)
+      // Not at an icon Questie moved: nobody stands there.
+      if (type !== 'objective' && found && found.far < SAME_SPOT && found.who[0] === 'Npc') pin.who ??= found.who[1]
       if (pin.quests.includes(quest)) continue
       pin.quests.push(quest)
       const [xpLevel, xp] = db.xp.get(icon.quest) ?? [], copper = money.get(icon.quest)

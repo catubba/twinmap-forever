@@ -156,6 +156,16 @@ test('an icon Questie moved keeps its place, and is named only when there is no 
   expect(told(questPins(db, shown({ available: [[9999, 12, 1, 2]] })), 'available')).toEqual(['12 1,2 Quest 9999: Quest 9999'])
 })
 
+test('a pin of a quest says which NPC stands on it, for its look in the 3D view', () => {
+  const db = openQuestie(game(LINES))!
+  const who = (icons: Parameters<typeof shown>[0], active?: Parameters<typeof shown>[1]): (number | undefined)[] => questPins(db, shown(icons, active)).map((p) => p.who)
+  expect(who({ available: [[7, 12, 42.5, 65.25]] })).toEqual([101])
+  // Moved to the door of a dungeon, the giver is not there; a notice board is nobody; what is to find is not shown so.
+  expect(who({ available: [[7, 1497, 72.41, 11.37]] })).toEqual([undefined])
+  expect(who({ turnin: [[7, 12, 50, 50]] })).toEqual([undefined])
+  expect(who({ objective: [[8, 40, 33, 44]] }, [{ id: 8, targets: ['m_103'] }])).toEqual([undefined])
+})
+
 test('an icon of what is still to find is named after the nearest of the things to find', () => {
   const db = openQuestie(game(LINES))!
   const active = [{ id: 8, targets: ['m_103', 'o_900', 'x_1', 'm_99999'] }, { id: 10, targets: [] }]
@@ -191,9 +201,9 @@ test('who offers a service is pinned where they stand, and so are ore and herbs'
   // A vendor or a trainer carries its number for its panel, and a vendor what it sells. Fishing and the new zones have their own tests.
   expect(fixedPins(db).filter((p) => !p.layers.includes('fishing') && (p.area === 12 || p.area === 40))).toEqual([
     // Miller Odo sells (flags 4) in the two zones he stands in; the place inside an instance is left out.
-    { area: 12, x: 42.5, y: 65.25, name: 'Miller Odo', layers: ['vendors'], side: 'A', npc: 101 },
-    { area: 40, x: 10, y: 20, name: 'Miller Odo', layers: ['vendors'], side: 'A', npc: 101 },
-    { area: 40, x: 55, y: 45, name: 'Smith Hale', sub: 'Armorer', layers: ['vendors', 'repair'], side: 'AH', npc: 105, sells: [60] },
+    { area: 12, x: 42.5, y: 65.25, name: 'Miller Odo', layers: ['vendors'], side: 'A', who: 101, npc: 101 },
+    { area: 40, x: 10, y: 20, name: 'Miller Odo', layers: ['vendors'], side: 'A', who: 101, npc: 101 },
+    { area: 40, x: 55, y: 45, name: 'Smith Hale', sub: 'Armorer', layers: ['vendors', 'repair'], side: 'AH', who: 105, npc: 105, sells: [60] },
     { area: 12, x: 30, y: 30, name: 'Copper Vein', layers: ['ore'], kind: 'copper', need: 1 },
     { area: 12, x: 31, y: 32, name: 'Copper Vein', layers: ['ore'], kind: 'copper', need: 1 },
     { area: 40, x: 70, y: 70, name: 'Peacebloom', layers: ['herbs'], kind: 'Peacebloom', need: 1 },
@@ -210,8 +220,8 @@ test('one the players saw selling is a vendor with what they saw, whatever flags
     `## X-Item-60-${ITEM.vendors}: ${b64([107])}`,
   ]))!
   const vane = (seen: Record<number, number[]>): unknown => fixedPins(db, seen).find((p) => p.name === 'Captain Vane')
-  expect(vane({ 107: [61] })).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['vendors'], side: 'A', npc: 107, sells: [60, 61] })
-  expect(vane({})).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['inn', 'auction'], side: 'A', sells: [60] })
+  expect(vane({ 107: [61] })).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['vendors'], side: 'A', who: 107, npc: 107, sells: [60, 61] })
+  expect(vane({})).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['inn', 'auction'], side: 'A', who: 107, sells: [60] })
 })
 
 test('one whose trainer window the players saw is a trainer too, beside what QuestieDB says; not one friendly to no side', () => {
@@ -311,8 +321,8 @@ test('what a trainer teaches and a vendor sells is told by its English title, al
     ]),
     'frFR',
   )!
-  expect(fixedPins(db).find((p) => p.npc === 108)).toEqual({ area: 40, x: 5, y: 5, name: 'Frère Hale', sub: 'Maître des paladins', layers: ['trainers'], side: 'A', npc: 108, trains: 'PALADIN' })
-  expect(fixedPins(db).find((p) => p.npc === 109)).toEqual({ area: 40, x: 6, y: 6, name: 'Hale', sub: 'Boulanger', layers: ['vendors'], side: 'A', npc: 109, goods: 'food' })
+  expect(fixedPins(db).find((p) => p.npc === 108)).toEqual({ area: 40, x: 5, y: 5, name: 'Frère Hale', sub: 'Maître des paladins', layers: ['trainers'], side: 'A', who: 108, npc: 108, trains: 'PALADIN' })
+  expect(fixedPins(db).find((p) => p.npc === 109)).toEqual({ area: 40, x: 6, y: 6, name: 'Hale', sub: 'Boulanger', layers: ['vendors'], side: 'A', who: 109, npc: 109, goods: 'food' })
 })
 
 test('the search finds NPCs, quests and items by name, each on a place of the map', () => {

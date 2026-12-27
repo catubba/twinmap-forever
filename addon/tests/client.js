@@ -30,6 +30,17 @@ const STUB = `
   -- GAME.run: how fast the character runs, as the game tells it; GAME.mount on a mount.
   function GetUnitSpeed() return GAME.speed or 0, GAME.run, 0, 0 end -- GAME.speed: how fast it goes now
   function IsMounted() return GAME.mount == true end
+  -- GAME.swim, GAME.taxi; GAME.form: the number of the form. GAME.riding: the mount of the journal in use, of GAME.mounts = { [id] = look }.
+  -- GAME.body = { look, file }: what a model of the character tells; GAME.seen = { [slot] = look }: what the wardrobe shows it in.
+  function IsSwimming() return GAME.swim == true end
+  function UnitOnTaxi() return GAME.taxi == true end
+  function GetShapeshiftFormID() return GAME.form end
+  JOURNAL = 0 -- how many mounts were asked about
+  C_MountJournal = {
+    GetMountIDs = function() local ids = {} for id in pairs(GAME.mounts or {}) do ids[#ids + 1] = id end table.sort(ids) return ids end,
+    GetMountInfoByID = function(id) JOURNAL = JOURNAL + 1 return "A mount", 458, 1, id == GAME.riding end,
+    GetMountInfoExtraByID = function(id) return GAME.mounts[id], "", "" end,
+  }
   -- GAME.instance = { name, kind, id } inside a dungeon; GAME.north, GAME.west where the game tells the place in yards.
   function GetInstanceInfo()
     local i = GAME.instance
@@ -76,6 +87,7 @@ const STUB = `
   BACKPACK_CONTAINER, KEYRING_CONTAINER, NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0, -1, 4, 5
   function UnitFullName(unit) if unit == "player" and GAME.surname then return "Catubbio", GAME.surname end end
   function UnitRace(unit) if unit == "player" then return GAME.race, GAME.race end end
+  function UnitSex(unit) if unit == "player" then return GAME.sex or 2 end end
   function GetMoney() return GAME.money end
   C_Container = {
     GetContainerNumSlots = function(bag) local c = GAME.bags and GAME.bags[bag] return c and c.size or 0 end,
@@ -503,9 +515,21 @@ const STUB = `
     return n
   end
 
-  function CreateFrame(_, name)
+  function CreateFrame(kind, name)
     local f, cells = setmetatable({ events = {} }, Widget), {}
     function f:SetTrainerService(i) self.service = i end
+    if kind == "PlayerModel" then
+      function f:GetDisplayInfo() return GAME.body and GAME.body[1] or 0 end
+      function f:GetModelFileID() return GAME.body and GAME.body[2] end
+    elseif kind == "DressUpModel" then
+      function f:SetUnit() DRESSED = (DRESSED or 0) + 1 end
+      function f:GetItemTransmogInfoList()
+        if not GAME.seen then return {} end
+        local list = {}
+        for slot = 1, 19 do list[slot] = { appearanceID = GAME.seen[slot] or 0 } end
+        return list
+      end
+    end
     function f:GetSpell() local l = shown()[self.service] if l then return l[1], l[3] end end
     if name then _G[name] = f end
     function f:RegisterEvent(e) self.events[e] = true end

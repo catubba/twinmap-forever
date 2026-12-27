@@ -87,6 +87,8 @@ export interface FixedPin {
   side?: string
   /** The NPC's number in QuestieDB, for a vendor or a trainer: what its panel shows. */
   npc?: number
+  /** The number of any NPC, whatever it does: how it looks and stands in the 3D view (npc-stand.ts). */
+  who?: number
   /** What a vendor sells: items by number. */
   sells?: number[]
   /** Of ore and herbs: the kind (a key of HERBS or ORES) and the skill it asks. Missing for a vein of no kind listed.

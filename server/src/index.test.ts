@@ -688,7 +688,7 @@ function demo(samples = bucket()): Env & { stored: Map<string, unknown>; counter
   return { ...env(true, samples), BNET_CLIENT_ID: 'client', BNET_CLIENT_SECRET: 'hush', DEMO_ORIGIN: DEMO, COUNTER: { idFromName: (name) => name, get: () => ({ fetch: (url, init) => counter.fetch(new Request(url, init)) }) }, stored, counter }
 }
 /** Asks for a character. says: the status Blizzard answers a page with, 200 when not said. Gives back the answer, the pages asked of Blizzard, and all that was written to the log. */
-async function askFor(body: unknown, e: Env, says: Record<string, number> = {}, more: { address?: string; origin?: string; method?: string } = {}): Promise<{ status: number; json: any; headers: Headers; asked: string[]; log: string }> {
+async function askFor(body: unknown, e: Env, says: Record<string, number> = {}, more: { address?: string; origin?: string | null; method?: string; path?: string } = {}): Promise<{ status: number; json: any; headers: Headers; asked: string[]; log: string }> {
   const real = globalThis.fetch, asked: string[] = [], log: string[] = [], methods = ['log', 'info', 'warn', 'error', 'debug'] as const, said = methods.map((m) => console[m])
   methods.forEach((m) => (console[m] = (...words: unknown[]) => void log.push(words.map(String).join(' '))))
   globalThis.fetch = async (url, init) => {
@@ -698,11 +698,11 @@ async function askFor(body: unknown, e: Env, says: Record<string, number> = {}, 
     asked.push(`${hostname}${decodeURIComponent(pathname)}${search}`)
     const page = /^\/profile\/wow\/character\/[^/]+(.*)$/.exec(pathname)![1]!, status = says[page] ?? 200
     if (status === 0) throw new TypeError(`could not reach ${String(url)}`)
-    return Response.json(status === 200 ? PAGES[page] : { code: status }, { status })
+    return Response.json(status === 200 ? (page === '/appearance' ? APPEARANCE : PAGES[page]) : { code: status }, { status })
   }
   try {
     const method = more.method ?? 'POST'
-    const r = await worker.fetch(new Request('https://api.twinmap.app/character', { method, headers: { origin: more.origin ?? DEMO, 'content-type': 'application/json', 'cf-connecting-ip': more.address ?? '192.0.2.1' }, ...(method === 'POST' && { body: typeof body === 'string' ? body : JSON.stringify(body) }) }), e)
+    const r = await worker.fetch(new Request(`https://api.twinmap.app${more.path ?? '/character'}`, { method, headers: { ...(more.origin !== null && { origin: more.origin ?? DEMO }), 'content-type': 'application/json', 'cf-connecting-ip': more.address ?? '192.0.2.1' }, ...(method === 'POST' && { body: typeof body === 'string' ? body : JSON.stringify(body) }) }), e)
     const text = await r.text()
     return { status: r.status, json: text ? JSON.parse(text) : null, headers: r.headers, asked, log: log.join('\n') }
   } finally {
@@ -902,6 +902,56 @@ test('character: the log never says who was asked for, and the bucket keeps noth
   assert.doesNotMatch(logs.join('\n'), /castor|twinmap|1234567|bearer|hush/i)
   assert.equal(samples.kept.size, 0)
   assert.match(readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8'), /\[observability\.logs\]\s+enabled = true\s+invocation_logs = false\s+\[observability\.traces\]\s+enabled = false/)
+})
+
+// How a character looks (/look), for the app: as Blizzard gives it (the parts read, and some that are not to leave here).
+const APPEARANCE: any = {
+  character: { name: 'Castor', surname: 'Twinmap', id: 1234567 }, playable_race: { name: 'Gnome', id: 7 }, playable_class: { name: 'Warlock', id: 9 }, gender: { type: 'MALE', name: 'Male' },
+  items: [{ id: 7050, slot: { type: 'HEAD' } }], customizations: [{ option: { name: 'Skin Color', id: 80 }, choice: { id: 1177, display_order: 3 } }, { option: { name: 'Hair Style', id: 82 }, choice: { name: 'Fauxhawk', id: 1213, display_order: 14 } }],
+}
+const LOOK = { origin: null, path: '/look' }
+
+test('look: race, sex and choices, one page asked of Blizzard, and nothing else told', async () => {
+  const { status, json, asked, log } = await askFor(CASTOR, demo(), {}, LOOK)
+  assert.deepEqual([status, json], [200, { race: 7, sex: 0, choices: [1177, 1213] }])
+  assert.deepEqual(asked, ['eu.api.blizzard.com/profile/wow/character/castor-twinmap/appearance?namespace=profile-forever-eu&locale=en_US'])
+  assert.equal(log, '')
+})
+
+test('look: asked again at once it is asked of Blizzard again, nothing is kept, and it counts with the characters', async () => {
+  const { kept } = cache(), e = demo()
+  for (let i = 0; i < MOST.minute; i++) assert.equal((await askFor(CASTOR, e, {}, LOOK)).asked.length, 1)
+  assert.equal(kept.size, 0)
+  const over = await askFor(CASTOR, e, {}, LOOK)
+  assert.deepEqual([over.status, over.asked.length], [429, 0])
+  assert.equal((await askFor(CASTOR, e)).status, 429, 'the same count as the demo')
+  assert.doesNotMatch(JSON.stringify([...e.stored]), /castor/i)
+})
+
+test('look: not there, hidden, switched off, not a character, a page of the web, and what Blizzard answers', async () => {
+  const none = await askFor(CASTOR, demo(), { '/appearance': 404 }, LOOK)
+  assert.deepEqual([none.status, none.json], [404, { error: 'not found' }])
+  const rules = async (text: string): Promise<Env> => { const samples = bucket(); await samples.put('rules', text); return demo(samples) }
+  const print = createHash('sha256').update('eu/castor-twinmap').digest('hex')
+  for (const [e, status] of [[await rules(JSON.stringify({ hidden: [print] })), 404], [await rules('{"off":["character"]}'), 503], [{ ...demo(), BNET_CLIENT_SECRET: undefined }, 503]] as const) {
+    const said = await askFor(CASTOR, e, {}, LOOK)
+    assert.deepEqual([said.status, said.asked.length], [status, 0])
+  }
+  assert.equal((await askFor({ region: 'kr', name: 'Castor Twinmap' }, demo(), {}, LOOK)).status, 400)
+  assert.equal((await askFor(null, demo(), {}, { ...LOOK, method: 'GET' })).status, 405)
+  for (const origin of [DEMO, 'https://example.com', 'null']) assert.deepEqual([(await askFor(CASTOR, demo(), {}, { ...LOOK, origin })).status], [403])
+  for (const [says, status] of [[429, 503], [500, 502], [0, 502]] as const) {
+    const said = await askFor(CASTOR, demo(), { '/appearance': says }, LOOK)
+    assert.equal(said.status, status)
+    assert.match(said.log, /^look: answered/)
+    assert.doesNotMatch(said.log, /castor|twinmap|bearer|hush/i)
+  }
+  const kept = APPEARANCE.gender
+  APPEARANCE.gender = undefined
+  assert.equal((await askFor(CASTOR, demo(), {}, LOOK)).status, 502, 'not as expected')
+  APPEARANCE.gender = kept
+  const broken = await askFor(CASTOR, { ...demo(), COUNTER: { idFromName: () => '', get: () => ({ fetch: async () => { throw new Error('for castor-twinmap') } }) } }, {}, LOOK)
+  assert.deepEqual([broken.status, broken.log], [502, 'look: Error'])
 })
 
 const SCAN_AT = Math.floor(Date.now() / 1000) - 3600

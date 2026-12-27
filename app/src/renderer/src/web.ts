@@ -93,6 +93,9 @@ else if (!inApp) {
     keep: call('keep', undefined),
     onSheets: on('sheets'),
     forgetSheet: call('forget-sheet', undefined),
+    onLooks: () => {}, // Blizzard is asked on the computer
+    askLook: () => Promise.resolve('noAnswer'),
+    forgetLook: () => Promise.resolve(),
     onPortraits: on('portraits'),
     retakePortrait: call('retake-portrait', undefined),
     savePortrait: () => Promise.resolve(), // a browser downloads the picture by itself (Items.svelte)

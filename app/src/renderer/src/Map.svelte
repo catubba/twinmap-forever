@@ -2,7 +2,7 @@
   // The map: the game's own pictures of the two continents, the names of the zones, and the
   // character as an arrow. It follows the character until the player drags the map away, and again a little after.
   // Inside a dungeon or a raid it shows that instead: its rooms, its bosses, its entrance.
-  import { TILES } from './web'
+  import { demo, TILES } from './web'
   import { battlePoints } from '../../shared/battleground'
   import { layout as sides, setMapRight } from './frame.svelte'
   import { arrow as arrowLook } from './arrow.svelte'
@@ -12,11 +12,12 @@
   import DungeonsAsk from './DungeonsAsk.svelte'
   import DayRing from './DayRing.svelte'
   import type { Terrain } from './terrain3d'
+  import type { Goes } from './player3d'
   import type { Compass } from './compass'
   import { Arrow3d } from './arrow3d'
   import type { Inside3d } from './inside3d'
   import { Names3d } from './names3d'
-  import { ARC, paintFixed, Pins3d, ROUTE } from './pins3d'
+  import { ARC, paintFixed, Pins3d, ROUTE, type Of } from './pins3d'
   import L from 'leaflet'
   import 'leaflet/dist/leaflet.css'
   import 'leaflet-rotate' // after Leaflet: it adds turning the map to the L that Leaflet puts on the page
@@ -35,7 +36,7 @@
   import type { Position } from '../../shared/game'
   import { coloursFor, type Companion } from '../../shared/group'
   import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, YARDS_PER_UNIT, type Point } from '../../shared/geo'
-  import { addFix, BEHIND, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
+  import { addFix, BEHIND, paceAt, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
   import { boxOf, buildingsAt, killedIn, MIDDLE_YARDS, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, ofDungeon, levelShown, openAir, roomsShown, wayShown, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
@@ -78,7 +79,8 @@
   // insideReady: the rooms of the buildings are converted, and their list can be asked for.
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
-  let { explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onloop, onunroute, onnpc, onboss, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onloop?: (stops: Stop[]) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onboss?: (boss: Boss | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
+  // character: the model of the one in game (characterOf, shared/character.ts), null when how it looks is not known.
+  let { character = null, explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onloop, onunroute, onnpc, onboss, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { character?: string | null; explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onloop?: (stops: Stop[]) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onboss?: (boss: Boss | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -1180,9 +1182,24 @@
   function frame(): void {
     const now = whereAt(trail, Date.now() - BEHIND), here = L.latLng(now.y, now.x)
     arrow.setLatLng(here)
-    if (map && following && tied && !zooming) map.panTo(here, { animate: false, noMoveStart: true })
+    if (map && following && tied && !zooming) {
+      map.panTo(here, { animate: false, noMoveStart: true })
+      // The 2D map goes by whole pixels of its own, a quarter of a yard at its nearest: up close the 3D view would shake round the character.
+      if (threeD && terrain) terrain.look({ ...terrain.looking(), x: here.lng * YARDS_PER_UNIT, z: -here.lat * YARDS_PER_UNIT })
+    }
     layoutSoon()
     gliding = now.arrived ? 0 : requestAnimationFrame(frame)
+  }
+  // How the character goes where the arrow is now, for its moves on the 3D view (player3d.ts).
+  const PACE_OVER = 400 // milliseconds a walk is told from a run over (measured on a real one: design/npc-models/pace-sim.ts)
+  function going(): Goes {
+    const time = Date.now() - BEHIND, over = gliding ? paceAt(trail, time, PACE_OVER) : { x: 0, y: 0 }, now = gliding ? paceAt(trail, time, 0) : over
+    return {
+      pace: { speed: Math.hypot(over.x, over.y) * YARDS_PER_UNIT, to: (Math.atan2(over.x, over.y) * 180) / Math.PI },
+      speed: Math.hypot(now.x, now.y) * YARDS_PER_UNIT,
+      swims: pos?.swim === true,
+      ghost: death?.ghost === true,
+    }
   }
   function glide(here: L.LatLng, jump: boolean): void {
     const fix = { at: readAt ?? Date.now(), x: here.lng, y: here.lat }, last = trail.at(-1)
@@ -1513,6 +1530,8 @@
         terrain.zoomAtCursor(!following)
         const body = new Arrow3d(terrain)
         terrain.onBefore = () => {
+          pins3d?.place()
+          terrain!.player.going = going()
           const moved = body.step(performance.now())
           // Heading up: the view turns as the arrow does, so the arrow stays pointing up. Clockwise from north there,
           // anticlockwise for OrbitControls.
@@ -1531,6 +1550,8 @@
         inside3d ??= new (await import('./inside3d')).Inside3d(terrain)
         terrain.showBuildings(graphics.buildings)
         terrain.showProps(graphics.trees, graphics.density, graphics.objects)
+        terrain.showNpcs(graphics.npcs && !demo, graphics.npcsMove)
+        terrain.player.wear(worn, who)
         terrain.showGround(graphics.ground)
         terrain.showDaylight(graphics.daynight)
         daylight = terrain.daylight
@@ -1581,6 +1602,16 @@
   $effect(() => {
     const { trees, density, objects } = graphics
     untrack(() => terrain?.showProps(trees, density, objects))
+  })
+  $effect(() => {
+    const on = graphics.npcs && !demo, move = graphics.npcsMove
+    untrack(() => terrain?.showNpcs(on, move))
+  })
+  // The player's character, as it looks and is dressed now; none when the player wants the arrow alone.
+  const worn = $derived(arrowLook.shows === 'arrow' ? null : character)
+  $effect(() => {
+    const path = worn, name = who
+    untrack(() => terrain?.player.wear(path, name))
   })
   $effect(() => {
     const on = graphics.ground
@@ -1867,7 +1898,7 @@
       tip.append(Object.assign(document.createElement('b'), { textContent: p.name }))
       questLines(tip, p)
       const [size, html] = questPin(drawing)
-      L.marker(at(unitsOfPlace(zone.rect, p.x, p.y)), { keyboard: false, zIndexOffset: above, opacity: lit(p.quests), icon: L.divIcon({ className: 'door', iconSize: [size, size], html }) })
+      L.marker(at(unitsOfPlace(zone.rect, p.x, p.y)), { keyboard: false, zIndexOffset: above, opacity: lit(p.quests), icon: L.divIcon({ className: 'door', iconSize: [size, size], html }), ...(p.who && { who: p.who }) } as L.MarkerOptions & Of)
         .bindTooltip(tip, { direction: 'top', offset: [0, -size / 2], className: 'tip' })
         .on('click', () => label(p, zone))
         .addTo(questLayers[layer])
@@ -2086,7 +2117,7 @@
       if (hidden2d || this._empty()) return
       paintFixed(this._renderer._ctx, this._point.x, this._point.y, this.options)
     },
-  }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number; size?: number; count?: number; ring?: string }) => L.CircleMarker
+  }) as unknown as new (at: L.LatLng, options: L.CircleMarkerOptions & { lozenge: boolean; picture: HTMLImageElement; alpha?: number; size?: number; count?: number; ring?: string } & Of) => L.CircleMarker
   const fixedGroup = L.layerGroup()
   // The pins of the continent, where they lie on the map. Derived, so that what reads it right after the continent
   // changed (goTo, the ring of the label) sees the pins of the new one.
@@ -2148,7 +2179,7 @@
         const title = fish ? t('map.pins.catches') : p.name
         const lines = fish ? fish.map(([, name, count]) => `${name} (${count})`) : [...(p.sub ? [p.sub] : []), p.layers.includes('fishing') ? t('map.pins.poolMay') : p.layers.map(layerName).join(', '), ...(others.length ? [t('map.pins.veinMay'), ...others] : [])]
         // The radius is what the pointer feels, smaller than the picture: two people a few yards apart both answer.
-        new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(fish?.length ? `fish-${fish[0]![0]}` : iconOf(p, shownOf(p))), bubblingMouseEvents: false, ...(unlearned ? { alpha: UNLEARNED } : {}), ...(fish && { size: 16, count: fish.length }) })
+        new FixedPinMark(where, { renderer: fixedCanvas, radius: 7, lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(fish?.length ? `fish-${fish[0]![0]}` : iconOf(p, shownOf(p))), bubblingMouseEvents: false, ...(p.who && { who: p.who }), ...(unlearned ? { alpha: UNLEARNED } : {}), ...(fish && { size: 16, count: fish.length }) })
           // Made when the pointer comes over the pin, not for every pin. Names come from the
           // player's QuestieDB: written as text, never as markup.
           .bindTooltip(

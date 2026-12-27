@@ -937,7 +937,14 @@ the map of their dungeon: their spawns in the creature table of classic-db
 Deeprun Tram and the lifts stand, from the gameobject table of classic-db, where
 the portals and passages lead, from its areatrigger_teleport table, and the
 timetables of the ships and zeppelins, which its author made with the transport
-model of mangos-classic (TransportMgr). Only these facts are taken, no code.
+model of mangos-classic (TransportMgr). Also in the app, for the people of the
+3D view (app/src/shared/npc-looks.ts): which look of the game each NPC of a quest
+or a service has, its scale and the items it holds, from the creature_template
+and creature_equip_template tables of classic-db, and how high and which way it
+stands, from its creature table. And for the player's own character there
+(app/src/shared/player-moves.ts): which look a tauren druid has as a cat, a bear
+and a moonkin, from SpellAuras.cpp of mangos-classic. Only these facts are taken,
+no code.
 ================================================================================
 
 The classic-db database is licensed under the GNU General Public License,

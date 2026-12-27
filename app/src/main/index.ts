@@ -8,6 +8,7 @@ import { hostname, userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 import { keep, keptFrom } from '../shared/kept'
 import { burnt } from '../shared/hdr'
+import { startLooks } from './looks'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
 import { ITEM_LINES_FILE } from '../shared/item-stats'
@@ -39,6 +40,7 @@ import { questieStamp } from './questie'
 import type { Answer, Asked, Placed, Drops, Sources } from './questie-worker'
 import startQuestieWorker from './questie-worker?nodeWorker'
 import { sendSamples, startSamples } from './samples'
+import { characterAsked } from '../shared/character'
 import { langFor, langNow, offerAll, offered, planned, setLang, t } from '../shared/i18n'
 import { accentOf, DEFAULT_THEME, densityOf, themeOf, type Look } from '../shared/themes'
 import { WEB_PARTITION, webKeptOf, webUrl } from '../shared/web-pages'
@@ -48,6 +50,7 @@ import { planLegsFrom, tripChanged, tripOf } from './trip'
 import { channelInstalled, hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
+import { npcAsked } from './npcs'
 import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
@@ -101,8 +104,8 @@ function findGameFolder(picked: string | undefined): string | null {
 // The folder: TWINMAP_DATA when set (for trials), else as the place of the app says (mapFolder). Only the installer
 // leaves an uninstaller beside the app: one run from the sources or from a build folder keeps the map with the usual ones.
 const INSTALLED = process.platform === 'win32' && existsSync(join(dirname(process.execPath), 'Uninstall Twinmap.exe'))
-type Picture = 'items' | 'pictures' | 'ground' | 'dungeon'
-function startTiles(gameFolder: string | null): { status: () => TilesStatus; item: (kind: Picture, id: number) => Promise<boolean>; settled: () => Promise<void>; damaged: () => number; stop: () => void } {
+type Picture = 'items' | 'pictures' | 'ground' | 'dungeon' | 'npc' | 'character'
+function startTiles(gameFolder: string | null): { status: () => TilesStatus; item: (kind: Picture, id: number | string) => Promise<boolean>; settled: () => Promise<void>; damaged: () => number; stop: () => void } {
   let status: TilesStatus = { state: 'looking' }
   if (!gameFolder) return { status: () => ({ state: 'no-game' }), item: () => Promise.resolve(false), settled: () => Promise.resolve(), damaged: () => 0, stop: () => {} }
   // Whoever waits for the map to be ready, or to have failed.
@@ -142,7 +145,7 @@ function startTiles(gameFolder: string | null): { status: () => TilesStatus; ite
     settle()
     unmade()
   })
-  const item = (kind: Picture, id: number): Promise<boolean> =>
+  const item = (kind: Picture, id: number | string): Promise<boolean> =>
     new Promise((answer) => {
       const asked = `${kind}/${id}`, waiting = items.get(asked)
       if (waiting) return void waiting.push(answer)
@@ -613,6 +616,11 @@ function createWindow(): void {
     // The ground's own textures of the 3D view are made the same way, the first time the view asks (ground.ts).
     const ground = groundAsked(path)
     if (ground !== null && file && !bytes) bytes = (await tiles.item('ground', ground)) ? await readFile(file).catch(() => null) : null
+    // So are the NPCs (npcs.ts).
+    const npc = npcAsked(path)
+    if (npc !== null && file && !bytes) bytes = (await tiles.item('npc', npc)) ? await readFile(file).catch(() => null) : null
+    // And the player's character, by how it looks and what it wears (characters.ts): one not to be read is no model at all.
+    if (file && !bytes && characterAsked(path)) bytes = (await tiles.item('character', path)) ? await readFile(file).catch(() => null) : null
     // So are the buildings and objects of a dungeon, the first time it is opened in 3D (dungeons.ts); and its lists are
     // always asked of the one making, which knows those made before in a way since changed and makes them again
     const dungeon = dungeonAsked(path)
@@ -1036,11 +1044,18 @@ function createWindow(): void {
     if (typeof key !== 'string' || !Object.hasOwn(sheets, key)) return
     sheets = Object.fromEntries(Object.entries(sheets).filter(([k]) => k !== key))
     writeSheets()
+    looks.forget(key)
     tellHeld()
     if (retake === key) retake = null
     rmSync(portraitFile(key), { force: true })
     keepPortraits(Object.fromEntries(Object.entries(portraits).filter(([k]) => k !== key)))
   })
+  // How the characters look, as Blizzard gave it. The window's own: no other device of the home network may have Blizzard
+  // asked. TWINMAP_LOOK, for trials, names another address.
+  const looks = startLooks(join(app.getPath('userData'), 'looks.json'), (key) => Object.hasOwn(sheets, key), (all) => void (win.isDestroyed() || win.webContents.send('looks', all)), process.env.TWINMAP_LOOK)
+  win.webContents.on('did-finish-load', () => win.webContents.send('looks', looks.all()))
+  ipcMain.handle('ask-look', (_event, key: unknown, region: unknown) => looks.ask(key, region))
+  ipcMain.handle('forget-look', (_event, key: unknown) => looks.forget(key))
   // My pins: the game draws them on its own map, so it is to have the points saved here and no
   // other. The window tells them at every change and when it loads; only what changed is sent.
   // A send the addon has not read yet when the next one leaves costs one of its slots, and it reads
@@ -1576,6 +1591,9 @@ function createWindow(): void {
     ipcMain.removeHandler('set-far')
     ipcMain.removeHandler('set-updates')
     ipcMain.removeHandler('save-portrait')
+    ipcMain.removeHandler('ask-look')
+    ipcMain.removeHandler('forget-look')
+    looks.stop()
     for (const name of Object.keys(calls)) ipcMain.removeHandler(name)
     lan?.stop()
     if (marksTimer) clearTimeout(marksTimer)

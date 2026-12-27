@@ -16,11 +16,14 @@ import { cellarOf, solidAt, type Piece } from '../../shared/inside'
 import { BLOCK_ZOOM, HOLE, unpackLevels, type Levels } from '../../shared/levels'
 import { pictureOfBlock } from '../../shared/pixels'
 import { STANDS_FILE, type Stands } from '../../shared/stands'
-import { DRY, TAR } from '../../shared/water'
+import { DRY, TAR, WATER } from '../../shared/water'
 import { BLOCKS, BLOCK_YARDS, FLOORS, WORLDS } from '../../shared/world'
 import { Buildings, DUNGEON_CUT } from './buildings3d'
 import { Daylight } from './daylight3d'
 import { Ground } from './ground3d'
+import { Models } from './models3d'
+import { Npcs } from './npcs3d'
+import { Player3d } from './player3d'
 import { Props } from './props3d'
 import type { Density } from '../../shared/props'
 import { ROOF_STEP } from './inside3d'
@@ -248,6 +251,10 @@ export class Terrain {
   private buildings: Buildings
   // The trees and objects (props3d.ts), the same way.
   private props: Props
+  /** The NPCs with a pin on the map (npcs3d.ts): pins3d.ts tells which, and lays their pins over their heads. */
+  readonly npcs: Npcs
+  /** The player's own character, which the arrow puts in its place (arrow3d.ts). */
+  readonly player: Player3d
   /** The ground's own textures near the camera (ground3d.ts). */
   private ground: Ground
   /** The light by the hour of the game's day (M23-F10). */
@@ -312,6 +319,11 @@ export class Terrain {
     const sun = new THREE.DirectionalLight(0xffffff, (Math.PI * 0.5) / Math.sin(Math.PI / 4)), ambient = new THREE.AmbientLight(0xffffff, Math.PI * 0.5)
     sun.position.set(-Math.SQRT1_2, 1, -Math.SQRT1_2)
     this.scene.add(ambient, sun)
+    // The arrow and the character in a room under the ground are lit too, in the same colours: a light lights its own scene alone.
+    const below = [ambient.clone(), sun.clone()] as const
+    below[0].color = ambient.color
+    below[1].color = sun.color
+    this.below.add(...below)
     this.materials = {
       ground: new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, clippingPlanes: [this.over] }),
       pit: new THREE.MeshBasicMaterial({ color: PIT, clippingPlanes: [this.over] }),
@@ -364,6 +376,15 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.scene.add(this.buildings.group)
     this.props = new Props(this.renderer, (x, z) => this.buildings.cutAt(x, z), this.over)
     this.scene.add(this.props.group)
+    this.npcs = new Npcs(this.renderer, this.over, {
+      ground: (x, z) => this.groundAt(x, z),
+      stand: (x, z) => this.heightAt(x, z),
+      cut: (x, z) => this.buildings.cutOver(x, z),
+      buildings: () => this.streets,
+    })
+    this.scene.add(this.npcs.group)
+    this.player = new Player3d(new Models(this.renderer, this.over))
+    this.scene.add(this.player.group)
     this.ground = new Ground(this.renderer, this.s3tc)
     this.controls = new Controls(this.camera, this.renderer.domElement)
     this.controls.enableDamping = true
@@ -433,6 +454,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.daylight.again()
     this.buildings.show(folder, bare)
     this.props.show(folder)
+    this.npcs.show(bare ? null : (WORLDS.find((w) => w.name === folder)?.continent ?? null))
     this.ground.show(folder)
     this.stands = null
     this.standsAsked = -Infinity
@@ -486,6 +508,13 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
   /** Which trees and objects are drawn (Settings > Graphics). */
   showProps(trees: boolean, density: Density, objects: boolean): void {
     this.props.turn(trees, density, objects)
+    this.dirty = true
+  }
+
+  /** Whether the NPCs stand at their pins up close, and whether they move, the player's character with them (Settings > Graphics). */
+  showNpcs(on: boolean, move: boolean): void {
+    this.npcs.moving = this.player.moving = move
+    this.npcs.turn(on)
     this.dirty = true
   }
 
@@ -754,7 +783,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
 
   /** Puts the camera there at once. */
   look(at: Look): void {
-    const ground = this.standAt(at.x, at.z) // where the point looked at is held (hold): a street, the floor of an open room
+    const ground = this.heldAt(at.x, at.z)
     this.controls.target.set(at.x, Number.isFinite(ground) ? ground : this.controls.target.y, at.z)
     this.place(at.seen / 2 / Math.tan((FOV * Math.PI) / 360), at.polar, at.azimuth)
     this.dirty = true
@@ -824,6 +853,8 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.drop()
     this.buildings.turn(false)
     this.props.turn(false, 'some', false)
+    this.npcs.turn(false)
+    this.player.wear(null, '')
     this.ground.dispose()
     this.controls.dispose()
     this.seen.dispose()
@@ -926,6 +957,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     // a dungeon is cut over the character in it, followed or not: the view moved by hand stays on its floor
     if (this.buildings.step(this.camera.position, this.controls.target, this.farthest(fog.far), this.height / 2 / Math.tan((FOV * Math.PI) / 360), this.bare ? this.arrow : this.character)) this.dirty = true
     if (this.props.step(this.controls.target, distance, this.arrow)) this.dirty = true
+    if (this.npcs.step(this.camera.position, now)) this.dirty = true
     // a dungeon keeps the light of today: the light of the day is the sky's
     if (this.daylight.step(this.controls.target, this.bare ? null : (WORLDS.find((w) => w.name === this.folder)?.continent ?? null))) this.dirty = true
     // the ground over the character under a roof, cut as the dungeon is
@@ -938,7 +970,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     if (this.ground.step(this.camera.position, this.controls.target.y)) this.dirty = true
     this.askStands()
     this.inside?.hidePictures(this.buildings.under)
-    const drew = this.dirty
+    const drew = this.dirty, npcsMoved = this.npcs.move(this.camera, now, drew), moved = this.player.move(this.camera, now, drew || npcsMoved) || npcsMoved
     if (this.dirty) {
       this.dirty = false
       this.choose()
@@ -946,7 +978,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
       this.drawnFrom.copy(this.camera.position)
       this.compass.render()
       this.evict()
-    }
+    } else if (moved) this.draw() // the rest of a still view stays as it is: the pins, the compass, what is on show
     this.onFrame(drew)
   }
 
@@ -999,10 +1031,15 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
 
   // The point looked at stays on the ground as it rises and falls under it, and the camera never
   // goes into the ground: it is drawn from over hills and mountains (ui.md), the controls left where they were.
+  // The height the point looked at is held at: a street, the floor of an open room; the water, while the character followed swims in it (arrow3d.ts).
+  private heldAt(x: number, z: number): number {
+    const under = this.standAt(x, z), water = this.character && this.player.going.swims && !this.bare ? this.waterAt(x, z) : null
+    return water !== null && water > under ? water : under
+  }
   private hold(): void {
     const t = this.controls.target,
       c = this.camera.position
-    const under = this.standAt(t.x, t.z)
+    const under = this.heldAt(t.x, t.z)
     if (Number.isFinite(under) && Math.abs(under - t.y) > 0.05) {
       const dy = (under - t.y) * 0.2
       t.y += dy
@@ -1021,23 +1058,38 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
 
   /** The height of the ground at a point, from the finest node there that is in; NaN where none is. */
   groundAt(x: number, z: number): number {
-    if (!(x >= 0 && z >= 0 && x < WORLD && z < WORLD)) return NaN
+    const found = this.squareAt(x, z)
+    if (!found) return NaN
+    const { i, j, a, b } = found,
+      h = found.grid.heights
+    const v = (h[i * N + j]! * (1 - a) + h[i * N + j + 1]! * a) * (1 - b) + (h[(i + 1) * N + j]! * (1 - a) + h[(i + 1) * N + j + 1]! * a) * b
+    // round the rooms of a dungeon dug in rock the ground is cut (inside3d.ts, cutAt): what is left there is the cut
+    return this.inside ? Math.min(v, this.inside.cutAt(x, z)) : v
+  }
+
+  /** The level of the water at a point, in yards; null where there is none. */
+  waterAt(x: number, z: number): number | null {
+    const found = this.squareAt(x, z)
+    if (!found || (found.grid.kinds[found.i * (N - 1) + found.j]! & ~HOLE) !== WATER) return null
+    const { i, j, grid } = found,
+      levels = [grid.water[i * N + j]!, grid.water[i * N + j + 1]!, grid.water[(i + 1) * N + j]!, grid.water[(i + 1) * N + j + 1]!].filter(Number.isFinite)
+    return levels.length ? Math.max(...levels) : null
+  }
+
+  // The square of the ground a point is in, of the finest node there that is in: its row and column, and how far in it.
+  private squareAt(x: number, z: number): { grid: Grid; i: number; j: number; a: number; b: number } | null {
+    if (!(x >= 0 && z >= 0 && x < WORLD && z < WORLD)) return null
     this.finest ??= this.indexFinest()
     const cells = 2 ** FINEST,
       found = this.finest[Math.floor((z / WORLD) * cells) * cells + Math.floor((x / WORLD) * cells)]
-    if (!found?.grid) return NaN
+    if (!found?.grid) return null
     const size = WORLD / 2 ** found.z,
       step = size / (N - 1)
     const fx = Math.min(N - 1.001, Math.max(0, (x - found.x * size) / step)),
       fz = Math.min(N - 1.001, Math.max(0, (z - found.y * size) / step))
     const j = Math.floor(fx),
-      i = Math.floor(fz),
-      a = fx - j,
-      b = fz - i,
-      h = found.grid.heights
-    const v = (h[i * N + j]! * (1 - a) + h[i * N + j + 1]! * a) * (1 - b) + (h[(i + 1) * N + j]! * (1 - a) + h[(i + 1) * N + j + 1]! * a) * b
-    // round the rooms of a dungeon dug in rock the ground is cut (inside3d.ts, cutAt): what is left there is the cut
-    return this.inside ? Math.min(v, this.inside.cutAt(x, z)) : v
+      i = Math.floor(fz)
+    return { grid: found.grid, i, j, a: fx - j, b: fz - i }
   }
 
   // The finest node that is in, at each place, as one array: groundAt is asked thousands of times a
