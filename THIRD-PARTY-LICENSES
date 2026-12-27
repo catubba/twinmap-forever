@@ -1964,8 +1964,10 @@ by Wuild (an addon for World of Warcraft: Forever)
 Used in: app/src/shared/fishing.ts, where fishing pools may appear and where
 each fish was reported caught, from plugins/database/data/forever.lua,
 scripts/nodes.lua and plugins/fishing/data.lua of GatherLite (github.com/Wuild/
-GatherLite, commit f9a693f). GatherLite took these places from Wowhead's pages of
-World of Warcraft: Forever. Made by design/fishing/table.js; GatherLite's
+GatherLite, commit f9a693f); and in app/src/shared/gather-places.ts, where ore and
+herbs may come up in the zones new in Forever, from the first two of those files.
+GatherLite took these places from Wowhead's pages of World of Warcraft: Forever.
+Made by design/fishing/table.js and design/gather/new-zones.js; GatherLite's
 navigation code, under the GPL, is not used.
 ================================================================================
 
