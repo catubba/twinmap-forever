@@ -67,8 +67,12 @@ export function routeFrom(saved: string | null): Route {
 export function routeLegs(route: Route, led: boolean): [Stop, Stop][] {
   const circle = route.loop ? [...route.stops.slice(route.next), ...route.stops.slice(0, route.next)] : []
   const ahead = route.loop ? (led ? circle : [circle.at(-1)!, ...circle]) : route.stops.slice(Math.max(0, led ? route.next : route.next - 1))
-  return ahead.slice(1).flatMap((stop, i): [Stop, Stop][] => (ahead[i]!.continent === stop.continent ? [[ahead[i]!, stop]] : []))
+  return legsBetween(ahead)
 }
+
+/** From each place to the next, where the two are on the same continent. */
+export const legsBetween = <P extends { continent: Continent }>(places: P[]): [P, P][] =>
+  places.slice(1).flatMap((to, i): [P, P][] => (places[i]!.continent === to.continent ? [[places[i]!, to]] : []))
 
 /** Which stop still to walk is on this very point, or -1. */
 export const stopAt = (route: Route, continent: Continent, at: Point): number => route.stops.findIndex((s, i) => i >= route.next && s.continent === continent && samePoint(s.at, at))
