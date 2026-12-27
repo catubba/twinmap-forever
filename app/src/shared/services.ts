@@ -1,5 +1,5 @@
 // What stands on the map whatever the character does: who offers a service, where ore and herbs
-// grow (both from the player's QuestieDB), where fish are caught and pools may appear (fishing.ts), the doors of the dungeons, the flight routes and the ships
+// grow (both from the player's QuestieDB, and gather-places.ts for the zones new in Forever), where fish are caught and pools may appear (fishing.ts), the doors of the dungeons, the flight routes and the ships
 // and zeppelins (all from the game's own tables; the doors the tables do not give are in dungeon-doors.ts,
 // which of the game's ways are ships and zeppelins in VESSELS).
 import { DUNGEON_DOORS, FIRST_ENTRANCE, MORE_DOORS, TABLE_DOOR_AT, type Entrance } from './dungeon-doors'
@@ -28,6 +28,8 @@ export const HERBS: Record<string, readonly [need: number, item: number]> = {
   'Purple Lotus': [210, 8831], "Arthas' Tears": [220, 8836], Sungrass: [230, 8838], Blindweed: [235, 8839], 'Ghost Mushroom': [245, 8845],
   Gromsblood: [250, 8846], 'Golden Sansam': [260, 13464], Dreamfoil: [270, 13463], 'Mountain Silversage': [280, 13465], Plaguebloom: [285, 13466],
   Icecap: [290, 13467], 'Black Lotus': [300, 13468],
+  // Forever's own, on Mount Hyjal. ponytail: the skill they ask is GatherLite's word (300 for Demonsage in Polestar too); nothing of the game's files says it.
+  Demonsage: [300, 248821], 'Hyjal Silphium': [1, 274979],
 }
 export const ORES = {
   copper: [1, 2770], tin: [65, 2771], incendicite: [65, 3340], silver: [75, 2775], bloodstone: [75, 4278], iron: [125, 2772], indurium: [150, 5833],
