@@ -63,9 +63,19 @@ period = 60
 name = "COUNTER"
 class_name = "Counter"
 
+# The one count of the day (src/daycount.ts), written in the bucket every five minutes: at every send it would be a second write,
+# and the free plan has a million of those a month. A send takes two requests and one row written of the 100,000 of each a day.
+[[durable_objects.bindings]]
+name = "COUNTS"
+class_name = "DayCount"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Counter"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["DayCount"]
 
 # No cron here: the hour of the prices is a Worker of its own, with no address (server/prices/cron.ts). Empty, so a
 # publish takes away the cron this Worker had for a moment (21 November 2026).
