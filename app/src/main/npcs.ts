@@ -5,7 +5,8 @@
 // person is the model of its people with every hair, sleeve and boot in it as parts (geosets), of which its look says
 // those to draw: what was chosen of the face and hair (Chr... tables) and what is worn (ItemDisplayInfo). Skin and
 // clothes are painted on one picture, made for that look; hair, eyes, jewels and the cloak have their own. The helm, the
-// shoulders and what is held are models of their own, hung on the bones.
+// shoulders and what is held are models of their own, hung on the bones; some brows and hair (the Skyborne's) are too, with
+// bones of the same names. The face chosen also moves some bones of the head, which give each its brows, nose and jaw.
 //
 // What is kept: the NPC as one model in the same file as a tree (props.ts, PropHead), its feet at the origin, facing
 // north, with its bones and where they are through its standing animation, FRAMES times a second (M36-F7): the graphics
@@ -20,17 +21,19 @@ import { NPC_LOOKS } from '../shared/npc-looks'
 import type { Row, Table } from '../shared/wdc5'
 import { BUILDINGS_FOLDER, textureKeeper, type Texture } from './buildings'
 import type { ClientFiles } from './client-files'
-import { chunks, inBuilding, mul, ONE, packed, piecesOf, type M, type MadePiece } from './props'
+import { chunks, inBuilding, mul, packed, piecesOf, type M, type MadeMove, type MadePiece } from './props'
 import { keep } from './tiles'
 
 /** Another number when the models are made otherwise: those of the others are thrown away. */
-const FORMAT = 2 // 1 was one still model, its points already where its bones put them
+const FORMAT = 3 // 1 was one still model, its points already where its bones put them; 2 had the brows, nose and jaw of nobody's face
 const folderOf = (base: string): string => join(base, BUILDINGS_FOLDER, 'npcs')
+/** Where the models of today's format are: the NPCs, and the player's characters (characters.ts). */
+export const peopleFolder = (base: string): string => join(folderOf(base), String(FORMAT))
 
 /** Where the model of an NPC is kept, by its number; null for one whose look nobody knows. */
 export function npcFile(base: string, npc: number): string | null {
   const known = NPC_LOOKS[npc]
-  return known ? join(folderOf(base), String(FORMAT), `${known[0]}-${known[2]}-${known[3]}.bin`) : null
+  return known ? join(peopleFolder(base), `${known[0]}-${known[2]}-${known[3]}.bin`) : null
 }
 
 /** The number of the NPC whose model a path asks for, or null: "/buildings/npcs/240.bin". */
@@ -80,7 +83,9 @@ export function lookTables(read: (file: number) => Table | null) {
     person: byId(1264997), // CreatureDisplayInfoExtra
     worn: by(1340661, (r) => r.parent, (r): [place: number, item: number] => [r.int(1), r.int(0)]), // NPCModelItemSlotDisplayInfo, by person
     chosen: by(3692043, (r) => r.parent, (r) => r.int(1)), // CreatureDisplayInfoOption, by person: its choices
-    elements: by(3512765, (r) => r.int(0), (r): [and: number, part: number, paint: number] => [r.int(1), r.int(2), r.int(4)]), // ChrCustomizationElement, by choice
+    elements: by(3512765, (r) => r.int(0), (r): [and: number, part: number, paint: number, hung: number, face: number] => [r.int(1), r.int(2), r.int(4), r.int(3), r.int(5)]), // ChrCustomizationElement, by choice
+    hung: one(3460183, (r): [file: number, group: number, part: number] => [r.int(0), r.int(1), r.int(2)]), // ChrCustomizationSkinnedModel: parts of a person in a model of their own
+    faces: one(3460181, (r): [bones: number, model: number] => [r.int(0), r.int(1)]), // ChrCustomizationBoneSet: how a face moves the bones of a model
     part: one(3456171, (r): [group: number, part: number] => [r.int(0), r.int(1)]), // ChrCustomizationGeoset
     painted: one(3459652, (r): [target: number, material: number] => [r.int(0), r.int(1)]), // ChrCustomizationMaterial
     pictures: by(982459, (r) => r.int(2), (r) => r.id), // TextureFileData, by material
@@ -88,6 +93,7 @@ export function lookTables(read: (file: number) => Table | null) {
     itemLook: byId(1266429), // ItemDisplayInfo
     models: by(1337833, (r) => r.int(4), (r) => r.id), // ModelFileData, by resource
     modelFor: one(1349053, (r): [sex: number, people: number, side: number] => [r.int(0), r.int(2), r.int(3)]), // ComponentModelFileData
+    like: one(1305311, (r): [men: number, women: number] => [r.int(41), r.int(43)]), // ChrRaces: whose things fit a people that has none of its own
     helm: by(2821752, (r) => r.parent, (r): [people: number, group: number] => [r.int(0), r.int(1)]), // HelmetGeosetData, by helm: the parts it hides
     held,
     shields: new Set(rows(841626).filter((r) => r.int(3) === SHIELD).map((r) => r.id)), // Item
@@ -97,19 +103,38 @@ export function lookTables(read: (file: number) => Table | null) {
 
 // Where the hooks of a model are, by the number the game gives them.
 const HOOK = { forearm: 0, right: 1, left: 2, rightShoulder: 5, leftShoulder: 6, head: 11 }
-const STANDING = 0, FIST = 15 // two animations: at rest, and the fingers closed on what is held
+export const STANDING = 0
+const FIST = 15 // two animations: at rest, and the fingers closed on what is held
 /** How many times a second it is kept where the bones are: between them the view goes straight from one to the next. */
 const FRAMES = 15
 const shift = (x: number, y: number, z: number): M => [1, 0, 0, 0, 1, 0, 0, 0, 1, x, y, z]
 
-function chunksOf(b: Buffer): Record<string, Buffer | undefined> {
+function chunksOf(b: Buffer, from = 0): Record<string, Buffer | undefined> {
   const out: Record<string, Buffer | undefined> = {}
-  for (const c of chunks(b)) out[c.tag] = c.data
+  for (const c of chunks(b, from)) out[c.tag] = c.data
   return out
 }
 
-/** The bones of a model through its standing animation, frame by frame, and its hooks, each on a bone: in the model's own file, or in a file of bones (.skel) it names, or in that one's parent. */
-function skeleton(f: Buffer, read: (id: number) => Buffer | null, holds: [right: boolean, left: boolean]): { ms: number; frames: M[][]; hook: (id: number) => { bone: number; at: M } | null } | null {
+/** The bones a face moves, each about its own place (.bone, after its version: which bones, then a 4 x 4 matrix each, by rows), added to those another moves. */
+export function faceBones(f: Buffer, to = new Map<number, M>()): Map<number, M> {
+  const { BIDA: which, BOMT: how } = chunksOf(f, 4)
+  for (let i = 0; which && how && i * 2 < which.length && i * 64 + 64 <= how.length; i++) {
+    const bone = which.readUInt16LE(i * 2), m = [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14].map((k) => how.readFloatLE(i * 64 + k * 4)), had = to.get(bone)
+    to.set(bone, had ? mul(m, had) : m)
+  }
+  return to
+}
+
+// The bones of a model tell what they are by a number made from their name, the same in every model they are in.
+const NAMED = 12
+const namesOf = (bones: Buffer, at: number): number[] => Array.from({ length: bones.readUInt32LE(at) }, (_, b) => bones.readUInt32LE(bones.readUInt32LE(at + 4) + b * 88 + NAMED))
+
+/**
+ * The bones of a model through its moves, frame by frame, and its hooks, each on a bone: in the model's own file, or in a
+ * file of bones (.skel) it names, or in that one's parent. face: the bones the face moves. ids: the moves, by the game's
+ * number; one the model has not is left out, but the first, how it stands, is always there.
+ */
+function skeleton(f: Buffer, read: (id: number) => Buffer | null, holds: [right: boolean, left: boolean], face: Map<number, M>, ids: number[]): { moves: MadeMove[]; hook: (id: number) => { bone: number; at: M } | null; names: number[] } | null {
   const model = chunksOf(f), md = model.MD21
   if (!md) return null
   let bones = md, moves = md, hooks = md, atBones = 44, atMoves = 28, atLoops = 20, atHooks = 240
@@ -125,10 +150,10 @@ function skeleton(f: Buffer, read: (id: number) => Buffer | null, holds: [right:
     for (let i = 0; i < sequences; i++) if (moves.readUInt16LE(os + i * 64) === id && moves.readUInt16LE(os + i * 64 + 2) === 0) return i
     return -1
   }
-  const standing = sequence(STANDING), fist = sequence(FIST)
-  const ms = standing < 0 ? 0 : moves.readUInt32LE(os + standing * 64 + 4), loops = moves.readUInt32LE(atLoops + 4)
-  // How far a track is in its keys at a moment of the standing animation: the key before, the one after, how far on; null
-  // for no keys, and for those in a file of their own (.anim: no look has its rest there), which leave the bone still.
+  const fist = sequence(FIST), loops = moves.readUInt32LE(atLoops + 4), lasts = (move: number): number => (move < 0 ? 0 : moves.readUInt32LE(os + move * 64 + 4))
+  let ms = 0 // how long the move being made lasts
+  // How far a track is in its keys at a moment of a move: the key before, the one after, how far on; null
+  // for no keys, and for those in a file of their own (.anim: no look has its rest there, nor a player's people how they walk, run and swim), which leave the bone still.
   const keys = (track: number, move: number, now: number, size: number): [before: number, after: number, on: number] | null => {
     const loop = bones.readUInt16LE(track + 2), k = loop === 0xffff ? move : 0
     if (k < 0 || k >= bones.readUInt32LE(track + 12) || (loop === 0xffff && !(moves.readUInt32LE(os + k * 64 + 12) & 0x20))) return null
@@ -166,28 +191,37 @@ function skeleton(f: Buffer, read: (id: number) => Buffer | null, holds: [right:
     return inBuilding(0, 0, 0, r[0]! / long, r[1]! / long, r[2]! / long, r[3]! / long, 1)
   }
   const count = bones.readUInt32LE(atBones), ob = bones.readUInt32LE(atBones + 4), hand: number[] = [] // of each bone, the hand whose fingers it is of: 1 right, 2 left, 0 none
-  const at = (now: number): M[] => {
+  const at = (going: number, now: number): M[] => {
     const made: M[] = []
     for (let b = 0; b < count; b++) {
       const o = ob + b * 88, key = bones.readInt32LE(o), up = bones.readInt16LE(o + 8), x = bones.readFloatLE(o + 76), y = bones.readFloatLE(o + 80), z = bones.readFloatLE(o + 84)
       hand[b] = key >= 8 && key <= 12 ? 1 : key >= 13 && key <= 17 ? 2 : up >= 0 ? hand[up]! : 0
-      const closed = hand[b] && holds[hand[b]! - 1] && fist >= 0, move = closed ? fist : standing, when = closed ? 0 : now
+      const closed = hand[b] && holds[hand[b]! - 1] && fist >= 0, move = closed ? fist : going, when = closed ? 0 : now
       const t = three(o + 16, move, when), r = turned(o + 36, move, when), s = three(o + 56, move, when)
       let m = t ? shift(x + t[0], y + t[1], z + t[2]) : shift(x, y, z)
       if (r) m = mul(m, r)
       if (s) m = mul(m, [s[0], 0, 0, 0, s[1], 0, 0, 0, s[2], 0, 0, 0])
+      const own = face.get(b)
+      if (own) m = mul(m, own)
       m = mul(m, shift(-x, -y, -z))
       made.push(up >= 0 ? mul(made[up]!, m) : m)
     }
     return made
   }
-  const frames = Math.max(1, Math.round((ms * FRAMES) / 1000))
   const hook = (id: number): { bone: number; at: M } | null => {
     for (let i = 0, count = hooks.readUInt32LE(atHooks), o = hooks.readUInt32LE(atHooks + 4); i < count; i++, o += 40)
       if (hooks.readUInt32LE(o) === id) return { bone: hooks.readUInt16LE(o + 4), at: shift(hooks.readFloatLE(o + 8), hooks.readFloatLE(o + 12), hooks.readFloatLE(o + 16)) }
     return null
   }
-  return { ms: ms || 1000, frames: Array.from({ length: frames }, (_, i) => at((i * ms) / frames)), hook }
+  const made: MadeMove[] = []
+  for (const id of ids) {
+    const move = sequence(id)
+    if (move < 0 && made.length) continue
+    ms = lasts(move)
+    const frames = Math.max(1, Math.round((ms * FRAMES) / 1000))
+    made.push({ id, ms: ms || 1000, frames: Array.from({ length: frames }, (_, i) => at(move, (i * ms) / frames)) })
+  }
+  return { moves: made, hook, names: namesOf(bones, atBones) }
 }
 
 /**
@@ -210,34 +244,62 @@ const HEAD = 0, SHOULDERS = 1, SHIRT = 2, CHEST = 3, WAIST = 4, LEGS = 5, FEET =
 // Which group of parts each of them changes: the place, which of the item's numbers says the part, the group. A later one covers an earlier one.
 const WEARS: [place: number, number: number, group: number][] = [[SHIRT, 0, 8], [SHIRT, 1, 10], [CHEST, 0, 8], [CHEST, 1, 10], [CHEST, 2, 13], [CHEST, 3, 22], [WAIST, 0, 18], [LEGS, 0, 11], [LEGS, 1, 9], [LEGS, 2, 13], [FEET, 0, 5], [HANDS, 0, 4], [HANDS, 1, 23], [TABARD, 0, 12], [BACK, 0, 15]]
 
+/** Somebody to be made: an NPC, or a player's character (characters.ts). */
+export interface Somebody {
+  /** The model's file. */
+  file: number
+  people: number
+  sex: number
+  /** How large, and how much of it shows: a ghost is see-through. */
+  size: number
+  opacity: number
+  /** The pictures it brings, by the kind the model asks for: 1 the skin of a person, with the clothes on it. */
+  pictures: Record<number, number>
+  /** What a person chose of its face and hair, and what it wears, by place (rows of ItemDisplayInfo); a creature has none. */
+  person?: { chosen: number[]; worn: [place: number, look: number][] }
+}
+
+/** The picture of a material for a sex: the one for it, or for both; 0 for none. */
+export function pictureOf(t: Looks, material: number, sex: number): number {
+  const all = t.pictures.get(material) ?? []
+  return all.find((id) => [sex, 2, 3].includes(t.pictureFor.get(id) ?? sex)) ?? all[0] ?? 0
+}
+
 /**
  * An NPC as one model that stands as in the game: a look, with the items held in its right and left hand. null for a look the game does not
  * have, or with nothing to draw. left: told of what is left out of it, for the trials.
  */
 export function makeNpc(look: number, held: [right: number, left: number], t: Looks, read: (id: number) => Buffer | null, texture: (id: number) => Texture | null, left?: (why: string) => void): { body: Buffer } | null {
-  const row = t.look.get(look), model = row && t.model.get(row.int(1)), f = model ? read(model.int(2)) : null
-  if (!row || !f) return null
-  const person = t.person.get(row.int(7)), people = person?.int(1) ?? 0, sex = person?.int(2) ?? row.int(21)
-  const rest = skeleton(f, read, [held[0] > 0, held[1] > 0])
-  // the look's own size, and how much of it shows: a ghost is see-through
-  const size = row.float(4) || 1, whole: M = [size, 0, 0, 0, size, 0, 0, 0, size, 0, 0, 0], opacity = row.int(5) / 255 || 1
+  const row = t.look.get(look), model = row && t.model.get(row.int(1))
+  if (!row || !model) return null
+  const person = t.person.get(row.int(7)), sex = person?.int(2) ?? row.int(21), pictures: Record<number, number> = {}
+  if (person) pictures[1] = pictureOf(t, person.int(6), sex) || pictureOf(t, person.int(5), sex) // the large one first
+  else for (let k = 0; k < 4; k++) if (row.int(27, k)) pictures[11 + k] = row.int(27, k)
+  return makeSomebody({
+    file: model.int(2), people: person?.int(1) ?? 0, sex, size: row.float(4) || 1, opacity: row.int(5) / 255 || 1, pictures,
+    ...(person && { person: { chosen: t.chosen.get(person.id) ?? [], worn: t.worn.get(person.id) ?? [] } }),
+  }, held, t, read, texture, left)
+}
 
-  const pictureOf = (material: number): number => {
-    const all = t.pictures.get(material) ?? []
-    return all.find((id) => [sex, 2, 3].includes(t.pictureFor.get(id) ?? sex)) ?? all[0] ?? 0
-  }
-  const pictures: Record<number, number> = {}, parts = new Map(BARE), worn = new Map<number, Row>()
+/** Somebody as one model; null with nothing to draw. held: the items in the right and the left hand. moves: which it has, by the game's number; how it stands first. */
+export function makeSomebody(who: Somebody, held: [right: number, left: number], t: Looks, read: (id: number) => Buffer | null, texture: (id: number) => Texture | null, left?: (why: string) => void, moves = [STANDING]): { body: Buffer } | null {
+  const { people, sex, size, opacity, person } = who, f = read(who.file)
+  if (!f) return null
+  const whole: M = [size, 0, 0, 0, size, 0, 0, 0, size, 0, 0, 0], pictures = { ...who.pictures }, parts = new Map(BARE), worn = new Map<number, Row>(), face = new Map<number, M>()
+  const others = new Map<number, [file: number, part: number]>() // by group, the parts that are in a model of their own
   if (person) {
-    pictures[1] = pictureOf(person.int(6)) || pictureOf(person.int(5)) // the skin with the clothes on it, the large one first
-    const chosen = new Set(t.chosen.get(person.id))
+    const chosen = new Set(person.chosen)
     for (const choice of chosen)
-      for (const [and, partId, paintId] of t.elements.get(choice) ?? []) {
+      for (const [and, partId, paintId, hungId, faceId] of t.elements.get(choice) ?? []) {
         if (and && !chosen.has(and)) continue // only together with another choice
         const part = t.part.get(partId), paint = t.painted.get(paintId), kind = paint ? t.kindOf(people, sex, paint[0]) : 0
         if (part) parts.set(...part)
-        if (paint && kind > 1) pictures[kind] ??= pictureOf(paint[1])
+        if (paint && kind > 1) pictures[kind] ??= pictureOf(t, paint[1], sex)
+        const other = t.hung.get(hungId), moved = t.faces.get(faceId), bones = moved?.[1] === who.file ? read(moved[0]) : null
+        if (other) others.set(other[1], [other[0], other[1] * 100 + other[2]])
+        if (bones) faceBones(bones, face)
       }
-    for (const [place, id] of t.worn.get(person.id) ?? []) {
+    for (const [place, id] of person.worn) {
       const item = t.itemLook.get(id)
       if (item) worn.set(place, item)
     }
@@ -251,27 +313,36 @@ export function makeNpc(look: number, held: [right: number, left: number], t: Lo
       for (const group of [5, 9, 11]) parts.set(group, 0)
       if (worn.has(TABARD)) parts.set(12, 1)
     }
-    if (worn.has(BACK)) pictures[2] = pictureOf(worn.get(BACK)!.int(11, 0))
-    for (const [of, group] of t.helm.get(worn.get(HEAD)?.int(15, sex) ?? -1) ?? []) if (of === people) parts.set(group, group === 0 ? 1 : 0)
-  } else for (let k = 0; k < 4; k++) if (row.int(27, k)) pictures[11 + k] = row.int(27, k)
+    if (worn.has(BACK)) pictures[2] = pictureOf(t, worn.get(BACK)!.int(11, 0), sex)
+    for (const [of, group] of t.helm.get(worn.get(HEAD)?.int(15, sex) ?? -1) ?? []) if (of === people) (parts.set(group, group === 0 ? 1 : 0), others.delete(group))
+  }
+  const rest = skeleton(f, read, [held[0] > 0, held[1] > 0], face, moves)
 
   const shown = person
     ? (id: number): boolean => id === 0 || (id < 100 ? id === parts.get(0) : id % 100 !== 0 && parts.get(Math.floor(id / 100)) === id % 100)
     : ofCreature(f, read)
   const made = piecesOf(f, read, texture, { shown, pictures, opacity, ...(rest ? { bones: 'own' } : { place: whole }) }, left)
 
+  // what is in a model of its own with bones of its own: those of the same names
+  for (const [file, part] of others.values()) {
+    const other = part % 100 ? read(file) : null, md = other && chunksOf(other).MD21
+    if (!md || !rest) continue
+    made.push(...piecesOf(other, read, texture, { shown: (id) => id === part, pictures, bones: namesOf(md, 44).map((name) => Math.max(0, rest.names.indexOf(name))), opacity }, (why) => left?.(`own model: ${why}`)))
+  }
+
   // what is a model of its own, hung on a hook
   const hang = (what: string, item: Row | undefined, number: number, at: number, side = -1): void => {
     const resource = item?.int(10, number)
     if (!item || !resource) return
-    // the one for these people, this sex and this side; what is for all of them where there is none
+    // the one for these people, this sex and this side; the one for a people like them, or what is for all, where there is none
+    const like = t.like.get(people)?.[sex === 1 ? 1 : 0]
     const fits = (t.models.get(resource) ?? []).filter((id) => {
       const [ofSex, ofPeople, ofSide] = t.modelFor.get(id) ?? [2, 0, -1]
-      return (ofSide < 0 || side < 0 || ofSide === side) && (ofSex >= 2 || ofSex === sex) && (!ofPeople || ofPeople === people)
+      return (ofSide < 0 || side < 0 || ofSide === side) && (ofSex >= 2 || ofSex === sex) && (!ofPeople || ofPeople === people || ofPeople === like)
     })
-    const id = fits.find((id) => t.modelFor.get(id)?.[1] === people) ?? fits[0], thing = id ? read(id) : null, hook = rest?.hook(at)
+    const id = fits.find((id) => t.modelFor.get(id)?.[1] === people) ?? fits.find((id) => t.modelFor.get(id)?.[1] === like) ?? fits[0], thing = id ? read(id) : null, hook = rest?.hook(at)
     if (!thing || !hook) return left?.(`${what}: ${thing ? 'no hook' : 'no model'}`)
-    made.push(...piecesOf(thing, read, texture, { pictures: { 2: pictureOf(item.int(11, number)) }, place: hook.at, bones: hook.bone, opacity }, (why) => left?.(`${what}: ${why}`)))
+    made.push(...piecesOf(thing, read, texture, { pictures: { 2: pictureOf(t, item.int(11, number), sex) }, place: hook.at, bones: hook.bone, opacity }, (why) => left?.(`${what}: ${why}`)))
   }
   hang('helm', worn.get(HEAD), 0, HOOK.head)
   hang('left shoulder', worn.get(SHOULDERS), 0, HOOK.leftShoulder, 0)
@@ -284,7 +355,7 @@ export function makeNpc(look: number, held: [right: number, left: number], t: Lo
     hang('held', as, 0, k === 0 ? HOOK.right : t.shields.has(item) ? HOOK.forearm : HOOK.left)
   })
   if (!made.length) return null
-  return { body: packed(joined(made), false, rest ? [{ id: STANDING, ms: rest.ms, frames: rest.frames.map((bones) => bones.map((m) => mul(whole, m))) }] : []).body }
+  return { body: packed(joined(made), false, (rest?.moves ?? []).map((move) => ({ ...move, frames: move.frames.map((bones) => bones.map((m) => mul(whole, m))) }))).body }
 }
 
 /** The pieces of one picture drawn one way as one piece: each is a draw of its own for the graphics card. */
@@ -306,19 +377,27 @@ function joined(pieces: MadePiece[]): MadePiece[] {
   return [...out.values()]
 }
 
+/** Reads the game's files, none for one damaged or locked by a key the server has not sent. */
+export const reader = (files: () => ClientFiles) => (id: number): Buffer | null => {
+  try {
+    return id ? files().read(id) : null
+  } catch {
+    return null
+  }
+}
+
+/** The models made in another format go. */
+export function clearOthers(folder: string): void {
+  mkdirSync(folderOf(folder), { recursive: true })
+  for (const d of readdirSync(folderOf(folder))) if (d !== String(FORMAT)) rmSync(join(folderOf(folder), d), { recursive: true, force: true })
+}
+
 /**
  * A maker of the models of NPCs for one build: whether the model of an NPC is there, made now if it was not. files: the
  * game's archive, opened when first needed. looks: its tables, read when first needed.
  */
 export function npcMaker(files: () => ClientFiles, folder: string, looks: () => Looks): (npc: number) => boolean {
-  const read = (id: number): Buffer | null => {
-    try {
-      return id ? files().read(id) : null
-    } catch {
-      return null // damaged, or locked by a key the server has not sent
-    }
-  }
-  const texture = textureKeeper(join(folder, BUILDINGS_FOLDER), read)
+  const read = reader(files), texture = textureKeeper(join(folder, BUILDINGS_FOLDER), read)
   let cleared = false
   return (npc) => {
     const file = npcFile(folder, npc)
@@ -329,8 +408,7 @@ export function npcMaker(files: () => ClientFiles, folder: string, looks: () => 
     try {
       if (!cleared) {
         cleared = true
-        mkdirSync(folderOf(folder), { recursive: true })
-        for (const d of readdirSync(folderOf(folder))) if (d !== String(FORMAT)) rmSync(join(folderOf(folder), d), { recursive: true, force: true })
+        clearOthers(folder)
       }
       const [look, , right, left] = NPC_LOOKS[npc]!, made = makeNpc(look, [right, left], looks(), read, texture)
       if (made) keep(file, () => deflateSync(made.body))

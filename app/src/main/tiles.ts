@@ -18,9 +18,11 @@ import { writeAtomic } from './atomic'
 import { dirname, join as joinPath, win32 } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { decodeBlp, decodeDxt, dxt1Of } from '../shared/blp'
+import { characterAsked } from '../shared/character'
 import { BLOCK_PIXELS, BLOCKS, minimapTiles } from '../shared/world'
 import { crop, double, halve, join } from '../shared/pixels'
 import { groundAsked, groundBlock, groundList, groundPile, groundPlace } from './ground'
+import { bodyFile, characterFile } from './characters'
 import { npcAsked, npcFile } from './npcs'
 import { encodePng } from './png'
 
@@ -94,7 +96,7 @@ export function servedFile(base: string, path: string): string | null {
   if (zones) return joinPath(base, zones[1]!, 'zones.bin')
   // The buildings of the 3D view (buildings.ts): a building's file, a texture, a continent's list.
   const building = /^\/buildings\/(?:(\d{1,9})\.bin|tex\/(\d{1,9})\.(bin|png))$/.exec(path)
-  if (building) return building[1] ? joinPath(base, 'buildings', `${building[1]}.bin`) : joinPath(base, 'buildings', 'tex', `${building[2]}.${building[3]}`)
+  if (building) return building[1] ? joinPath(base, 'buildings', `${building[1]}.bin`) : bodyFile(base, Number(building[2])) ?? joinPath(base, 'buildings', 'tex', `${building[2]}.${building[3]}`)
   // a continent's, or a dungeon's by "i" and its number (dungeons.ts)
   const placed = /^\/([a-z]+|i\d{1,5})\/buildings\.json$/.exec(path)
   if (placed) return joinPath(base, placed[1]!, 'buildings.json')
@@ -110,6 +112,9 @@ export function servedFile(base: string, path: string): string | null {
   // An NPC of the 3D view, by its number (npcs.ts).
   const npc = npcAsked(path)
   if (npc !== null) return npcFile(base, npc)
+  // The player's character, by how it looks and what it wears (characters.ts).
+  const character = characterAsked(path)
+  if (character) return characterFile(base, character)
   const props = /^\/([a-z]+|i\d{1,5})\/props(?:\.json|\/(\d{1,2})-(\d{1,2})\.bin)$/.exec(path)
   if (props) return props[2] ? joinPath(base, props[1]!, 'props', `${props[2]}-${props[3]}.bin`) : joinPath(base, props[1]!, 'props.json')
   const item = /^\/(items|pictures)\/(\d{1,7})\.png$/.exec(path)

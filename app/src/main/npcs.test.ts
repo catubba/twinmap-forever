@@ -54,6 +54,8 @@ describe('a model dressed as a person', () => {
 
   it('goes with its bones through a move, then to its place; a ghost shows less', () => {
     const [body, glove] = piecesOf(file, read, texture, { pictures: { 1: 50 }, bones: 'own', opacity: 0.5 }), [hung] = piecesOf(file, read, texture, { pictures: { 1: 50 }, bones: 7, place: [...ones, 0, 0, 1] })
+    // a model with bones of its own goes with those of the same names
+    expect(piecesOf(file, read, texture, { pictures: { 1: 50 }, bones: [4, 9] })[1]!.skin!.slice(0, 8)).toEqual([9, 4, 4, 4, 255, 0, 0, 0])
     expect([body!.skin!.slice(0, 8), glove!.skin!.slice(0, 8), hung!.skin!.slice(0, 8)]).toEqual([[0, 0, 0, 0, 255, 0, 0, 0], [1, 0, 0, 0, 255, 0, 0, 0], [7, 0, 0, 0, 255, 0, 0, 0]])
     expect(hung!.data.slice(8, 11)).toEqual([-0, 2, -1]) // on its hook, a yard up
     // twice as large; the glove 5 up with its bone, then 6

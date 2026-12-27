@@ -53,8 +53,8 @@ export interface Dress {
   shown?: (part: number) => boolean
   /** The pictures the game puts where the model names a kind and not a file: skin, hair, cloak. A part without its picture is left out. */
   pictures: Record<number, number>
-  /** The bones its points go with: each point those its file says, or all of them one, that of the hook a thing hangs on. */
-  bones?: 'own' | number
+  /** The bones its points go with: each point those its file says, or these in their place (by the file's number of a bone), or all of them one, that of the hook a thing hangs on. */
+  bones?: 'own' | number[] | number
   /** Where the whole of it goes, in the file's axes. */
   place?: M
   /** How much of it shows, 1 whole: a ghost less. */
@@ -120,7 +120,8 @@ export function piecesOf(f: Buffer, read: (id: number) => Buffer | null, texture
           const long = Math.hypot(nx, ny, nz) || 1
           ;((nx /= long), (ny /= long), (nz /= long))
         }
-        if (bones === 'own') for (const from of [16, 12]) goes.push(...md.subarray(a + from, a + from + 4))
+        if (typeof bones === 'object') goes.push(...[...md.subarray(a + 16, a + 20)].map((b) => bones[b] ?? 0), ...md.subarray(a + 12, a + 16))
+        else if (bones === 'own') for (const from of [16, 12]) goes.push(...md.subarray(a + from, a + from + 4))
         else if (bones !== undefined) goes.push(bones, 0, 0, 0, 255, 0, 0, 0)
         data.push(-y, z, -x, -ny, nz, -nx, uv[0]!, uv[1]!)
       }
