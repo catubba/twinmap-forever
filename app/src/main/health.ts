@@ -60,11 +60,14 @@ export function pageError(message: string, source: string, line: number): string
   return `page: ${first}${thrown.file ? ` (${thrown.file}:${thrown.at})` : ''}${callers.length ? ` in ${callers.join(' < ')}` : ''}`
 }
 
-/** A look at the minimap inside a dungeon that came to something new: how long it took, and whether it found the place. */
-export function look(ms: number, found: boolean): void {
-  if (!on()) return
+/**
+ * A look at the minimap inside a dungeon that came to something new: how long it took, and why it found no place (the why of
+ * InsideReport, minimap.ts; none when it did). With no minimap on the screen there was nothing to look through: not counted.
+ */
+export function look(ms: number, why?: string): void {
+  if (!on() || why === 'screen not read') return
   looks++
-  if (!found) failed++
+  if (why) failed++
   if (times.length < MOST_TIMES) times.push(Math.round(ms))
 }
 

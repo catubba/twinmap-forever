@@ -411,17 +411,16 @@ function createWindow(): void {
     event.preventDefault()
   })
 
-  // A page that falls over (out of memory, a crash) is said in the record and loaded again, at most
-  // once a minute: never a window left empty, never one that loads again and again.
+  // A page that falls over (out of memory, a crash) is said in the record and loaded again, at once or, when it was already
+  // loaded again less than a minute ago, once the minute is up: never a window left empty, never one that loads again and again.
   let reloadedAt = 0
   win.webContents.on('render-process-gone', (_event, gone) => {
-    const again = gone.reason !== 'clean-exit' && Date.now() - reloadedAt > 60_000
-    const line = `window: page gone (${gone.reason}, code ${gone.exitCode})${again ? ', loaded again' : ''}`
-    if (gone.reason === 'clean-exit') record.say(line)
-    else fault(line)
-    if (!again || win.isDestroyed()) return
-    reloadedAt = Date.now()
-    win.webContents.reload()
+    const line = `window: page gone (${gone.reason}, code ${gone.exitCode})`
+    if (gone.reason === 'clean-exit') return record.say(line)
+    const wait = Math.max(0, reloadedAt + 60_000 - Date.now())
+    fault(`${line}, loaded again${wait ? ' after a minute' : ''}`)
+    reloadedAt = Date.now() + wait
+    setTimeout(() => win.isDestroyed() || win.webContents.reload(), wait)
   })
   win.webContents.on('unresponsive', () => fault('window: page not answering'))
   // An error the page did not catch, as its console tells it; not the pictures it could not find, which are many and expected.
