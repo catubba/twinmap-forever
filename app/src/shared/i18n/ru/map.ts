@@ -162,7 +162,7 @@ export default {
     notLearned: 'Маршрут полета еще не открыт',
     catches: 'Здесь ловили',
     poolMay: 'Может появиться здесь',
-    veinMay: 'Или вместо нее:',
+    veinMay: 'Или вместо этого:',
     hearth: 'Камень возвращения: {inn}',
     // A verb, not a participle, so nothing agrees with the pin's name.
     followed: '{name}, отслеживается в игре',
