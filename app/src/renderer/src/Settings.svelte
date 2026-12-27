@@ -17,6 +17,7 @@
   import { ZOOMS } from '../../shared/window'
   import { frame, layout, setMapRight } from './frame.svelte'
   import { arrow, setArrow } from './arrow.svelte'
+  import { SHOWS, type Shows } from '../../shared/character'
   import { again, setAgain } from './follow.svelte'
   import { RETURNS, type Return } from '../../shared/follow'
   import { ARROW, ARROW_SIZES } from './look'
@@ -230,6 +231,13 @@
         </div>
         <label class="choice">{t('settings.arrow.size')} <select class="field size" value={arrow.size} onchange={(e) => setArrow({ size: Number(e.currentTarget.value) })}>{#each ARROW_SIZES as z (z)}<option value={z}>{num(z, { style: 'percent' })}</option>{/each}</select></label>
       </div>
+      <!-- What stands for the player up close on the 3D view (M36-F12); the site of the demo has no models of characters. -->
+      {#if !demo}
+        <div class="setting">
+          <label class="choice">{t('settings.you.label')} <select class="field size" value={arrow.shows} onchange={(e) => setArrow({ shows: e.currentTarget.value as Shows })}>{#each SHOWS as s (s)}<option value={s}>{t(`settings.you.${s}`)}</option>{/each}</select></label>
+          <p class="hint">{t('settings.you.hint')}</p>
+        </div>
+      {/if}
       <!-- The character's face (M36-F10): on the computer alone, whose app asks for it. -->
       {#if inApp && who}{#key who}<Face {who} {region} kept={face} />{/key}{/if}
       <!-- The icons of the quest pins (M21-F4): Twinmap's, the game's, or Questie's where Questie is installed. Twinmap and Questie are names: never translated. -->
@@ -266,7 +274,7 @@
         {#if !demo}
           <label class="choice"><input type="checkbox" class="check" checked={graphics.npcs} onchange={(e) => setGraphics({ npcs: e.currentTarget.checked })} />{t('settings.graphics.npcs')}{@render cost(COSTS.npcs)}</label>
           <p class="hint">{t('settings.graphics.npcsHint')}</p>
-          <label class="choice under"><input type="checkbox" class="check" checked={graphics.npcsMove} disabled={!graphics.npcs} onchange={(e) => setGraphics({ npcsMove: e.currentTarget.checked })} />{t('settings.graphics.npcsMove')}</label>
+          <label class="choice under"><input type="checkbox" class="check" checked={graphics.npcsMove} disabled={!graphics.npcs && arrow.shows === 'arrow'} onchange={(e) => setGraphics({ npcsMove: e.currentTarget.checked })} />{t('settings.graphics.npcsMove')}</label>
           <p class="hint under">{t('settings.graphics.npcsMoveHint')}</p>
         {/if}
         <label class="choice"><input type="checkbox" class="check" checked={graphics.ground} onchange={(e) => setGraphics({ ground: e.currentTarget.checked })} />{t('settings.graphics.ground')}{@render cost(COSTS.ground)}</label>
