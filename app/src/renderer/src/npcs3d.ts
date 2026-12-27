@@ -9,11 +9,11 @@ import * as THREE from 'three'
 import { npcsShown, npcStanding, type Standing } from '../../shared/npc-stand'
 import { MIDDLE_YARDS } from '../../shared/inside'
 import { frameAt } from '../../shared/props'
-import { Models, type Model3d } from './models3d'
+import { fadeModel, Models, standModel, type Model3d } from './models3d'
 import { still } from './motion'
 
-/** How many times the size of the game. */
-const SIZE = 2
+/** How many times the size of the game: the player's character too (player3d.ts). */
+export const SIZE = 2
 const LOADING = 3
 /** Yards from the camera from which a model is let go: farther than it comes in, so a view that turns back reads nothing twice. */
 const LEFT = 200
@@ -24,9 +24,9 @@ const LOOK_AGAIN = 500
 /** Yards under the ground from which one is in a city or a cave inside it, not in a dip of the ground. */
 const SUNK = 6
 /** Milliseconds after which a view that is otherwise still is drawn again for those that move: 15 times a second, a little less for the screen to be ready. */
-const MOVES = 1000 / 15 - 4
+export const MOVES = 1000 / 15 - 4
 /** Milliseconds one goes on at most from a frame to the next: after a pause it takes up from where it was. */
-const GOES_ON = 200
+export const GOES_ON = 200
 
 /** An NPC with a pin: who, and where the pin is in the view's yards. */
 export interface Pinned {
@@ -39,8 +39,6 @@ interface Person extends Pinned {
   as: Standing
   state: 'waiting' | 'loading' | 'in' | 'none'
   model?: Model3d
-  /** How much each piece shows by itself: a ghost less than the whole. */
-  own?: number[]
   /** The height of its feet, and whether that is inside the ground. */
   y: number
   sunk: boolean
@@ -200,7 +198,6 @@ export class Npcs {
         if (p.state !== 'loading') return void (model && this.models.dispose(model))
         if (!model) return void (p.state = 'none')
         p.model = model
-        p.own = model.meshes.map((m) => (m.material as THREE.Material).opacity)
         p.state = 'in'
         p.came = performance.now()
         this.pose(p)
@@ -215,27 +212,15 @@ export class Npcs {
 
   // Its model at its place, turned as it faces.
   private put(p: Person): void {
-    const { meshes, matrices } = p.model!, s = p.as.scale * SIZE, cos = Math.cos(p.as.facing) * s, sin = Math.sin(p.as.facing) * s
-    ;(matrices.array as Float32Array).set([cos, 0, -sin, 0, 0, s, 0, 0, sin, 0, cos, 0, p.x, p.y, p.z, 1])
-    matrices.needsUpdate = true
-    for (const mesh of meshes) {
-      mesh.renderOrder = p.sunk ? -2 : 0 // before the ground, as the building it is in (buildings3d.ts)
-      mesh.computeBoundingSphere()
-    }
+    standModel(p.model!, p.x, p.y, p.z, p.as.facing, p.as.scale * SIZE)
+    for (const mesh of p.model!.meshes) mesh.renderOrder = p.sunk ? -2 : 0 // before the ground, as the building it is in (buildings3d.ts)
   }
 
   // How much of it shows; true when that is not as it was.
   private fade(p: Person, shown: number): boolean {
     if (shown === p.shown) return false
     p.shown = shown
-    p.model!.meshes.forEach((mesh, i) => {
-      const m = mesh.material as THREE.MeshLambertMaterial, piece = p.model!.head.pieces[i]!
-      mesh.visible = shown > 0
-      m.opacity = p.own![i]! * shown
-      m.transparent = piece.blend >= 2 || m.opacity < 0.99
-      // what is cut out by its alpha is cut at half of what shows, or a ghost would have no mane
-      if (piece.blend === 1) m.alphaTest = 0.5 * Math.max(0.01, m.opacity)
-    })
+    fadeModel(p.model!, shown)
     return true
   }
 

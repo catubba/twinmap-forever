@@ -21,7 +21,9 @@ import { BLOCKS, BLOCK_YARDS, FLOORS, WORLDS } from '../../shared/world'
 import { Buildings, DUNGEON_CUT } from './buildings3d'
 import { Daylight } from './daylight3d'
 import { Ground } from './ground3d'
+import { Models } from './models3d'
 import { Npcs } from './npcs3d'
+import { Player3d } from './player3d'
 import { Props } from './props3d'
 import type { Density } from '../../shared/props'
 import { ROOF_STEP } from './inside3d'
@@ -251,6 +253,8 @@ export class Terrain {
   private props: Props
   /** The NPCs with a pin on the map (npcs3d.ts): pins3d.ts tells which, and lays their pins over their heads. */
   readonly npcs: Npcs
+  /** The player's own character, which the arrow puts in its place (arrow3d.ts). */
+  readonly player: Player3d
   /** The ground's own textures near the camera (ground3d.ts). */
   private ground: Ground
   /** The light by the hour of the game's day (M23-F10). */
@@ -315,6 +319,11 @@ export class Terrain {
     const sun = new THREE.DirectionalLight(0xffffff, (Math.PI * 0.5) / Math.sin(Math.PI / 4)), ambient = new THREE.AmbientLight(0xffffff, Math.PI * 0.5)
     sun.position.set(-Math.SQRT1_2, 1, -Math.SQRT1_2)
     this.scene.add(ambient, sun)
+    // The arrow and the character in a room under the ground are lit too, in the same colours: a light lights its own scene alone.
+    const below = [ambient.clone(), sun.clone()] as const
+    below[0].color = ambient.color
+    below[1].color = sun.color
+    this.below.add(...below)
     this.materials = {
       ground: new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, clippingPlanes: [this.over] }),
       pit: new THREE.MeshBasicMaterial({ color: PIT, clippingPlanes: [this.over] }),
@@ -374,6 +383,8 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
       buildings: () => this.streets,
     })
     this.scene.add(this.npcs.group)
+    this.player = new Player3d(new Models(this.renderer, this.over))
+    this.scene.add(this.player.group)
     this.ground = new Ground(this.renderer, this.s3tc)
     this.controls = new Controls(this.camera, this.renderer.domElement)
     this.controls.enableDamping = true
@@ -500,9 +511,9 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.dirty = true
   }
 
-  /** Whether the NPCs stand at their pins up close, and whether they move (Settings > Graphics). */
+  /** Whether the NPCs stand at their pins up close, and whether they move, the player's character with them (Settings > Graphics). */
   showNpcs(on: boolean, move: boolean): void {
-    this.npcs.moving = move
+    this.npcs.moving = this.player.moving = move
     this.npcs.turn(on)
     this.dirty = true
   }
@@ -843,6 +854,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     this.buildings.turn(false)
     this.props.turn(false, 'some', false)
     this.npcs.turn(false)
+    this.player.wear(null, '')
     this.ground.dispose()
     this.controls.dispose()
     this.seen.dispose()
@@ -958,7 +970,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     if (this.ground.step(this.camera.position, this.controls.target.y)) this.dirty = true
     this.askStands()
     this.inside?.hidePictures(this.buildings.under)
-    const drew = this.dirty, moved = this.npcs.move(this.camera, now, drew)
+    const drew = this.dirty, npcsMoved = this.npcs.move(this.camera, now, drew), moved = this.player.move(this.camera, now, drew || npcsMoved) || npcsMoved
     if (this.dirty) {
       this.dirty = false
       this.choose()

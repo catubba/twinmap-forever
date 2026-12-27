@@ -4,6 +4,8 @@
 // and dark under, its true size but never too small to see, laid on the slope of the ground, with
 // a soft shadow where it touches, its outline through a hill that hides it, and a stem from afar.
 // Its colour and its size are the player's to choose, the same as the 2D arrow's (M21-F1, arrow.svelte.ts).
+// Up close the player's character stands where it is (player3d.ts, M36-F12): the arrow sinks to a plate under its feet as
+// the character comes in, and stays there or goes, as the player chose.
 import * as THREE from 'three'
 import { arrow } from './arrow.svelte'
 import type { Terrain } from './terrain3d'
@@ -19,6 +21,7 @@ const TIP = 0.55 // how round the tip is, of the other corners
 const EASE = 0.25 // seconds the slope takes to follow the ground
 const SHADOW = 0.5
 const GHOST = 0.4 // its outline through a hill
+const PLATE = { wide: 0.8, high: 0.12, lift: 0.35 } // the arrow under the character's feet: of its size, and yards off the ground
 const FLOOR = 3 // yards over the ground from which the character is on a floor, not on the ground (a bridge)
 
 // The body: rings of the outline, each [how wide, how high], the tip to -z (north) and a length of 1.
@@ -152,8 +155,8 @@ export class Arrow3d {
   }
 
   /** No arrow: the character is not on this map. */
-  /** Where the arrow is on the view, in pixels, and how far round it reaches: told when it changes, null when there is none. For what is drawn over the view to leave it in front. */
-  onscreen: ((at: { x: number; y: number; r: number } | null) => void) | null = null
+  /** Where the arrow and the character are on the view, in pixels, and how far round they reach, across and up: told when it changes, none when there is none. For what is drawn over the view to leave them in front. */
+  onscreen: ((at: { x: number; y: number; rx: number; ry: number }[]) => void) | null = null
 
   /** Where the arrow stands, in yards, while there is one. */
   at(): THREE.Vector3 | null {
@@ -161,7 +164,7 @@ export class Arrow3d {
   }
 
   hide(): void {
-    this.onscreen?.(null)
+    this.onscreen?.([])
     this.want = null
   }
 
@@ -175,6 +178,7 @@ export class Arrow3d {
       ground = !w ? NaN : this.terrain.bare ? (inside ?? NaN) : this.terrain.groundAt(w.x, w.z)
     if (!w || !Number.isFinite(ground)) {
       this.y = this.pointing = null
+      this.terrain.player.hide()
       return this.show(false, '')
     }
     if (this.pointing === null) this.turn = { from: w.heading, to: w.heading, at: now }
@@ -190,7 +194,7 @@ export class Arrow3d {
       room = !lifted && floor !== null && floor < ground - FLOOR ? this.terrain.floorAt(w.x, w.z) : null,
       y = lifted ? floor! : room ? ground + (floor! - ground) * room.open : ground,
       paved = lifted && (street !== null || inside !== undefined) // its shadow on the street or on the floor, not on the ground under it
-    for (const o of [this.group, this.shadow, this.stem]) this.terrain.sink(o, !!room && room.open > 0.5)
+    for (const o of [this.group, this.shadow, this.stem, this.terrain.player.group]) this.terrain.sink(o, !!room && room.open > 0.5)
     this.look(arrow.colour)
     const camera = this.terrain.camera,
       distance = camera.position.distanceTo(new THREE.Vector3(w.x, y, w.z)),
@@ -212,13 +216,29 @@ export class Arrow3d {
       back = facing.clone().multiplyScalar(-1).addScaledVector(this.up, facing.dot(this.up)).normalize(),
       side = new THREE.Vector3().crossVectors(this.up, back).normalize()
     this.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, this.up, back))
-    this.group.position.set(w.x, this.y, w.z).addScaledVector(this.up, LIFT * size)
-    this.group.scale.setScalar(size)
+    const shows = this.terrain.player.step(arrow.shows, distance, now), flat = shows.character
+    this.group.position.set(w.x, this.y, w.z).addScaledVector(this.up, LIFT * size * (1 - flat) + PLATE.lift * flat)
+    this.group.scale.set(1 - (1 - PLATE.wide) * flat, 1 - (1 - PLATE.high) * flat, 1 - (1 - PLATE.wide) * flat).multiplyScalar(size)
+    // the character stands on the plate, or on the ground when that goes
+    const feet = this.y + (arrow.shows === 'both' ? (PLATE.lift + HEIGHT * 1.2 * PLATE.high * size) * flat : 0),
+      stands = this.terrain.player.stand(w.x, feet, w.z, this.pointing)
     const seen = this.group.position.clone().project(camera), { width, height } = this.terrain.size
-    this.onscreen?.({ x: ((seen.x + 1) / 2) * width, y: ((1 - seen.y) / 2) * height, r: (LEAST * arrow.size * size) / least / 2 })
-    this.gold.opacity = this.dark.opacity = w.opacity
+    const r = (LEAST * arrow.size * size) / least / 2, tall = (this.terrain.player.tall * r) / (size / 2),
+      holes = shows.arrow ? [{ x: ((seen.x + 1) / 2) * width, y: ((1 - seen.y) / 2) * height, rx: r, ry: r }] : []
+    if (tall) {
+      const middle = new THREE.Vector3(w.x, feet + this.terrain.player.tall / 2, w.z).project(camera)
+      holes.push({ x: ((middle.x + 1) / 2) * width, y: ((1 - middle.y) / 2) * height, rx: tall / 4, ry: tall / 2 })
+    }
+    this.onscreen?.(holes)
+    this.gold.opacity = this.dark.opacity = w.opacity * shows.arrow
     this.ghostly.opacity = GHOST * w.opacity
-    this.shadowy.opacity = SHADOW * w.opacity * (lifted && !paved ? 0.6 : 1)
+    // The outline goes over all that is drawn; with the character there, before it and after the rest, or it would paint it.
+    // Of the arrow also when that has gone: behind a wall nothing else tells where one is.
+    this.ghostly.transparent = !flat
+    this.ghostly.blending = flat ? THREE.CustomBlending : THREE.NormalBlending
+    this.group.children[1]!.renderOrder = flat ? 0.5 : 2
+    this.group.children[0]!.visible = shows.arrow > 0
+    this.shadowy.opacity = SHADOW * w.opacity * (lifted && !paved ? 0.6 : 1) * shows.arrow
     for (let i = 0; i < this.sheet.count; i++) {
       const dx = this.flatSheet[i * 3]! * size * 1.5,
         dz = this.flatSheet[i * 3 + 2]! * size * 1.5
@@ -231,7 +251,7 @@ export class Arrow3d {
     this.stem.scale.set(size, size * 3, size)
     const p = this.group.position,
       q = this.group.quaternion
-    return this.show(true, [p.x, p.y, p.z, q.x, q.y, q.z, size, w.opacity].map((v) => v.toFixed(3)).join() + this.colour)
+    return this.show(true, [p.x, p.y, p.z, q.x, q.y, q.z, size, w.opacity, flat, shows.arrow].map((v) => v.toFixed(3)).join() + this.colour + stands)
   }
 
   // The colour chosen, on every part of it: the dark under it a sixth of it, as the gold's was (0x2a1c05).

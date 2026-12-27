@@ -186,12 +186,13 @@ export class Pins3d {
     this.tip.style.cssText = 'left:0;top:0;z-index:200000;visibility:hidden'
     host.append(this.canvas, this.tip)
     map.on('layeradd layerremove', this.relisted)
-    // The arrow is a body in the scene, under this layer: a hole is kept in the layer where it is, so that no pin and no line
-    // lies over it, as none does on the 2D map.
-    // ponytail: the hole is round and cuts whatever is there, a tooltip too. A second scene drawn over this layer if a cut pin ever looks wrong.
+    // The arrow is a body in the scene, under this layer: a hole is kept in the layer where it is, and one where the
+    // character standing on it is (player3d.ts), so that no pin and no line lies over them, as none does on the 2D map.
+    // ponytail: the holes are round and cut whatever is there, a tooltip too. A second scene drawn over this layer if a cut pin ever looks wrong.
     body.onscreen = (at) => {
-      const mask = at ? `radial-gradient(circle at ${at.x.toFixed(1)}px ${at.y.toFixed(1)}px, transparent ${(at.r * 1.15).toFixed(1)}px, #000 ${(at.r * 1.15 + 1.5).toFixed(1)}px)` : ''
+      const mask = at.map(({ x, y, rx, ry }) => `radial-gradient(${(rx * 1.15 + 1.5).toFixed(1)}px ${(ry * 1.15 + 1.5).toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px, transparent calc(100% - 1.5px), #000 100%)`).join()
       host.style.maskImage = host.style.webkitMaskImage = mask
+      host.style.maskComposite = 'intersect'
     }
     // A click, not the end of a drag, on a painted pin is a click on it; on the bare ground, a click
     // on the 2D map at that point, which puts the label there.

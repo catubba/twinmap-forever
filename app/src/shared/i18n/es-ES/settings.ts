@@ -86,6 +86,14 @@ export default {
     default: 'Predeterminado',
   },
 
+  you: {
+    label: 'Tú en la vista 3D',
+    arrow: 'Flecha',
+    both: 'Flecha y personaje',
+    character: 'Personaje',
+    hint: 'De cerca verás a tu personaje con lo que lleva puesto. Desde más lejos, y mientras se prepara, verás la flecha.',
+  },
+
   face: {
     title: 'El rostro de tu personaje',
     get: 'Pedirlo a Blizzard',
@@ -149,7 +157,7 @@ export default {
     npcs: 'PNJ',
     npcsHint: 'Personajes y criaturas de misiones y servicios, de cerca.',
     npcsMove: 'PNJ animados',
-    npcsMoveHint: 'Se mueven como en el juego. Mientras haya alguno a la vista, la vista 3D trabaja un poco más.',
+    npcsMoveHint: 'Se mueven como en el juego, y tu personaje también. Mientras haya alguno a la vista, la vista 3D trabaja un poco más.',
     ground: 'Textura del suelo de cerca',
     groundHint: 'De cerca, el suelo se dibuja con las texturas del juego y se ve nítido.',
     daynight: 'Día y noche',

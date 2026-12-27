@@ -86,6 +86,14 @@ export default {
     default: 'Standard',
   },
 
+  you: {
+    label: 'Ihr in der 3D-Ansicht',
+    arrow: 'Pfeil',
+    both: 'Pfeil und Charakter',
+    character: 'Charakter',
+    hint: 'Aus der Nähe steht dort Euer Charakter in dem, was er trägt. Aus größerer Entfernung und während er erstellt wird, seht Ihr den Pfeil.',
+  },
+
   face: {
     title: 'Das Gesicht Eures Charakters',
     get: 'Von Blizzard holen',
@@ -149,7 +157,7 @@ export default {
     npcs: 'NSC',
     npcsHint: 'Personen und Kreaturen von Quests und Diensten, aus der Nähe.',
     npcsMove: 'Animierte NSC',
-    npcsMoveHint: 'Sie bewegen sich wie im Spiel. Solange einer zu sehen ist, arbeitet die 3D-Ansicht etwas mehr.',
+    npcsMoveHint: 'Sie bewegen sich wie im Spiel, Euer Charakter ebenso. Solange einer zu sehen ist, arbeitet die 3D-Ansicht etwas mehr.',
     ground: 'Bodentextur aus der Nähe',
     groundHint: 'Aus der Nähe wird der Boden mit den Texturen des Spiels gezeichnet und bleibt scharf.',
     daynight: 'Tag und Nacht',

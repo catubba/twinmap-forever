@@ -86,6 +86,14 @@ export default {
     default: '기본값',
   },
 
+  you: {
+    label: '3D 보기의 내 캐릭터',
+    arrow: '화살표',
+    both: '화살표와 캐릭터',
+    character: '캐릭터',
+    hint: '가까이에서는 착용한 장비 그대로 내 캐릭터가 서 있습니다. 멀리 있거나 캐릭터를 준비하는 동안에는 화살표가 보입니다.',
+  },
+
   face: {
     title: '내 캐릭터의 얼굴',
     get: 'Blizzard에서 가져오기',
@@ -149,7 +157,7 @@ export default {
     npcs: 'NPC',
     npcsHint: '가까이에서 보이는 퀘스트와 서비스 관련 인물과 생물.',
     npcsMove: 'NPC 애니메이션',
-    npcsMoveHint: '게임에서처럼 움직입니다. NPC가 보이는 동안 3D 보기의 작업량이 조금 늘어납니다.',
+    npcsMoveHint: '게임에서처럼 움직이며 내 캐릭터도 함께 움직입니다. 보이는 동안 3D 보기의 작업량이 조금 늘어납니다.',
     ground: '가까운 땅 텍스처',
     groundHint: '가까이에서는 게임의 텍스처로 땅을 그려 선명하게 보입니다.',
     daynight: '낮과 밤',

@@ -9,7 +9,8 @@ import { demo, inApp } from './web'
 
 // The test of terrain3d.ts: the browser refuses a context that needs the graphics card.
 const software = (): boolean => !document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })
-const starts = (): boolean => (inApp || demo) && !software()
+/** Whether the 3D view starts with all there is: in the app, with a graphics card. */
+export const starts = (): boolean => (inApp || demo) && !software()
 
 const DENSITY_NAMES: readonly Density[] = ['few', 'some', 'many']
 export { DENSITY_NAMES }

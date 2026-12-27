@@ -25,6 +25,27 @@ interface Bones {
   uPose: { value: THREE.Vector3 }
 }
 
+/** Puts the one copy of somebody at a place, turned to radians from north, by west, as the game counts them, at so many times its size. */
+export function standModel({ meshes, matrices }: Model3d, x: number, y: number, z: number, facing: number, size: number): void {
+  const cos = Math.cos(facing) * size, sin = Math.sin(facing) * size
+  ;(matrices.array as Float32Array).set([cos, 0, -sin, 0, 0, size, 0, 0, sin, 0, cos, 0, x, y, z, 1])
+  matrices.needsUpdate = true
+  for (const mesh of meshes) mesh.computeBoundingSphere()
+}
+
+/** How much of somebody shows, from 0 to 1: a piece that is see-through by itself, a ghost, less than the whole. */
+export function fadeModel({ meshes, head }: Model3d, shown: number): void {
+  meshes.forEach((mesh, i) => {
+    const m = mesh.material as THREE.MeshLambertMaterial, piece = head.pieces[i]!, see = piece.blend >= 2 || piece.opacity * shown < 0.99
+    mesh.visible = shown > 0
+    m.opacity = piece.opacity * shown
+    if (see !== m.transparent) m.needsUpdate = true // three writes a material that is not see-through with no opacity at all
+    m.transparent = see
+    // what is cut out by its alpha is cut at half of what shows, or a ghost would have no mane
+    if (piece.blend === 1) m.alphaTest = 0.5 * Math.max(0.01, m.opacity)
+  })
+}
+
 /** How much farther than at rest a move may reach. */
 const REACHES = 1.5
 

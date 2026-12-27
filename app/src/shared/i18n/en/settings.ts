@@ -121,6 +121,18 @@ export default {
     default: 'Default',
   },
 
+  // In Appearance, under the arrow: what stands for the player on the 3D view when it is near. Up close: near the camera.
+  you: {
+    // The label of a dropdown: the player, as they are shown there. Short.
+    label: 'You, in the 3D view',
+    // Its three choices, short: the arrow alone; the character standing on the arrow; the character alone. Arrow and character as elsewhere in the app.
+    arrow: 'Arrow',
+    both: 'Arrow and character',
+    character: 'Character',
+    // Small, under it.
+    hint: 'Up close your character stands there, in what it wears. From farther away, and while it is being made, you see the arrow.',
+  },
+
   // In Appearance, under the arrow: the face and hair of the player's character, which the 3D view draws. The game tells
   // addons neither: Blizzard does, asked through our server, and only after the question of ask.
   face: {
@@ -211,9 +223,9 @@ export default {
     // A switch: the people and creatures who give quests or offer a service, drawn in the 3D view as they look in the game, near the camera only.
     npcs: 'NPCs',
     npcsHint: 'People and creatures of quests and services, up close.',
-    // A switch under NPCs, greyed out when that is off: those people and creatures breathe and shift their weight, instead of standing frozen.
+    // A switch under NPCs, greyed out when that is off and the player's own character is not shown either: those people and creatures breathe and shift their weight, instead of standing frozen.
     npcsMove: 'Animated NPCs',
-    npcsMoveHint: 'They move as in the game. While one is in view, the 3D view works a little more.',
+    npcsMoveHint: 'They move as in the game, and your character with them. While one is in view, the 3D view works a little more.',
     // A switch: near the camera the ground of the 3D view is drawn with the game's own ground textures, not the blurred picture of the map.
     ground: 'Ground texture up close',
     groundHint: "Up close the ground is drawn with the game's own textures, so it stays sharp.",

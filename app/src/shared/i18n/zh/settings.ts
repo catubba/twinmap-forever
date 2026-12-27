@@ -87,6 +87,14 @@ export default {
     default: '默认',
   },
 
+  you: {
+    label: '3D视图中的你',
+    arrow: '箭头',
+    both: '箭头和角色',
+    character: '角色',
+    hint: '近处显示你的角色，穿着当前的装备。距离较远或角色尚在生成时，显示箭头。',
+  },
+
   face: {
     title: '你角色的面部',
     get: '向Blizzard获取',
@@ -150,7 +158,7 @@ export default {
     npcs: 'NPC',
     npcsHint: '近处显示任务和服务相关的人物与生物。',
     npcsMove: 'NPC动画',
-    npcsMoveHint: '像游戏中一样活动。视野中有NPC时，3D视图的负担会略微增加。',
+    npcsMoveHint: '像游戏中一样活动，你的角色也是如此。视野中有他们时，3D视图的负担会略微增加。',
     ground: '近处地面纹理',
     groundHint: '近处的地面使用游戏自身的纹理绘制，保持清晰。',
     daynight: '昼夜',
