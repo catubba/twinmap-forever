@@ -29,6 +29,18 @@ test('uses Retina pixels for the standard title bar and a verified strip for cus
   expect(contentTop(frame, (y) => y === 0 ? strip : blank)).toEqual({ top: 0, confirmed: true })
 })
 
+test('fullscreen under the notch of a MacBook that shows its screen scaled: the strip is found on the first row, stretched as it is', () => {
+  // A MacBook Air of 2022 as it comes: a panel 2560 pixels wide, a desktop of 2940. The window starts under the notch, so it
+  // is not as high as the screen, and the title bar told is one it does not have.
+  const drawn = 2560, wide = 2940, cells = fixtures.narrow[0]!.padEnd(drawn, '0'), strip = Buffer.alloc(wide * 4)
+  for (let x = 0; x < wide; x++) {
+    const v = Number(cells[Math.min(drawn - 1, Math.floor(((x + 0.5) * drawn) / wide))])
+    strip.set([v & 1 ? 50 : 0, v & 2 ? 50 : 0, v & 4 ? 50 : 0, 255], x * 4)
+  }
+  const picture = Buffer.from(Array.from({ length: wide * 4 }, (_, i) => (i * 37) % 256))
+  expect(contentTop({ height: 1848, scale: 2, titleBar: 28 }, (y) => (y === 0 ? strip : picture))).toEqual({ top: 0, confirmed: true })
+})
+
 test('rectangles are measured from the content origin and stop at the physical edges', () => {
   const frame = { width: 800, height: 300, top: 56 }
   expect(inContent(frame, 0, 0, 800, 244)).toBe(true)

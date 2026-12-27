@@ -8,6 +8,7 @@ import L from 'leaflet'
 import { YARDS_PER_UNIT } from '../../shared/geo'
 import type { Arrow3d } from './arrow3d'
 import { COLOURS } from './look'
+import { noted, sameNoted } from './noted'
 import type { Terrain } from './terrain3d'
 
 type Spot = { x: number; y: number; shows: number; away: number }
@@ -151,6 +152,7 @@ export class Pins3d {
   private sorted: Sorted | null = null
   private stale = true
   private drawnAt = 0
+  private said: unknown[] | null = null // what is on the canvas, as noted; null where that is not known
   private painted: { layer: L.CircleMarker; x: number; y: number; r: number }[] = []
   private lines = new Map<string, Spot[]>() // the points of the lines of this frame
   private down: { x: number; y: number } | null = null
@@ -178,6 +180,7 @@ export class Pins3d {
     this.tip.style.cssText = 'left:0;top:0;z-index:200000;visibility:hidden'
     host.append(this.canvas, this.tip)
     map.on('layeradd layerremove', this.relisted)
+    this.canvas.addEventListener('contextrestored', () => (this.said = null)) // the card was lost: the canvas is blank
     // The arrow is a body in the scene, under this layer: a hole is kept in the layer where it is, so that no pin and no line
     // lies over it, as none does on the 2D map.
     // ponytail: the hole is round and cuts whatever is there, a tooltip too. A second scene drawn over this layer if a cut pin ever looks wrong.
@@ -217,7 +220,9 @@ export class Pins3d {
 
   /**
    * At every frame of the view. The arrow is told where it is; the rest is painted again only when the view was drawn
-   * again (moved), a pin came, went or moved, or now and then: a still view does not work. True when it was.
+   * again (moved), a pin came, went or moved, or now and then: a still view does not work. True when it was looked at.
+   * Now and then the canvas is touched only where what would be on it changed: touched with the same, the card shows the
+   * whole page again, four times a second (noted.ts).
    */
   frame(moved: boolean): boolean {
     if (this.map.hasLayer(this.arrow)) {
@@ -225,11 +230,18 @@ export class Pins3d {
       this.body.set(ll.lng * YARDS_PER_UNIT, -ll.lat * YARDS_PER_UNIT, this.heading(), this.arrow.options.opacity ?? 1, this.floor())
     } else this.body.hide()
     if (!moved && !this.stale && performance.now() - this.drawnAt < AGAIN_MS && !this.sorted?.markers.some((m) => this.copies.get(m)?.at !== m.getLatLng() || this.copies.get(m)?.from !== m.getElement())) return false
-    this.draw()
+    const ctx = this.canvas.getContext('2d')!
+    if (!moved && !this.stale) {
+      const said: unknown[] = []
+      this.draw(noted(ctx, said))
+      if (sameNoted(said, this.said)) return true
+      this.said = said
+    } else this.said = null
+    this.draw(ctx)
     return true
   }
 
-  private draw(): void {
+  private draw(ctx: CanvasRenderingContext2D): void {
     this.stale = false
     this.drawnAt = performance.now()
     const { width: w, height: h } = this.terrain.size,
@@ -238,7 +250,6 @@ export class Pins3d {
       this.canvas.width = Math.round(w * ratio)
       this.canvas.height = Math.round(h * ratio)
     }
-    const ctx = this.canvas.getContext('2d')!
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     ctx.clearRect(0, 0, w, h)
     this.painted = []
@@ -296,6 +307,7 @@ export class Pins3d {
   /** Nothing over the view: it is off. */
   clear(): void {
     this.stale = true
+    this.said = null
     for (const c of this.copies.values()) c.copy.remove()
     this.copies.clear()
     this.untip()

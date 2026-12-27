@@ -257,6 +257,16 @@ test('a strip stretched to fill a wider monitor reads as the one the game drew, 
   expect(readStrip(Uint8Array.from({ length: 2560 * 4 }, (_, i) => (i * 37) % 256))).toEqual({ reading: { kind: 'none' } })
 })
 
+test('a strip drawn at the size of a MacBook panel reads on the bigger picture macOS keeps for it', () => {
+  const s = strips.session[0]!, usual = decodeRow(pixels(s))
+  // The 16 inch MacBook Pro of 2019: 3072 pixels wide, and 3584 in the size macOS shows it at from the start.
+  for (const [cells, wide] of [[3072, 3584], [3072, 4096], [2880, 3360]] as const) {
+    const row = new Uint8Array(cells * 4).fill(50)
+    row.set(pixels(s, 101, 0))
+    expect(readStrip(stretched(row, wide)), `${cells} on ${wide}`).toEqual({ reading: usual, drew: cells })
+  }
+})
+
 test('a stretched strip in negative still reads; an even row and one of a scene are no strip at any width', () => {
   const row = pixels(strips.session[0]!, 101, 0), negative = row.map((v, i) => (i % 4 === 3 ? 0 : 101 - v))
   const read = readStrip(stretched(negative, 2560))

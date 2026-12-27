@@ -187,10 +187,13 @@ export function watchCover(): (reading: Reading) => number | null {
 // strip it drew, one cell a pixel, comes out wider, each cell blended with its neighbours. The
 // window keeps the size of the monitor, so nothing but the row itself tells how wide the game
 // drew. These are the widths a game is set to, and the heights for a strip down a side, tried in
-// turn when the row as it is holds no strip.
+// turn when the row as it is holds no strip. A Mac does the same on its own: a MacBook shows its screen
+// at a size of its choice (3584 by 2240 on a panel of 3072 by 1920), so the sizes of its panels and of its desktops count too.
+const MAC = [6016, 5120, 4480, 4096, 3584, 3456, 3360, 3072, 3024, 2940, 2688, 2304, 1792, 1728, 1710, 1536, 1512, 1470, 1344]
+const MAC_HEIGHTS = [3384, 2880, 2520, 2304, 2240, 2234, 2100, 1964, 1920, 1912, 1864, 1800, 1680, 1664, 1440, 1120, 1117, 1107, 982, 956, 840]
 const WIDTHS = [3840, 3440, 3200, 2880, 2560, 2048, 1920, 1768, 1680, 1600, 1440, 1400, 1366, 1360, 1280, 1152, 1024, 800]
 const HEIGHTS = [2160, 1600, 1440, 1200, 1080, 1050, 1024, 992, 960, 900, 864, 800, 768, 720, 600]
-const LENGTHS = [...new Set([...WIDTHS, ...HEIGHTS])].sort((a, b) => b - a)
+const LENGTHS = [...new Set([...WIDTHS, ...HEIGHTS, ...MAC, ...MAC_HEIGHTS])].sort((a, b) => b - a)
 
 // The pixel of a row stretched to wide pixels that holds most of cell i of a row the game drew cells wide.
 const pixelOf = (i: number, cells: number, wide: number): number => Math.min(wide - 1, Math.round(((i + 0.5) * wide) / cells - 0.5))
