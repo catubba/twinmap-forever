@@ -32,8 +32,8 @@ local FAST, SLOWEST = 5, 60 -- milliseconds a second a build may take: one that 
 local STEP = 20             -- rows read in one frame
 local TOLD = 20             -- different problems kept of one build
 
-local FEATURES = { panel = true, feed = true, guide = true, marks = true, actions = true, notices = true }
-local v1 = { version = 1 } -- no v1.experimental: there is nothing on trial
+local FEATURES = { panel = true, feed = true, guide = true, marks = true, actions = true, notices = true, pick = true }
+local v1 = { version = 2 } -- no v1.experimental: there is nothing on trial
 
 ---------------------------------------------------------------------------
 -- Texts
@@ -314,8 +314,9 @@ local TYPES = {
   list = Shape("key!", Key, "title", Label, "rows!", Tables("rows", ROWS, ROW, true), "empty", Note),
   table = Shape("key!", Key, "title", Label, "columns!", Tables("columns", COLUMNS, Shape("title!", Label)),
     "rows!", Tables("rows", ROWS, Shape("key!", Key, "cells!", Cells, "tone", Tone), true), "empty", Note),
-  -- Buttons and boxes: a click goes back to the panel's act(key, on), the new state of a box as on.
-  actions = Shape("items!", Tables("items", ACTIONS, Shape("key!", Key, "label!", Label, "check", Yes, "on", Yes))),
+  -- Buttons and boxes: a click goes back to the panel's act(key, on), the new state of a box as on. on: a box ticked, a
+  -- button lit. pick: the buttons are one choice, drawn joined.
+  actions = Shape("pick", Yes, "items!", Tables("items", ACTIONS, Shape("key!", Key, "label!", Label, "check", Yes, "on", Yes))),
 }
 ns.ApiTypes = TYPES -- a test gives one a later version
 -- A picture of the game: the number of its file, or its path, which the game turns into that number.

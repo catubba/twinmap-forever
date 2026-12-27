@@ -352,3 +352,27 @@ test('a filter found by the app puts a still line beside the strip and says so o
   addon.run(1);
   assert.equal(shield(), 'false TOPRIGHT');
 });
+
+test('part of the strip covered: the app says how long a block may be, and everything goes out again in blocks that end before', () => {
+  const addon = enterWorld('GAME.zone = string.rep("Elwynn Forest ", 60)');
+  addon.run(10);
+  // The cells of a block: 7 bytes before its text and 2 after, in cells of 3 bits.
+  const long = (b) => Math.ceil((Buffer.byteLength([b.section, b.version, b.part, b.total, b.text].join('\x1f')) + 9) * 8 / 3);
+  const whole = (list) => data({ text: list.map((b) => b.text).join('') }).zone;
+  const before = blocks(addon);
+  assert.ok(before.some((b) => long(b) > 700));
+
+  addon.lua('local ns = ...; ns.receivers.cells(700, "cells")');
+  addon.run(5);
+  const short = blocks(addon).slice(before.length);
+  assert.ok(short.length > before.length && short.every((b) => long(b) <= 700), 'a block is longer than the app asked');
+  assert.equal(whole(short), whole(before));
+
+  // The same told again changes nothing; taken away (nil), a block takes the whole edge again.
+  addon.lua('local ns = ...; ns.receivers.cells(700, "cells", true)');
+  addon.run(3);
+  assert.equal(blocks(addon).length, before.length + short.length);
+  addon.lua('local ns = ...; ns.receivers.cells(nil, "cells")');
+  addon.run(5);
+  assert.equal(blocks(addon).slice(before.length + short.length).length, before.length);
+});

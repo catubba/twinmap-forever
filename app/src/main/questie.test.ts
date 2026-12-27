@@ -9,7 +9,9 @@ import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-f
 import { sentKeys } from './keys'
 import type { GameMap } from '../shared/maps'
 import { CATCHES, POOL_GROUPS, POOLS } from '../shared/fishing'
-import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps, type Questie } from './questie'
+import { GATHER_PLACES } from '../shared/gather-places'
+import { resourceOf, type FixedPin } from '../shared/services'
+import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, morePlaces, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps, type Questie } from './questie'
 
 // Writes a value the way QuestieDB does: CBOR, then base64. Only what these tests need.
 function enc(v: unknown): Buffer {
@@ -196,8 +198,8 @@ test('who offers a service is pinned where they stand, and so are ore and herbs'
     `## X-Item-60-S: ${b64({ [ITEM.name]: 'Copper Shortsword' })}`,
     `## X-Item-60-${ITEM.vendors}: ${b64([105])}`,
   ]))!
-  // A vendor or a trainer carries its number for its panel, and a vendor what it sells. Fishing has its own test.
-  expect(fixedPins(db).filter((p) => !p.layers.includes('fishing'))).toEqual([
+  // A vendor or a trainer carries its number for its panel, and a vendor what it sells. Fishing and the new zones have their own tests.
+  expect(fixedPins(db).filter((p) => !p.layers.includes('fishing') && (p.area === 12 || p.area === 40))).toEqual([
     // Miller Odo sells (flags 4) in the two zones he stands in; the place inside an instance is left out.
     { area: 12, x: 42.5, y: 65.25, name: 'Miller Odo', layers: ['vendors'], side: 'A', who: 101, npc: 101 },
     { area: 40, x: 10, y: 20, name: 'Miller Odo', layers: ['vendors'], side: 'A', who: 101, npc: 101 },
@@ -246,6 +248,28 @@ test('fishing pools and catches are pinned from GatherLite, named by QuestieDB w
   expect(pools.find((p) => p.kind === 'firefin')!.name).toBe('Firefin Snapper School')
 })
 
+test('ore and herbs of the new zones that QuestieDB lacks are pinned beside those it has, none twice', () => {
+  const table = [[1735, 'Iron Deposit', 40, 10, 10, 20, 20, 30, 30], [2046, 'Goldthorn', 40, 10, 10], [1, 'Mill Sack', 40, 5, 5]] as const
+  const has: FixedPin[] = [
+    { area: 40, x: 10.2, y: 10.1, name: 'Eisenvorkommen', layers: ['ore'], kind: 'iron', need: 125 },
+    { area: 40, x: 20.3, y: 20, name: 'Goldader', layers: ['ore'], kind: 'gold', need: 155 },
+    { area: 12, x: 30, y: 30, name: 'Eisenvorkommen', layers: ['ore'], kind: 'iron', need: 125 },
+  ]
+  expect(morePlaces(has, (id, english) => (id === 1735 ? 'Eisenvorkommen' : english), table)).toEqual([
+    // The first place is QuestieDB's own; the second is that of its gold vein, to be one pin with it.
+    { area: 40, x: 20.3, y: 20, name: 'Eisenvorkommen', layers: ['ore'], kind: 'iron', need: 125 },
+    { area: 40, x: 30, y: 30, name: 'Eisenvorkommen', layers: ['ore'], kind: 'iron', need: 125 },
+    { area: 40, x: 10, y: 10, name: 'Goldthorn', layers: ['herbs'], kind: 'Goldthorn', need: 170 },
+  ])
+})
+
+test('the table of the new zones holds only ore and herbs the map knows, in Riverglades too', () => {
+  const pins = morePlaces([], (_, english) => english)
+  expect(GATHER_PLACES.every(([, english, , ...at]) => resourceOf(english)?.kind && at.length % 2 === 0 && at.every((v) => v >= 0 && v <= 100))).toBe(true)
+  expect([...new Set(pins.map((p) => p.area))].sort()).toEqual([16591, 16593, 16651, 616])
+  for (const layer of ['ore', 'herbs']) expect(pins.filter((p) => p.area === 16591 && p.layers[0] === layer).length).toBeGreaterThan(100)
+})
+
 test('with the game in another language, ore and herbs are still told by their English names and shown by the translated ones', () => {
   const zipped = (v: unknown): string => deflateSync(enc(v)).toString('base64')
   const db = openQuestie(
@@ -260,7 +284,7 @@ test('with the game in another language, ore and herbs are still told by their E
     ]),
     'frFR',
   )!
-  expect(fixedPins(db).filter((p) => p.layers[0] === 'ore' || p.layers[0] === 'herbs')).toEqual([
+  expect(fixedPins(db).filter((p) => (p.layers[0] === 'ore' || p.layers[0] === 'herbs') && (p.area === 12 || p.area === 40))).toEqual([
     { area: 12, x: 30, y: 30, name: 'Filon de cuivre', layers: ['ore'], kind: 'copper', need: 1 },
     { area: 40, x: 70, y: 70, name: 'Pacifique', layers: ['herbs'], kind: 'Peacebloom', need: 1 },
   ])
@@ -408,7 +432,7 @@ test('a place in zone 1 is read in zone 1, though QuestieDB writes its zones as 
   expect(db.places('Object', 910)).toEqual({ 1: [[60, 61]] })
   expect(db.zoneIndex.Npc.get('1')).toEqual([110, 111, 112])
   expect(db.zoneIndex.Npc.has('0')).toBe(false)
-  expect(fixedPins(db).filter((p) => p.name === 'Innkeeper Belm' || p.name === 'Copper Vein').map((p) => p.area)).toEqual([1, 1])
+  expect(fixedPins(db).filter((p) => p.area < 100 && (p.name === 'Innkeeper Belm' || p.name === 'Copper Vein')).map((p) => p.area)).toEqual([1, 1])
   expect(shownFromLog(db, [{ id: 10, done: false, objectives: [] }]).icons.objective).toEqual([{ quest: 10, area: 1, x: 70, y: 71, kind: 'event' }])
 })
 

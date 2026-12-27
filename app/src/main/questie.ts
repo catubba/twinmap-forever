@@ -10,6 +10,7 @@ import { wowheadOf } from '../shared/wowhead'
 import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
 import { dropperFor, MANY, type BossDrops } from '../shared/loot'
+import { GATHER_PLACES } from '../shared/gather-places'
 import { goodsOf, resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
 import { t, type Key } from '../shared/i18n'
 import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
@@ -400,13 +401,17 @@ function servicesOfNpc(id: number, flags: unknown, seen: typeof NPC_SELLS = NPC_
 
 /**
  * The pins that are there whatever the character does: every NPC with a service to offer, on each
- * place it stands, every vein of ore and every herb, and where fish are caught and pools may appear (fishing.ts),
+ * place it stands, every vein of ore and every herb (with those of the new zones it lacks), and where fish are caught and pools may appear (fishing.ts),
  * named in the game's language by QuestieDB.
  */
 export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): FixedPin[] {
   const pins: FixedPin[] = []
   const add = (kind: 'Npc' | 'Object', id: number, pin: Omit<FixedPin, 'area' | 'x' | 'y'>): void => {
     for (const [area, spots] of Object.entries(db.places(kind, id))) for (const [x, y] of spots) pins.push({ area: +area, x, y, ...pin })
+  }
+  const named = (kind: 'Object' | 'Item', id: number, english: string): string => {
+    const name = db.get(kind, id, kind === 'Object' ? OBJECT.name : ITEM.name)
+    return typeof name === 'string' && name ? name : english
   }
   const sold = shops(db, seen)
   for (const id of db.ids.Npc) {
@@ -427,13 +432,9 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     // Told by the English name, shown in the game's language.
     const english = db.get('Object', id, OBJECT.name, true), found = typeof english === 'string' ? resourceOf(english) : null
     if (!found) continue
-    const name = db.get('Object', id, OBJECT.name)
-    add('Object', id, { name: typeof name === 'string' ? name : (english as string), layers: [found.layer], ...(found.kind && { kind: found.kind, need: found.need }) })
+    add('Object', id, { name: named('Object', id, english as string), layers: [found.layer], ...(found.kind && { kind: found.kind, need: found.need }) })
   }
-  const named = (kind: 'Object' | 'Item', id: number, english: string): string => {
-    const name = db.get(kind, id, kind === 'Object' ? OBJECT.name : ITEM.name)
-    return typeof name === 'string' && name ? name : english
-  }
+  pins.push(...morePlaces(pins, (id, english) => named('Object', id, english)))
   const poolName = Object.fromEntries(Object.entries(POOL_GROUPS).map(([group, { objects }]) => [group, named('Object', objects[0], POOL_ENGLISH[group as PoolGroup])]))
   // Wreckage and debris come first in the table: a school at the same place is drawn over them.
   for (const [group, area, x, y] of POOLS) pins.push({ area, x, y, name: poolName[group]!, layers: ['fishing'], kind: group })
@@ -444,6 +445,29 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     pins.push({ area: area!, x: x!, y: y!, name: caught.map(([, name]) => name).join(', '), layers: ['fishing'], caught })
   }
   return pins
+}
+
+const SAME_NODE = 0.5 // percent of the zone: a place this near one QuestieDB has is that one
+
+/**
+ * The ore and herbs of the zones new in Forever that QuestieDB does not have (gather-places.ts), beside those it has
+ * (pins): a place near one of the same kind is that one, and an ore near another takes its place, as ores share one.
+ */
+export function morePlaces(pins: FixedPin[], named: (object: number, english: string) => string, table: typeof GATHER_PLACES = GATHER_PLACES): FixedPin[] {
+  const out: FixedPin[] = []
+  for (const [object, english, area, ...at] of table) {
+    const found = resourceOf(english)
+    if (!found) continue
+    const { layer, kind, need } = found, name = named(object, english)
+    const there = pins.filter((p) => p.area === area && p.layers[0] === layer)
+    for (let i = 0; i + 1 < at.length; i += 2) {
+      const x = at[i]!, y = at[i + 1]!, near = there.filter((p) => Math.hypot(p.x - x, p.y - y) <= SAME_NODE)
+      if (near.some((p) => p.kind === kind)) continue
+      const place = (layer === 'ore' && near[0]) || { x, y }
+      out.push({ area, x: place.x, y: place.y, name, layers: [layer], ...(kind && { kind, need }) })
+    }
+  }
+  return out
 }
 
 /** The English names of the pools, where the player's QuestieDB has none. */
