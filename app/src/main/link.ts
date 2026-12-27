@@ -2,7 +2,7 @@
 // keeps the character's state up to date.
 import { createGame, type GameState } from '../shared/game'
 import { LOST_AFTER, type LinkSnapshot } from '../shared/link'
-import { decodeRow, readStrip, rowLooks, sharpened, startHidden, stretchAfter } from '../shared/strip'
+import { decodeRow, readStrip, rowLooks, sharpened, startHidden, stretchAfter, watchCover, type Reading } from '../shared/strip'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { worldOfYards } from '../shared/inside'
@@ -94,6 +94,8 @@ export function startLink(
   far: () => boolean = () => true,
   // A filter on the game's picture spoils the strip: told once in a run of the app, with the edge.
   filterFound: (edge: Edge) => void = () => {},
+  // Something covers part of the strip: the cells a block may take to end before it.
+  coverFound: (cells: number) => void = () => {},
 ): { snapshot: () => LinkSnapshot; strip: () => string | null; inside: () => ReturnType<ReturnType<typeof startInside>['report']>; cut: (x: number, y: number, width: number, height: number) => ReturnType<typeof readRect>; pause: (on: boolean) => void; stop: () => void } {
   const game = createGame(automaticUpdates)
   // Inside a dungeon the game tells addons no place: there, and only there, it is found from the minimap on the screen.
@@ -102,6 +104,12 @@ export function startLink(
   // A place told again as it was keeps the moment it was first told.
   const held = (place: Inside | null, now: number): (Inside & { at: number }) | null =>
     place && (found && found.u === place.u && found.v === place.v && found.facing === place.facing && found.level === place.level && found.open === place.open && found.z === place.z ? found : { ...place, at: now })
+  const cover = watchCover()
+  const take = (reading: Reading, now: number): void => {
+    game.feed(reading, now)
+    const cells = cover(reading)
+    if (cells !== null) coverFound(cells)
+  }
   const startedAt = Date.now(), cpuAtStart = process.cpuUsage()
   let hwnd: WindowHandle | null = null
   let status: LinkSnapshot['game'] = 'closed'
@@ -179,7 +187,7 @@ export function startLink(
       status = 'open'
       if (!row) return READ_EVERY
       reads++
-      game.feed(decodeRow(row), now)
+      take(decodeRow(row), now)
       // In a trial the minimap is cut from the window TWINMAP_WINDOW names by its title, as the portrait is.
       const stand = process.env.TWINMAP_WINDOW ? findWindow(process.env.TWINMAP_WINDOW) : null
       if (stand !== null) lookInside(stand, now)
@@ -243,7 +251,7 @@ export function startLink(
     if (reading.kind === 'block') blockAt = now
     if (reading.kind !== 'none') edgeSeenAt = now
     else if (edge === 'top' && startHidden(row)) hiddenAt = now
-    game.feed(reading, now)
+    take(reading, now)
     stretch = stretchAfter(stretch, row, read.drew)
     lookInside(hwnd, now)
   }

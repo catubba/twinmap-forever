@@ -485,7 +485,21 @@ function createWindow(): void {
         record.say('filter: not told, the way to the addon is not ready')
       }
     },
+    // The addon cuts what it says in shorter blocks, which end before what covers the strip (Strip.lua).
+    (cells) => {
+      record.say(`cover: part of the strip is covered, the addon is asked for blocks of ${cells} cells at most`)
+      blockCells = cells
+      if (!gameFolder || !addonHearsFonts(gameFolder)) return
+      try {
+        send(addonsFolder(gameFolder), { cells }, true)
+      } catch {
+        // the way to the addon is not ready: the start send tells it
+      }
+    },
   )
+  // How many cells of the strip a block may take, false for the whole edge: found again at each run of the app, since what
+  // covered the strip may be gone.
+  let blockCells: number | false = false
   // The Pause button: the app stops reading the strip and asks the addon to stop drawing it, for this run
   // of the app and that session of the game's interface alone. The part "pause" is a number new at every
   // ask, so that an ask after a /reload is news; false takes it back. Never kept: the app starts unpaused.
@@ -1094,7 +1108,7 @@ function createWindow(): void {
     channel = installChannel(addons, !fonts)
       // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay. So are the panels of
       // other addons it had open.
-      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false } : {}) }, addonHearsFonts(gameFolder!)))
+      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false, cells: blockCells } : {}) }, addonHearsFonts(gameFolder!)))
       .then(() => (ext.again(), (extWay = true)))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
       // A font that something else had open just then (the game, an antivirus): all of it again at the next look, or the panels
