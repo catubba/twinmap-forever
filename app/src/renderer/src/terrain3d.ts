@@ -957,7 +957,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     if (this.ground.step(this.camera.position, this.controls.target.y)) this.dirty = true
     this.askStands()
     this.inside?.hidePictures(this.buildings.under)
-    const drew = this.dirty
+    const drew = this.dirty, moved = this.npcs.move(this.camera, now, drew)
     if (this.dirty) {
       this.dirty = false
       this.choose()
@@ -965,7 +965,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
       this.drawnFrom.copy(this.camera.position)
       this.compass.render()
       this.evict()
-    }
+    } else if (moved) this.draw() // the rest of a still view stays as it is: the pins, the compass, what is on show
     this.onFrame(drew)
   }
 

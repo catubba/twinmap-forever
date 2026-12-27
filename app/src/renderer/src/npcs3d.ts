@@ -1,13 +1,16 @@
 // The NPCs of the 3D view (M36-F5): who has a pin on the map (a quest to take or to hand in, a service) stands there as in
-// the game, near the camera. Turned on and off in Settings > Graphics (graphics.svelte.ts). Each is one still model
+// the game, near the camera. Turned on and off in Settings > Graphics (graphics.svelte.ts). Each is one model
 // (main/npcs.ts), made the first time it is asked for; where it stands, how high and which way it faces: shared/npc-stand.ts.
 // The user's choices on the prototype and its preview (design/ROADMAP.md, M36-F2 and F5): twice the size of the game, for
 // it to be told from the usual height; come in between NPC_FAR and NPC_NEAR yards from the camera, the pin rising from
 // the feet to over the head meanwhile; under a roof the pin alone, as before.
+// They move as they stand (M36-F7): a view that is still is drawn MOVES apart for them, as long as one is on it.
 import * as THREE from 'three'
 import { npcsShown, npcStanding, type Standing } from '../../shared/npc-stand'
 import { MIDDLE_YARDS } from '../../shared/inside'
+import { frameAt } from '../../shared/props'
 import { Models, type Model3d } from './models3d'
+import { still } from './motion'
 
 /** How many times the size of the game. */
 const SIZE = 2
@@ -20,6 +23,10 @@ const COMES = 300
 const LOOK_AGAIN = 500
 /** Yards under the ground from which one is in a city or a cave inside it, not in a dip of the ground. */
 const SUNK = 6
+/** Milliseconds after which a view that is otherwise still is drawn again for those that move: 15 times a second, a little less for the screen to be ready. */
+const MOVES = 1000 / 15 - 4
+/** Milliseconds one goes on at most from a frame to the next: after a pause it takes up from where it was. */
+const GOES_ON = 200
 
 /** An NPC with a pin: who, and where the pin is in the view's yards. */
 export interface Pinned {
@@ -40,6 +47,8 @@ interface Person extends Pinned {
   /** When its model came, and how much of it shows: 0 not at all. */
   came: number
   shown: number
+  /** How far it is in how it stands, in milliseconds: each from a moment of its own, or a row of guards would breathe as one. */
+  moment: number
 }
 
 const keyOf = (x: number, z: number): string => `${Math.round(x)} ${Math.round(z)}`
@@ -61,6 +70,8 @@ export class Npcs {
   private loading = 0
   private from = new THREE.Vector3(Infinity, 0, 0)
   private looked = 0
+  private moved = 0
+  moves = MOVES // changed by the trials (design/npc-models/idle-trial.js)
   private again = false // chosen again though the camera is still: the list changed, a model came, one is coming in
 
   constructor(
@@ -97,7 +108,7 @@ export class Npcs {
         continue
       }
       const as = npcStanding(who, this.world!, MIDDLE_YARDS - z, MIDDLE_YARDS - x)
-      if (as && !as.roof) now.set(key, { who, x, z, as, state: 'waiting', y: 0, sunk: false, came: 0, shown: 0 })
+      if (as && !as.roof) now.set(key, { who, x, z, as, state: 'waiting', y: 0, sunk: false, came: 0, shown: 0, moment: who * 977 })
     }
     for (const [key, p] of this.people) if (now.get(key) !== p) this.leave(p)
     this.people = now
@@ -148,6 +159,31 @@ export class Npcs {
     return changed
   }
 
+  /**
+   * After step(), at each frame: those on the view move on, all of them: they cost the card the same moving or still.
+   * drawn: whether the view is drawn at this frame anyway; one that is still waits for MOVES. True when somebody on the
+   * view moved, so that it must be drawn; never for a player who asked for less motion. The camera's matrices are up to date.
+   */
+  move(camera: THREE.Camera, now: number, drawn: boolean): boolean {
+    if ((!drawn && now - this.moved < this.moves) || still()) return false
+    const on = Math.min(now - this.moved, GOES_ON), view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    this.moved = now
+    let any = false
+    for (const p of this.people.values()) {
+      const m = p.shown ? p.model : undefined
+      if (!m?.bones || !view.intersectsSphere(m.meshes[0]!.boundingSphere!)) continue
+      p.moment += on
+      this.pose(p)
+      any = true
+    }
+    return any
+  }
+
+  private pose(p: Person): void {
+    const { bones, head } = p.model!
+    bones?.uPose.value.fromArray(frameAt(head.moves![0]!, p.moment))
+  }
+
   private load(p: Person): void {
     if (this.loading >= LOADING) return void (this.again = true)
     p.state = 'loading'
@@ -165,6 +201,7 @@ export class Npcs {
         p.own = model.meshes.map((m) => (m.material as THREE.Material).opacity)
         p.state = 'in'
         p.came = performance.now()
+        this.pose(p)
         for (const mesh of model.meshes) {
           mesh.count = 1
           mesh.visible = false
