@@ -261,6 +261,8 @@
         {#if !demo}
           <label class="choice"><input type="checkbox" class="check" checked={graphics.npcs} onchange={(e) => setGraphics({ npcs: e.currentTarget.checked })} />{t('settings.graphics.npcs')}{@render cost(COSTS.npcs)}</label>
           <p class="hint">{t('settings.graphics.npcsHint')}</p>
+          <label class="choice under"><input type="checkbox" class="check" checked={graphics.npcsMove} disabled={!graphics.npcs} onchange={(e) => setGraphics({ npcsMove: e.currentTarget.checked })} />{t('settings.graphics.npcsMove')}</label>
+          <p class="hint under">{t('settings.graphics.npcsMoveHint')}</p>
         {/if}
         <label class="choice"><input type="checkbox" class="check" checked={graphics.ground} onchange={(e) => setGraphics({ ground: e.currentTarget.checked })} />{t('settings.graphics.ground')}{@render cost(COSTS.ground)}</label>
         <p class="hint">{t('settings.graphics.groundHint')}</p>
@@ -670,6 +672,10 @@
     margin: 0;
     font: var(--t-small);
     color: var(--text-dim);
+  }
+  /* A switch that hangs on the one over it, in line with its words. */
+  .under {
+    margin-left: 26px;
   }
   .link {
     padding: 0;

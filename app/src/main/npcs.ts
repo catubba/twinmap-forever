@@ -7,9 +7,10 @@
 // clothes are painted on one picture, made for that look; hair, eyes, jewels and the cloak have their own. The helm, the
 // shoulders and what is held are models of their own, hung on the bones.
 //
-// What is kept: the NPC at rest, its points put once and for all where the first moment of its standing animation has
-// them, as one still model in the same file as a tree (props.ts, PropHead), its feet at the origin, facing north. Its
-// flames and glows (particles) are left out.
+// What is kept: the NPC as one model in the same file as a tree (props.ts, PropHead), its feet at the origin, facing
+// north, with its bones and where they are through its standing animation, FRAMES times a second (M36-F7): the graphics
+// card puts the points where they go. Of the ways a model has to stand, the first: the game goes to another now and
+// then (a yawn, a look round). Its flames and glows (particles) are left out.
 //   buildings/npcs/<format>/<look>-<right>-<left>.bin    an NPC, deflated; .none where there is nothing to draw
 //   buildings/tex/                                      its pictures, shared with the buildings (buildings.ts)
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
@@ -19,11 +20,11 @@ import { NPC_LOOKS } from '../shared/npc-looks'
 import type { Row, Table } from '../shared/wdc5'
 import { BUILDINGS_FOLDER, textureKeeper, type Texture } from './buildings'
 import type { ClientFiles } from './client-files'
-import { chunks, inBuilding, mul, packed, piecesOf, type M, type MadePiece } from './props'
+import { chunks, inBuilding, mul, ONE, packed, piecesOf, type M, type MadePiece } from './props'
 import { keep } from './tiles'
 
 /** Another number when the models are made otherwise: those of the others are thrown away. */
-const FORMAT = 1
+const FORMAT = 2 // 1 was one still model, its points already where its bones put them
 const folderOf = (base: string): string => join(base, BUILDINGS_FOLDER, 'npcs')
 
 /** Where the model of an NPC is kept, by its number; null for one whose look nobody knows. */
@@ -97,7 +98,8 @@ export function lookTables(read: (file: number) => Table | null) {
 // Where the hooks of a model are, by the number the game gives them.
 const HOOK = { forearm: 0, right: 1, left: 2, rightShoulder: 5, leftShoulder: 6, head: 11 }
 const STANDING = 0, FIST = 15 // two animations: at rest, and the fingers closed on what is held
-const ONE: M = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+/** How many times a second it is kept where the bones are: between them the view goes straight from one to the next. */
+const FRAMES = 15
 const shift = (x: number, y: number, z: number): M => [1, 0, 0, 0, 1, 0, 0, 0, 1, x, y, z]
 
 function chunksOf(b: Buffer): Record<string, Buffer | undefined> {
@@ -106,17 +108,17 @@ function chunksOf(b: Buffer): Record<string, Buffer | undefined> {
   return out
 }
 
-/** The bones of a model at rest and its hooks: in the model's own file, or in a file of bones (.skel) it names, or in that one's parent. */
-function skeleton(f: Buffer, read: (id: number) => Buffer | null, holds: [right: boolean, left: boolean]): { bones: M[]; hook: (id: number) => M | null } | null {
+/** The bones of a model through its standing animation, frame by frame, and its hooks, each on a bone: in the model's own file, or in a file of bones (.skel) it names, or in that one's parent. */
+function skeleton(f: Buffer, read: (id: number) => Buffer | null, holds: [right: boolean, left: boolean]): { ms: number; frames: M[][]; hook: (id: number) => { bone: number; at: M } | null } | null {
   const model = chunksOf(f), md = model.MD21
   if (!md) return null
-  let bones = md, moves = md, hooks = md, atBones = 44, atMoves = 28, atHooks = 240
+  let bones = md, moves = md, hooks = md, atBones = 44, atMoves = 28, atLoops = 20, atHooks = 240
   if (model.SKID) {
     const own = read(model.SKID.readUInt32LE(0)), first = own && chunksOf(own), up = first?.SKPD?.readUInt32LE(8), parent = up ? read(up) : null
     const s = parent ? chunksOf(parent) : first
     if (!s?.SKB1 || !s.SKS1) return null
     ;((bones = s.SKB1), (moves = s.SKS1), (hooks = s.SKA1 ?? Buffer.alloc(8)))
-    ;((atBones = 0), (atMoves = 8), (atHooks = 0))
+    ;((atBones = 0), (atMoves = 8), (atLoops = 0), (atHooks = 0))
   }
   const sequences = moves.readUInt32LE(atMoves), os = moves.readUInt32LE(atMoves + 4)
   const sequence = (id: number): number => {
@@ -124,36 +126,68 @@ function skeleton(f: Buffer, read: (id: number) => Buffer | null, holds: [right:
     return -1
   }
   const standing = sequence(STANDING), fist = sequence(FIST)
-  // Where the first key of a track is, in an animation; null for none, and for one in a file of its own (.anim: no look has its rest there).
-  const first = (track: number, move: number, size: number): number | null => {
-    const always = bones.readUInt16LE(track + 2) !== 0xffff, k = always ? 0 : move
-    if (k < 0 || k >= bones.readUInt32LE(track + 12) || (!always && !(moves.readUInt32LE(os + k * 64 + 12) & 0x20))) return null
-    const list = bones.readUInt32LE(track + 16) + k * 8, at = bones.readUInt32LE(list + 4)
-    return bones.readUInt32LE(list) && at + size <= bones.length ? at : null
+  const ms = standing < 0 ? 0 : moves.readUInt32LE(os + standing * 64 + 4), loops = moves.readUInt32LE(atLoops + 4)
+  // How far a track is in its keys at a moment of the standing animation: the key before, the one after, how far on; null
+  // for no keys, and for those in a file of their own (.anim: no look has its rest there), which leave the bone still.
+  const keys = (track: number, move: number, now: number, size: number): [before: number, after: number, on: number] | null => {
+    const loop = bones.readUInt16LE(track + 2), k = loop === 0xffff ? move : 0
+    if (k < 0 || k >= bones.readUInt32LE(track + 12) || (loop === 0xffff && !(moves.readUInt32LE(os + k * 64 + 12) & 0x20))) return null
+    const times = bones.readUInt32LE(track + 8) + k * 8, list = bones.readUInt32LE(track + 16) + k * 8, count = bones.readUInt32LE(list), at = bones.readUInt32LE(list + 4)
+    if (!count || at + count * size > bones.length) return null
+    if (loop !== 0xffff) {
+      // One that goes round by itself (a flame, a tail) goes round a whole number of times, or the end would not meet
+      // the start. The very long ones (the faces of people, 20 minutes) and the shortest (two keys, the same) stay still.
+      const long = moves.readUInt32LE(loops + loop * 4), times = Math.round(ms / long)
+      now = long < 100 || !times ? 0 : ((now * times) / ms % 1) * long
+    }
+    const when = (i: number): number => bones.readUInt32LE(bones.readUInt32LE(times + 4) + i * 4)
+    let i = 0
+    if (count > 1 && count === bones.readUInt32LE(times)) while (i + 1 < count && when(i + 1) <= now) i++
+    const next = Math.min(i + 1, count - 1), from = next > i ? when(i) : 0
+    const on = next > i && now > from && bones.readUInt16LE(track) ? (now - from) / (when(next) - from) : 0
+    return [at + i * size, at + next * size, on]
   }
-  const f32 = (at: number): number => bones.readFloatLE(at)
-  const turned = (at: number): number => {
-    const v = bones.readInt16LE(at)
-    return (v < 0 ? v + 32768 : v - 32767) / 32767
+  const between = (a: number, b: number, on: number): number => a + (b - a) * on
+  const three = (track: number, move: number, now: number): [number, number, number] | null => {
+    const k = keys(track, move, now, 12), f = (i: number): number => between(bones.readFloatLE(k![0] + i), bones.readFloatLE(k![1] + i), k![2])
+    return k && [f(0), f(4), f(8)]
   }
-  const made: M[] = [], hand: number[] = [] // of each bone, the hand whose fingers it is of: 1 right, 2 left, 0 none
-  for (let b = 0, count = bones.readUInt32LE(atBones), ob = bones.readUInt32LE(atBones + 4); b < count; b++) {
-    const o = ob + b * 88, key = bones.readInt32LE(o), up = bones.readInt16LE(o + 8), x = f32(o + 76), y = f32(o + 80), z = f32(o + 84)
-    hand[b] = key >= 8 && key <= 12 ? 1 : key >= 13 && key <= 17 ? 2 : up >= 0 ? hand[up]! : 0
-    const move = hand[b] && holds[hand[b]! - 1] && fist >= 0 ? fist : standing
-    const t = first(o + 16, move, 12), r = first(o + 36, move, 8), s = first(o + 56, move, 12)
-    let m = shift(x + (t === null ? 0 : f32(t)), y + (t === null ? 0 : f32(t + 4)), z + (t === null ? 0 : f32(t + 8)))
-    if (r !== null) m = mul(m, inBuilding(0, 0, 0, turned(r), turned(r + 2), turned(r + 4), turned(r + 6), 1))
-    if (s !== null) m = mul(m, [f32(s), 0, 0, 0, f32(s + 4), 0, 0, 0, f32(s + 8), 0, 0, 0])
-    m = mul(m, shift(-x, -y, -z))
-    made.push(up >= 0 ? mul(made[up]!, m) : m)
+  const turned = (track: number, move: number, now: number): M | null => {
+    const k = keys(track, move, now, 8)
+    if (!k) return null
+    const q = (at: number): number[] => [0, 2, 4, 6].map((i) => {
+      const v = bones.readInt16LE(at + i)
+      return (v < 0 ? v + 32768 : v - 32767) / 32767
+    })
+    const a = q(k[0])
+    if (!k[2]) return inBuilding(0, 0, 0, a[0]!, a[1]!, a[2]!, a[3]!, 1)
+    // the short way round: a turn and its opposite are the same
+    const b = q(k[1]), side = a.reduce((sum, n, i) => sum + n * b[i]!, 0) < 0 ? -1 : 1, r = a.map((n, i) => between(n, b[i]! * side, k[2])), long = Math.hypot(...r) || 1
+    return inBuilding(0, 0, 0, r[0]! / long, r[1]! / long, r[2]! / long, r[3]! / long, 1)
   }
-  const hook = (id: number): M | null => {
+  const count = bones.readUInt32LE(atBones), ob = bones.readUInt32LE(atBones + 4), hand: number[] = [] // of each bone, the hand whose fingers it is of: 1 right, 2 left, 0 none
+  const at = (now: number): M[] => {
+    const made: M[] = []
+    for (let b = 0; b < count; b++) {
+      const o = ob + b * 88, key = bones.readInt32LE(o), up = bones.readInt16LE(o + 8), x = bones.readFloatLE(o + 76), y = bones.readFloatLE(o + 80), z = bones.readFloatLE(o + 84)
+      hand[b] = key >= 8 && key <= 12 ? 1 : key >= 13 && key <= 17 ? 2 : up >= 0 ? hand[up]! : 0
+      const closed = hand[b] && holds[hand[b]! - 1] && fist >= 0, move = closed ? fist : standing, when = closed ? 0 : now
+      const t = three(o + 16, move, when), r = turned(o + 36, move, when), s = three(o + 56, move, when)
+      let m = t ? shift(x + t[0], y + t[1], z + t[2]) : shift(x, y, z)
+      if (r) m = mul(m, r)
+      if (s) m = mul(m, [s[0], 0, 0, 0, s[1], 0, 0, 0, s[2], 0, 0, 0])
+      m = mul(m, shift(-x, -y, -z))
+      made.push(up >= 0 ? mul(made[up]!, m) : m)
+    }
+    return made
+  }
+  const frames = Math.max(1, Math.round((ms * FRAMES) / 1000))
+  const hook = (id: number): { bone: number; at: M } | null => {
     for (let i = 0, count = hooks.readUInt32LE(atHooks), o = hooks.readUInt32LE(atHooks + 4); i < count; i++, o += 40)
-      if (hooks.readUInt32LE(o) === id) return mul(made[hooks.readUInt16LE(o + 4)] ?? ONE, shift(hooks.readFloatLE(o + 8), hooks.readFloatLE(o + 12), hooks.readFloatLE(o + 16)))
+      if (hooks.readUInt32LE(o) === id) return { bone: hooks.readUInt16LE(o + 4), at: shift(hooks.readFloatLE(o + 8), hooks.readFloatLE(o + 12), hooks.readFloatLE(o + 16)) }
     return null
   }
-  return { bones: made, hook }
+  return { ms: ms || 1000, frames: Array.from({ length: frames }, (_, i) => at((i * ms) / frames)), hook }
 }
 
 /**
@@ -177,7 +211,7 @@ const HEAD = 0, SHOULDERS = 1, SHIRT = 2, CHEST = 3, WAIST = 4, LEGS = 5, FEET =
 const WEARS: [place: number, number: number, group: number][] = [[SHIRT, 0, 8], [SHIRT, 1, 10], [CHEST, 0, 8], [CHEST, 1, 10], [CHEST, 2, 13], [CHEST, 3, 22], [WAIST, 0, 18], [LEGS, 0, 11], [LEGS, 1, 9], [LEGS, 2, 13], [FEET, 0, 5], [HANDS, 0, 4], [HANDS, 1, 23], [TABARD, 0, 12], [BACK, 0, 15]]
 
 /**
- * An NPC as one still model: a look, with the items held in its right and left hand. null for a look the game does not
+ * An NPC as one model that stands as in the game: a look, with the items held in its right and left hand. null for a look the game does not
  * have, or with nothing to draw. left: told of what is left out of it, for the trials.
  */
 export function makeNpc(look: number, held: [right: number, left: number], t: Looks, read: (id: number) => Buffer | null, texture: (id: number) => Texture | null, left?: (why: string) => void): { body: Buffer } | null {
@@ -224,7 +258,7 @@ export function makeNpc(look: number, held: [right: number, left: number], t: Lo
   const shown = person
     ? (id: number): boolean => id === 0 || (id < 100 ? id === parts.get(0) : id % 100 !== 0 && parts.get(Math.floor(id / 100)) === id % 100)
     : ofCreature(f, read)
-  const made = piecesOf(f, read, texture, { shown, pictures, place: whole, opacity, ...(rest && { bones: rest.bones }) }, left)
+  const made = piecesOf(f, read, texture, { shown, pictures, opacity, ...(rest ? { bones: 'own' } : { place: whole }) }, left)
 
   // what is a model of its own, hung on a hook
   const hang = (what: string, item: Row | undefined, number: number, at: number, side = -1): void => {
@@ -237,7 +271,7 @@ export function makeNpc(look: number, held: [right: number, left: number], t: Lo
     })
     const id = fits.find((id) => t.modelFor.get(id)?.[1] === people) ?? fits[0], thing = id ? read(id) : null, hook = rest?.hook(at)
     if (!thing || !hook) return left?.(`${what}: ${thing ? 'no hook' : 'no model'}`)
-    made.push(...piecesOf(thing, read, texture, { pictures: { 2: pictureOf(item.int(11, number)) }, place: mul(whole, hook), opacity }, (why) => left?.(`${what}: ${why}`)))
+    made.push(...piecesOf(thing, read, texture, { pictures: { 2: pictureOf(item.int(11, number)) }, place: hook.at, bones: hook.bone, opacity }, (why) => left?.(`${what}: ${why}`)))
   }
   hang('helm', worn.get(HEAD), 0, HOOK.head)
   hang('left shoulder', worn.get(SHOULDERS), 0, HOOK.leftShoulder, 0)
@@ -249,7 +283,8 @@ export function makeNpc(look: number, held: [right: number, left: number], t: Lo
     // a shield hangs on the forearm
     hang('held', as, 0, k === 0 ? HOOK.right : t.shields.has(item) ? HOOK.forearm : HOOK.left)
   })
-  return made.length ? { body: packed(joined(made), false).body } : null
+  if (!made.length) return null
+  return { body: packed(joined(made), false, rest ? [{ id: STANDING, ms: rest.ms, frames: rest.frames.map((bones) => bones.map((m) => mul(whole, m))) }] : []).body }
 }
 
 /** The pieces of one picture drawn one way as one piece: each is a draw of its own for the graphics card. */
@@ -263,6 +298,7 @@ function joined(pieces: MadePiece[]): MadePiece[] {
       continue
     }
     for (const v of p.data) to.data.push(v)
+    for (const v of p.skin ?? []) to.skin!.push(v)
     for (const i of p.idx) to.idx.push(i + to.piece.points)
     to.piece.points += p.piece.points
     to.piece.indices += p.piece.indices

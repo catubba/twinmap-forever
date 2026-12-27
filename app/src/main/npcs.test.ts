@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { describe, expect, it, test } from 'vitest'
-import type { PropHead } from '../shared/props'
+import { frameAt, type PropHead } from '../shared/props'
 import { readTable } from '../shared/wdc5'
 import { gameFolderFrom, openClientFiles, registryInstallPath } from './client-files'
 import { sentKeys } from './keys'
@@ -52,14 +52,25 @@ describe('a model dressed as a person', () => {
     expect(left).toEqual(['part 0: no picture of kind 1', 'part 401: no picture of kind 1'])
   })
 
-  it('goes with its bones, then to its place; a ghost shows less', () => {
-    const [body, glove] = piecesOf(file, read, texture, { pictures: { 1: 50 }, bones: [[...ones, 0, 0, 0], [...ones, 0, 0, 5]], place: [2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0], opacity: 0.5 })
-    // x east = -y of the file, y up = z, z south = -x, twice as large; the glove 5 up with its bone
-    expect(body!.data.slice(8, 11).map((n) => n + 0)).toEqual([0, 2, -2])
-    expect(glove!.data.slice(8, 11)).toEqual([-2, 12, -2])
-    expect(glove!.data.slice(3, 6).map((n) => n + 0)).toEqual([0, 1, 0]) // a normal keeps its length
+  it('goes with its bones through a move, then to its place; a ghost shows less', () => {
+    const [body, glove] = piecesOf(file, read, texture, { pictures: { 1: 50 }, bones: 'own', opacity: 0.5 }), [hung] = piecesOf(file, read, texture, { pictures: { 1: 50 }, bones: 7, place: [...ones, 0, 0, 1] })
+    expect([body!.skin!.slice(0, 8), glove!.skin!.slice(0, 8), hung!.skin!.slice(0, 8)]).toEqual([[0, 0, 0, 0, 255, 0, 0, 0], [1, 0, 0, 0, 255, 0, 0, 0], [7, 0, 0, 0, 255, 0, 0, 0]])
+    expect(hung!.data.slice(8, 11)).toEqual([-0, 2, -1]) // on its hook, a yard up
+    // twice as large; the glove 5 up with its bone, then 6
+    const twice = (up: number): number[] => [2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 2 * up], frames = [5, 6].map((up) => [twice(0), twice(up)])
+    const { head, body: made } = packed([body!, glove!], false, [{ id: 0, ms: 2000, frames }])
+    expect(head).toMatchObject({ low: 0, tall: 12, tree: false, bones: 2, moves: [{ id: 0, ms: 2000, frames: 2 }] })
     expect(body!.piece.opacity).toBe(0.5)
-    expect(packed([body!, glove!]).head).toMatchObject({ low: 0, tall: 12, tree: false })
+    // the last of the file: the second frame, the glove, its three rows, which take x east, y up, z south (12 is 6 up, twice as large)
+    expect([...new Float16Array(made.buffer.slice(made.byteOffset + made.length - 24, made.byteOffset + made.length))].map((n) => n + 0)).toEqual([2, 0, 0, 0, 0, 2, 0, 12, 0, 0, 2, 0])
+    // of each piece: 3 points of 32 bytes and their 8 of bones, 3 indices to a multiple of 4; then 2 frames of 2 bones
+    const start = 4 + Math.ceil(made.readUInt32LE(0) / 4) * 4
+    expect(made.length - start).toBe(2 * (3 * 40 + 8) + 2 * 2 * 24)
+  })
+
+  it('is between two frames of a move, which goes round', () => {
+    const move = { id: 0, ms: 2000, frames: 4 }
+    expect([0, 250, 1750, 2000, 6500].map((at) => frameAt(move, at))).toEqual([[0, 1, 0], [0, 1, 0.5], [3, 0, 0.5], [0, 1, 0], [1, 2, 0]])
   })
 })
 
@@ -92,6 +103,8 @@ test.skipIf(!game)('the real game gives a person, one whose bones are in a file 
     `)
     for (const h of heads) {
       expect(Math.abs(h.low)).toBeLessThan(0.3)
+      expect(h.moves![0]).toMatchObject({ id: 0 })
+      expect(h.moves![0]!.frames).toBeGreaterThan(20)
       for (const p of h.pieces) expect(existsSync(join(folder, 'buildings', 'tex', `${p.texture}.json`))).toBe(true)
     }
     expect(heads[3]!.pieces.every((p) => p.opacity < 0.5)).toBe(true)

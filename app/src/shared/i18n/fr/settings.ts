@@ -119,6 +119,8 @@ export default {
     objectsHint: 'Clôtures, charrettes, lanternes, tentes, braseros.',
     npcs: 'PNJ',
     npcsHint: 'Personnages et créatures des quêtes et des services, de près.',
+    npcsMove: 'PNJ animés',
+    npcsMoveHint: "Ils bougent comme dans le jeu. Tant qu'il y en a un à l'écran, la vue 3D travaille un peu plus.",
     ground: 'Texture du sol de près',
     groundHint: 'De près, le sol est dessiné avec les textures du jeu et reste net.',
     daynight: 'Jour et nuit',

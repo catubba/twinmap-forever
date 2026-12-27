@@ -17,6 +17,7 @@
 //   <continent>/props/<c>-<r>.bin   the copies of a block, deflated (KEPT_BITS)
 //   <continent>/props.json          the blocks that have copies (PropBlocks), written last
 // A dungeon's are made the same way when it is first opened in 3D (dungeons.ts), without the lid the game leaves over its rooms (isLid).
+/// <reference lib="esnext.float16" />
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { writeAtomic } from './atomic'
 import { madeDamaged, watchDamage } from './damage'
@@ -43,8 +44,8 @@ const chunk = (b: Buffer, tag: string): Buffer | undefined => {
   for (const c of chunks(b)) if (c.tag === tag) return c.data
 }
 
-/** A piece of a model with its points and its triangles, before they are put in a file. */
-export interface MadePiece { piece: PropPiece; data: number[]; idx: number[] }
+/** A piece of a model with its points and its triangles, before they are put in a file. skin: of each point the four bones it goes with, then their weights. */
+export interface MadePiece { piece: PropPiece; data: number[]; idx: number[]; skin?: number[] }
 
 /** How a model is drawn when it is a person's or what one wears (npcs.ts): not as its file has it. */
 export interface Dress {
@@ -52,8 +53,8 @@ export interface Dress {
   shown?: (part: number) => boolean
   /** The pictures the game puts where the model names a kind and not a file: skin, hair, cloak. A part without its picture is left out. */
   pictures: Record<number, number>
-  /** Where each bone has moved, in the file's axes: the points go with them. */
-  bones?: M[]
+  /** The bones its points go with: each point those its file says, or all of them one, that of the hook a thing hangs on. */
+  bones?: 'own' | number
   /** Where the whole of it goes, in the file's axes. */
   place?: M
   /** How much of it shows, 1 whole: a ghost less. */
@@ -103,7 +104,7 @@ export function piecesOf(f: Buffer, read: (id: number) => Buffer | null, texture
     // the second set of texture coordinates when the skin says so; a layer mapped round the view (-1) from its normal
     const coord = u16(skin, at + 18) < nu ? md.readInt16LE(ou + u16(skin, at + 18) * 2) : 0
     const start = u16(skin, section + 8) + (u16(skin, section + 2) << 16), count = u16(skin, section + 10)
-    const data: number[] = [], idx: number[] = [], local = new Map<number, number>()
+    const data: number[] = [], idx: number[] = [], goes: number[] = [], bones = dress?.bones, local = new Map<number, number>()
     for (let k = start; k < start + count && k < ni; k++) {
       const v = u16(skin, osv + u16(skin, oi + k * 2) * 2)
       if (v >= nv) continue
@@ -113,7 +114,14 @@ export function piecesOf(f: Buffer, read: (id: number) => Buffer | null, texture
         const a = ov + v * 48
         let x = f32(a), y = f32(a + 4), z = f32(a + 8), nx = f32(a + 20), ny = f32(a + 24), nz = f32(a + 28)
         const uv = coord < 0 ? [0.5 + 0.5 * nx, 0.5 - 0.5 * ny] : [f32(a + 32 + (coord === 1 ? 8 : 0)), f32(a + 36 + (coord === 1 ? 8 : 0))]
-        if (dress) [x, y, z, nx, ny, nz] = moved(dress, md, a, x, y, z, nx, ny, nz)
+        if (dress?.place) {
+          ;[x, y, z] = go(dress.place, [x, y, z]) as [number, number, number]
+          ;[nx, ny, nz] = go(dress.place, [nx, ny, nz], 0) as [number, number, number]
+          const long = Math.hypot(nx, ny, nz) || 1
+          ;((nx /= long), (ny /= long), (nz /= long))
+        }
+        if (bones === 'own') for (const from of [16, 12]) goes.push(...md.subarray(a + from, a + from + 4))
+        else if (bones !== undefined) goes.push(bones, 0, 0, 0, 255, 0, 0, 0)
         data.push(-y, z, -x, -ny, nz, -nx, uv[0]!, uv[1]!)
       }
       idx.push(i)
@@ -124,42 +132,55 @@ export function piecesOf(f: Buffer, read: (id: number) => Buffer | null, texture
       left?.(`part ${part}: no picture of kind ${type}`)
       continue
     }
-    pieces.push({ piece: { points: local.size, indices: idx.length - (idx.length % 3), texture: tex ? id : 0, kind: tex?.kind ?? 'none', blend: u16(md, om + material * 4 + 2), flags: u16(md, om + material * 4), opacity: Number((opacity * (dress?.opacity ?? 1)).toFixed(3)) }, data, idx: idx.slice(0, idx.length - (idx.length % 3)) })
+    pieces.push({ piece: { points: local.size, indices: idx.length - (idx.length % 3), texture: tex ? id : 0, kind: tex?.kind ?? 'none', blend: u16(md, om + material * 4 + 2), flags: u16(md, om + material * 4), opacity: Number((opacity * (dress?.opacity ?? 1)).toFixed(3)) }, data, idx: idx.slice(0, idx.length - (idx.length % 3)), ...(goes.length && { skin: goes }) })
   }
   return pieces
 }
 
-// A point of a model (its row at a in the file) and its normal, gone with its bones, up to four by weight, then to the place of the whole.
-function moved(dress: Dress, md: Buffer, a: number, x: number, y: number, z: number, nx: number, ny: number, nz: number): [number, number, number, number, number, number] {
-  let p = [x, y, z], n = [nx, ny, nz]
-  const go = (m: M, v: number[], whole: number): number[] => [0, 1, 2].map((i) => m[i]! * v[0]! + m[3 + i]! * v[1]! + m[6 + i]! * v[2]! + whole * m[9 + i]!)
-  if (dress.bones) {
-    const at = [0, 0, 0], up = [0, 0, 0]
-    for (let w = 0; w < 4; w++) {
-      const weight = md[a + 12 + w]! / 255, m = weight ? dress.bones[md[a + 16 + w]!] : undefined
-      if (!weight) continue
-      const q = m ? go(m, p, 1) : p, r = m ? go(m, n, 0) : n
-      for (let i = 0; i < 3; i++) ((at[i]! += q[i]! * weight), (up[i]! += r[i]! * weight))
-    }
-    ;((p = at), (n = up))
-  }
-  if (dress.place) ((p = go(dress.place, p, 1)), (n = go(dress.place, n, 0)))
-  const long = Math.hypot(...n) || 1
-  return [p[0]!, p[1]!, p[2]!, n[0]! / long, n[1]! / long, n[2]! / long]
-}
+// Where a matrix takes a point, or a direction (whole 0).
+const go = (m: M, v: number[], whole = 1): number[] => [0, 1, 2].map((i) => m[i]! * v[0]! + m[3 + i]! * v[1]! + m[6 + i]! * v[2]! + whole * m[9 + i]!)
 
-/** The file of a model made of these pieces (PropHead), one at least. plant: whether it may be a tree. */
-export function packed(pieces: MadePiece[], plant = true): { head: PropHead; body: Buffer } {
+/** A move of a model before it is put in a file: where each of its bones is at each frame, in the axes of the model's own file. */
+export interface MadeMove { id: number; ms: number; frames: M[][] }
+
+/** The file of a model made of these pieces (PropHead), one at least. plant: whether it may be a tree. moves: those of one whose pieces go with bones. */
+export function packed(pieces: MadePiece[], plant = true, moves: MadeMove[] = []): { head: PropHead; body: Buffer } {
+  // The bones some point goes with are kept, numbered anew: of the 200 of a person about half.
+  const kept = new Map<number, number>()
+  const skins = moves.length ? pieces.map(({ skin }) => skin!.map((n, i) => {
+    if (i % 8 >= 4) return n
+    if (!skin![i + 4]) return 0
+    if (!kept.has(n)) kept.set(n, kept.size)
+    return kept.get(n)!
+  })) : []
+  if (kept.size > 256) throw new Error('more bones than a byte tells')
+  const frames = moves.flatMap((m) => m.frames.map((bones) => [...kept.keys()].map((b) => mul(TO_VIEW, mul(bones[b] ?? ONE, FROM_VIEW)))))
   let radius = 0, low = Infinity, high = -Infinity
-  for (const { data } of pieces)
+  pieces.forEach(({ data }, k) => {
     for (let i = 0; i < data.length; i += 8) {
-      radius = Math.max(radius, Math.hypot(data[i]!, data[i + 1]!, data[i + 2]!))
-      low = Math.min(low, data[i + 1]!)
-      high = Math.max(high, data[i + 1]!)
+      let p = data.slice(i, i + 3)
+      if (moves.length) {
+        const at = [0, 0, 0]
+        for (let w = 0; w < 4; w++) {
+          const weight = skins[k]![i + 4 + w]! / 255
+          if (weight) go(frames[0]![skins[k]![i + w]!]!, p).forEach((n, j) => (at[j]! += n * weight))
+        }
+        p = at
+      }
+      radius = Math.max(radius, Math.hypot(...p))
+      low = Math.min(low, p[1]!)
+      high = Math.max(high, p[1]!)
     }
+  })
   const head: PropHead = { radius: Math.ceil(radius), tree: plant && radius >= TREE_RADIUS && pieces.some((p) => p.piece.blend === 1), low: Number(low.toFixed(2)), tall: Number((high - low).toFixed(2)), pieces: pieces.map((p) => p.piece) }
+  if (moves.length) Object.assign(head, { bones: kept.size, moves: moves.map((m) => ({ id: m.id, ms: m.ms, frames: m.frames.length })) })
   const json = Buffer.from(JSON.stringify(head)), pad = (b: Buffer): Buffer => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)])
-  const body = Buffer.concat([Buffer.from(new Uint32Array([json.length]).buffer), pad(json), ...pieces.flatMap((p) => [Buffer.from(new Float32Array(p.data).buffer), pad(Buffer.from(new Uint16Array(p.idx).buffer))])])
+  const body = Buffer.concat([
+    Buffer.from(new Uint32Array([json.length]).buffer),
+    pad(json),
+    ...pieces.flatMap((p, k) => [Buffer.from(new Float32Array(p.data).buffer), Buffer.from(skins[k] ?? []), pad(Buffer.from(new Uint16Array(p.idx).buffer))]),
+    Buffer.from(new Float16Array(frames.flat().flatMap((m) => [0, 1, 2].flatMap((row) => [m[row]!, m[3 + row]!, m[6 + row]!, m[9 + row]!]))).buffer),
+  ])
   return { head, body }
 }
 
@@ -171,6 +192,7 @@ export function makeModel(f: Buffer, read: (id: number) => Buffer | null, textur
 
 /** A 3 x 4 matrix, column by column: the images of x, y and z, then where the origin goes. */
 export type M = number[]
+export const ONE: M = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
 export const mul = (a: M, b: M): M => {
   const r: M = []
   for (let c = 0; c < 4; c++) for (let i = 0; i < 3; i++) r.push(a[i]! * b[c * 3]! + a[3 + i]! * b[c * 3 + 1]! + a[6 + i]! * b[c * 3 + 2]! + (c === 3 ? a[9 + i]! : 0))

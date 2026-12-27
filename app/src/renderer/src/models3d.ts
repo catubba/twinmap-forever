@@ -17,7 +17,16 @@ export interface Model3d {
   meshes: THREE.InstancedMesh[]
   matrices: THREE.InstancedBufferAttribute
   textures: number[]
+  /** One that moves: where its bones are, a row a frame, and the moment it is at (frameAt), for the graphics card. */
+  bones?: Bones
 }
+interface Bones {
+  uBones: { value: THREE.DataTexture | null }
+  uPose: { value: THREE.Vector3 }
+}
+
+/** How much farther than at rest a move may reach. */
+const REACHES = 1.5
 
 export class Models {
   private textures = new Map<number, { texture: Promise<THREE.Texture | null>; users: number }>()
@@ -37,9 +46,12 @@ export class Models {
     const head = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + length))) as PropHead
     let at = b.byteOffset + 4 + Math.ceil(length / 4) * 4
     const matrices = new THREE.InstancedBufferAttribute(new Float32Array(16), 16), meshes: THREE.InstancedMesh[] = [], textures: number[] = []
+    const bones: Bones | undefined = head.moves && { uBones: { value: null }, uPose: { value: new THREE.Vector3() } }
     for (const p of head.pieces) {
       const points = new THREE.InterleavedBuffer(new Float32Array(b.buffer, at, p.points * 8), 8)
       at += p.points * 32
+      const skin = bones && new THREE.InterleavedBuffer(new Uint8Array(b.buffer, at, p.points * 8), 8)
+      if (bones) at += p.points * 8
       const index = new Uint16Array(b.buffer, at, p.indices)
       at += Math.ceil(p.indices / 2) * 4
       const g = new THREE.BufferGeometry()
@@ -47,17 +59,29 @@ export class Models {
       g.setAttribute('normal', new THREE.InterleavedBufferAttribute(points, 3, 3))
       g.setAttribute('uv', new THREE.InterleavedBufferAttribute(points, 2, 6))
       g.setIndex(new THREE.BufferAttribute(index, 1))
+      if (skin) {
+        g.setAttribute('bone', new THREE.InterleavedBufferAttribute(skin, 4, 0))
+        g.setAttribute('weight', new THREE.InterleavedBufferAttribute(skin, 4, 4, true))
+        // the points are where they are before the bones move them
+        g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), head.radius * REACHES)
+      }
       if (p.texture) textures.push(p.texture)
-      const mesh = new THREE.InstancedMesh(g, this.material(p, head.tree, p.texture ? await this.texture(p.texture, p.kind) : null), 0)
+      const mesh = new THREE.InstancedMesh(g, this.material(p, head.tree, p.texture ? await this.texture(p.texture, p.kind) : null, bones), 0)
       mesh.instanceMatrix = matrices
       if (p.blend >= 2 || p.opacity < 0.99) mesh.renderOrder = 1
       meshes.push(mesh)
     }
-    return { head, meshes, matrices, textures }
+    if (bones) {
+      const wide = head.bones! * 3, frames = head.moves!.reduce((n, m) => n + m.frames, 0)
+      bones.uBones.value = new THREE.DataTexture(new Uint16Array(b.buffer, at, wide * frames * 4), wide, frames, THREE.RGBAFormat, THREE.HalfFloatType)
+      bones.uBones.value.needsUpdate = true
+    }
+    return { head, meshes, matrices, textures, bones }
   }
 
   /** What a model took on the graphics card goes, its textures with the last model that uses them. */
-  dispose(m: Pick<Model3d, 'meshes' | 'textures'>): void {
+  dispose(m: Pick<Model3d, 'meshes' | 'textures' | 'bones'>): void {
+    m.bones?.uBones.value?.dispose()
     for (const mesh of m.meshes) {
       mesh.removeFromParent()
       mesh.geometry.dispose()
@@ -116,7 +140,7 @@ export class Models {
   }
 
   // A piece's material, lit by the sun of the view or by itself, blended as the game says; a tree's leaves open round the character.
-  private material(p: PropPiece, tree: boolean, t: THREE.Texture | null): THREE.Material {
+  private material(p: PropPiece, tree: boolean, t: THREE.Texture | null, bones?: Bones): THREE.Material {
     const added = p.blend === 3 || p.blend === 4 || p.blend === 7, blended = p.blend === 2 || p.blend === 5 || p.blend === 6
     const o: THREE.MeshLambertMaterialParameters = {
       color: t ? 0xffffff : 0x8a8070,
@@ -130,7 +154,28 @@ export class Models {
       clippingPlanes: [this.over],
     }
     const m = p.flags & 1 ? new THREE.MeshBasicMaterial(o) : new THREE.MeshLambertMaterial(o)
-    if (tree && p.blend === 1) {
+    if (bones) {
+      m.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, bones)
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>
+attribute vec4 bone, weight;
+uniform sampler2D uBones;
+uniform vec3 uPose;
+vec4 boneRow(int row) {
+  vec4 r = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    int x = int(bone[i]) * 3 + row;
+    r += weight[i] * mix(texelFetch(uBones, ivec2(x, int(uPose.x)), 0), texelFetch(uBones, ivec2(x, int(uPose.y)), 0), uPose.z);
+  }
+  return r;
+}`)
+          .replace('void main() {', 'void main() {\n  vec4 bonesX = boneRow(0), bonesY = boneRow(1), bonesZ = boneRow(2);')
+          .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(dot(bonesX.xyz, normal), dot(bonesY.xyz, normal), dot(bonesZ.xyz, normal));')
+          .replace('#include <begin_vertex>', 'vec4 still = vec4(position, 1.0);\n  vec3 transformed = vec3(dot(bonesX, still), dot(bonesY, still), dot(bonesZ, still));')
+      }
+      m.customProgramCacheKey = () => 'bones'
+    } else if (tree && p.blend === 1) {
       // no leaves within LEAVES yards of the character, flat, above its feet
       m.onBeforeCompile = (shader) => {
         shader.uniforms.uLeaves = this.leaves

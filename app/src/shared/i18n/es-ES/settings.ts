@@ -119,6 +119,8 @@ export default {
     objectsHint: 'Vallas, carros, farolas, tiendas, braseros.',
     npcs: 'PNJ',
     npcsHint: 'Personajes y criaturas de misiones y servicios, de cerca.',
+    npcsMove: 'PNJ animados',
+    npcsMoveHint: 'Se mueven como en el juego. Mientras haya alguno a la vista, la vista 3D trabaja un poco más.',
     ground: 'Textura del suelo de cerca',
     groundHint: 'De cerca, el suelo se dibuja con las texturas del juego y se ve nítido.',
     daynight: 'Día y noche',

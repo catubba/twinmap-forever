@@ -1531,7 +1531,7 @@
         inside3d ??= new (await import('./inside3d')).Inside3d(terrain)
         terrain.showBuildings(graphics.buildings)
         terrain.showProps(graphics.trees, graphics.density, graphics.objects)
-        terrain.showNpcs(graphics.npcs && !demo)
+        terrain.showNpcs(graphics.npcs && !demo, graphics.npcsMove)
         terrain.showGround(graphics.ground)
         terrain.showDaylight(graphics.daynight)
         daylight = terrain.daylight
@@ -1584,8 +1584,8 @@
     untrack(() => terrain?.showProps(trees, density, objects))
   })
   $effect(() => {
-    const on = graphics.npcs && !demo
-    untrack(() => terrain?.showNpcs(on))
+    const on = graphics.npcs && !demo, move = graphics.npcsMove
+    untrack(() => terrain?.showNpcs(on, move))
   })
   $effect(() => {
     const on = graphics.ground
