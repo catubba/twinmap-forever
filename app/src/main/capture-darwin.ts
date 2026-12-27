@@ -338,6 +338,13 @@ function frameColumn(frame: Frame, x: number): Buffer {
   return column
 }
 
+/** For the app's log: the window in pixels of the screen, and the part of it under the title bar, whose edges readRow reads. */
+export const areaOf = (id: WindowHandle): (Rect & { edges: Rect }) | null =>
+  withFrame(id, (frame, bounds) => ({
+    x: Math.round(bounds.x * frame.scale), y: Math.round(bounds.y * frame.scale), width: frame.width, height: frame.height,
+    edges: { x: 0, y: 0, width: frame.width, height: frame.height - frame.top },
+  }))
+
 export const readRow = (id: WindowHandle, edge: Edge = 'top'): Buffer | null =>
   withFrame(id, (frame) =>
     edge === 'left' || edge === 'right'
