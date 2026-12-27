@@ -23,6 +23,9 @@ export interface Model3d {
 interface Bones {
   uBones: { value: THREE.DataTexture | null }
   uPose: { value: THREE.Vector3 }
+  /** Going from one move into another: a moment of the one before, and how much of it is left, 0 for none. */
+  uFrom: { value: THREE.Vector3 }
+  uLeft: { value: number }
 }
 
 /** Puts the one copy of somebody at a place, turned to radians from north, by west, as the game counts them, at so many times its size. */
@@ -67,7 +70,7 @@ export class Models {
     const head = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + length))) as PropHead
     let at = b.byteOffset + 4 + Math.ceil(length / 4) * 4
     const matrices = new THREE.InstancedBufferAttribute(new Float32Array(16), 16), meshes: THREE.InstancedMesh[] = [], textures: number[] = []
-    const bones: Bones | undefined = head.moves && { uBones: { value: null }, uPose: { value: new THREE.Vector3() } }
+    const bones: Bones | undefined = head.moves && { uBones: { value: null }, uPose: { value: new THREE.Vector3() }, uFrom: { value: new THREE.Vector3() }, uLeft: { value: 0 } }
     for (const p of head.pieces) {
       const points = new THREE.InterleavedBuffer(new Float32Array(b.buffer, at, p.points * 8), 8)
       at += p.points * 32
@@ -182,12 +185,14 @@ export class Models {
           .replace('#include <common>', `#include <common>
 attribute vec4 bone, weight;
 uniform sampler2D uBones;
-uniform vec3 uPose;
+uniform vec3 uPose, uFrom;
+uniform float uLeft;
+vec4 boneAt(int x, vec3 pose) { return mix(texelFetch(uBones, ivec2(x, int(pose.x)), 0), texelFetch(uBones, ivec2(x, int(pose.y)), 0), pose.z); }
 vec4 boneRow(int row) {
   vec4 r = vec4(0.0);
   for (int i = 0; i < 4; i++) {
     int x = int(bone[i]) * 3 + row;
-    r += weight[i] * mix(texelFetch(uBones, ivec2(x, int(uPose.x)), 0), texelFetch(uBones, ivec2(x, int(uPose.y)), 0), uPose.z);
+    r += weight[i] * (uLeft > 0.0 ? mix(boneAt(x, uPose), boneAt(x, uFrom), uLeft) : boneAt(x, uPose));
   }
   return r;
 }`)

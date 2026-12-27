@@ -217,6 +217,7 @@ local function BuildPos()
   run = Num(run)
   if run and run > 0 then out.speed = Round(run, 0.1) end
   if Try(IsMounted) == true then out.mount = true end
+  ns.Going(out) -- in the water, on a flight, on which mount, in which form (Moves.lua)
   -- Inside a dungeon, a raid or a battleground: which one. It travels with the position, so the
   -- app never holds the place of one moment with the instance of another.
   local name, kind, id = ns.Instance()

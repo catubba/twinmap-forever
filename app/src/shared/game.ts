@@ -22,6 +22,14 @@ export interface Position {
   speed?: number
   /** True on a mount. */
   mount?: boolean
+  /** The look of that mount, a row of CreatureDisplayInfo; missing when the game does not tell which it is. */
+  ride?: number
+  /** True on a flight master's flight. */
+  taxi?: boolean
+  /** True in the water, off the ground. */
+  swim?: boolean
+  /** The form or stance the character is in, by the game's number; then, a moment later, the look and the file of the model the game shows of it, 0 for what it does not tell. */
+  form?: [id: number, look?: number, file?: number]
   /** The dungeon, raid or battleground the character is inside; missing in the open world. */
   inst?: Instance
   /** Seconds the last loading screen lasted, told for a few seconds after it: the app drops the samples of the minimap taken meanwhile (samples.ts). */

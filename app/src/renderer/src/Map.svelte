@@ -12,6 +12,7 @@
   import DungeonsAsk from './DungeonsAsk.svelte'
   import DayRing from './DayRing.svelte'
   import type { Terrain } from './terrain3d'
+  import type { Goes } from './player3d'
   import type { Compass } from './compass'
   import { Arrow3d } from './arrow3d'
   import type { Inside3d } from './inside3d'
@@ -35,7 +36,7 @@
   import type { Position } from '../../shared/game'
   import { coloursFor, type Companion } from '../../shared/group'
   import { clearOf, gathered, unitsOfPlace, unitsOfRect, worldOfUnits, YARDS_PER_UNIT, type Point } from '../../shared/geo'
-  import { addFix, BEHIND, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
+  import { addFix, BEHIND, paceAt, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
   import { boxOf, buildingsAt, killedIn, MIDDLE_YARDS, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, ofDungeon, levelShown, openAir, roomsShown, wayShown, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
   import { objectiveAreas, objectiveGroups, questXp, xpDrop, type QuestPin, type QuestReward } from '../../shared/quests'
@@ -1181,9 +1182,24 @@
   function frame(): void {
     const now = whereAt(trail, Date.now() - BEHIND), here = L.latLng(now.y, now.x)
     arrow.setLatLng(here)
-    if (map && following && tied && !zooming) map.panTo(here, { animate: false, noMoveStart: true })
+    if (map && following && tied && !zooming) {
+      map.panTo(here, { animate: false, noMoveStart: true })
+      // The 2D map goes by whole pixels of its own, a quarter of a yard at its nearest: up close the 3D view would shake round the character.
+      if (threeD && terrain) terrain.look({ ...terrain.looking(), x: here.lng * YARDS_PER_UNIT, z: -here.lat * YARDS_PER_UNIT })
+    }
     layoutSoon()
     gliding = now.arrived ? 0 : requestAnimationFrame(frame)
+  }
+  // How the character goes where the arrow is now, for its moves on the 3D view (player3d.ts).
+  const PACE_OVER = 400 // milliseconds a walk is told from a run over (measured on a real one: design/npc-models/pace-sim.ts)
+  function going(): Goes {
+    const time = Date.now() - BEHIND, over = gliding ? paceAt(trail, time, PACE_OVER) : { x: 0, y: 0 }, now = gliding ? paceAt(trail, time, 0) : over
+    return {
+      pace: { speed: Math.hypot(over.x, over.y) * YARDS_PER_UNIT, to: (Math.atan2(over.x, over.y) * 180) / Math.PI },
+      speed: Math.hypot(now.x, now.y) * YARDS_PER_UNIT,
+      swims: pos?.swim === true,
+      ghost: death?.ghost === true,
+    }
   }
   function glide(here: L.LatLng, jump: boolean): void {
     const fix = { at: readAt ?? Date.now(), x: here.lng, y: here.lat }, last = trail.at(-1)
@@ -1514,6 +1530,8 @@
         terrain.zoomAtCursor(!following)
         const body = new Arrow3d(terrain)
         terrain.onBefore = () => {
+          pins3d?.place()
+          terrain!.player.going = going()
           const moved = body.step(performance.now())
           // Heading up: the view turns as the arrow does, so the arrow stays pointing up. Clockwise from north there,
           // anticlockwise for OrbitControls.

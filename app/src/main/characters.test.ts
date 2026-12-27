@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { describe, expect, it, test } from 'vitest'
 import { decodeDxtCutout } from '../shared/blp'
-import { characterAsked, characterPath, type Character } from '../shared/character'
+import { characterAsked, characterPath, pathOf, type Character } from '../shared/character'
 import type { PropHead } from '../shared/props'
 import { readTable } from '../shared/wdc5'
 import { bodyFile, characterFile, characterMaker, lay, playerTables } from './characters'
@@ -57,7 +57,11 @@ describe('a character asked for', () => {
     expect(path).toBe('characters/7-0-1177.1188-1_7050.16_15109')
     expect(characterAsked(`/buildings/${path}.bin`)).toEqual({ race: 7, sex: 0, choices: [1177, 1188], items: new Map([[1, 7050], [16, 15109]]) })
     expect(characterAsked(`/buildings/${characterPath({ race: 95, sex: 1, choices: [] }, undefined)}.bin`)).toEqual({ race: 95, sex: 1, choices: [], items: new Map() })
-    for (const no of ['/buildings/characters/7-2--.bin', '/buildings/characters/../7-0--.bin', '/buildings/characters/7-0-1.bin', '/characters/7-0--.bin']) expect(characterAsked(no), no).toBeNull()
+    // a look of the wardrobe in place of an item, a mount, a form
+    const rides: Character = { ...look, choices: [1177, 1188], items: new Map([[1, -158758], [16, 15109]]), mount: 2404 }, cat: Character = { race: 0, sex: 0, choices: [], items: new Map(), form: { look: 892, file: 123682 } }
+    expect(pathOf(rides)).toBe('characters/7-0-1177.1188-1_a158758.16_15109-2404')
+    for (const who of [rides, cat]) expect(characterAsked(`/buildings/${pathOf(who)}.bin`)).toEqual(who)
+    for (const no of ['/buildings/characters/form-892.bin', '/buildings/characters/7-0---.bin', '/buildings/characters/7-2--.bin', '/buildings/characters/../7-0--.bin', '/buildings/characters/7-0-1.bin', '/characters/7-0--.bin']) expect(characterAsked(no), no).toBeNull()
   })
 
   it('has a file of its own for each, and the picture of its body beside it', () => {
@@ -86,7 +90,7 @@ test.skipIf(!game)('the real game gives characters of its peoples, dressed or no
   try {
     const looks = lookTables(table), players = playerTables(table), make = characterMaker(() => files, folder, () => looks, () => players)
     const read = (who: Character): PropHead => {
-      expect(make(who), characterPath(who, [...who.items])).toBe(true)
+      expect(make(who), pathOf(who)).toBe(true)
       const b = inflateSync(readFileSync(characterFile(folder, who)))
       return JSON.parse(b.toString('utf8', 4, 4 + b.readUInt32LE(0))) as PropHead
     }
@@ -103,11 +107,25 @@ test.skipIf(!game)('the real game gives characters of its peoples, dressed or no
       expect([body.kind, existsSync(servedFile(folder, `/buildings/tex/${body.texture}.bin`)!)]).toEqual(['dxt1', true])
     }
     for (const [race, sex] of [[1, 0], [6, 1], [8, 0]] as const) expect(read(bare(race, sex)).tall, String(race)).toBeGreaterThan(1.5)
-    // five made, four kept, each with its picture; and the NPCs beside them stay
-    expect(readdirSync(join(characterFile(folder, dressed), '..')).map((f) => f.split('.')[1]).sort()).toEqual(['bin', 'bin', 'bin', 'bin', 'tex', 'tex', 'tex', 'tex'])
+    // all it does on the map, standing first; and the same from what the wardrobe says it is seen in
+    const moves = robed.moves!
+    expect(moves.map((m) => m.id)).toEqual([0, 4, 5, 13, 41, 42])
+    expect([moves[0]!.speed, moves[1]!.speed, moves[2]!.speed]).toEqual([undefined, 2.5, 7])
+    const seen = [...looks.shown].find(([, [item, look]]) => item === 16688 && look === looks.held.get(16688))![0]
+    expect(read({ ...dressed, items: new Map([...dressed.items, [5, -seen]]) })).toMatchObject({ tall: robed.tall, bones: robed.bones })
+    // on a horse: taller, with the horse's gallop; in a form, that creature alone, and only the one the game shows
+    const rides = read({ ...dressed, mount: 2404 }), cat: Character = { race: 0, sex: 0, choices: [], items: new Map(), form: { look: 892, file: 123682 } }
+    expect(rides.tall).toBeGreaterThan(robed.tall + 0.8)
+    expect(rides.moves!.map((m) => [m.id, m.ms])).toEqual([[0, 4000], [4, 800], [5, 800], [13, 800], [41, 2667], [42, 1333]])
+    expect(read(cat).tall).toBeLessThan(1.6)
+    expect([make({ ...cat, form: { look: 892, file: 5 } }), make({ ...dressed, mount: 143889 }), make({ ...dressed, mount: 999999999 })]).toEqual([false, false, false])
+    // nine made, eight kept, each with its picture but the form; and the NPCs beside them stay
+    read(bare(2, 0))
+    const kept = readdirSync(join(characterFile(folder, dressed), '..')).map((f) => f.split('.')[1])
+    expect([kept.filter((f) => f === 'bin').length, kept.filter((f) => f === 'tex').length]).toEqual([8, 7])
     expect(npcMaker(() => files, folder, () => looks)(240) && existsSync(npcFile(folder, 240)!) && existsSync(characterFile(folder, bare(8, 0)))).toBe(true)
     expect(make(bare(999, 0))).toBe(false)
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
-})
+}, 30_000)
