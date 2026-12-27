@@ -48,11 +48,11 @@ test('an NPC new in Forever has its look; one in the open stands on the ground, 
 })
 
 test('the nearest NPCs are drawn, coming in as the camera nears them', () => {
-  const camera = { x: 0, y: 0, z: 0 }, at = (x: number) => ({ x, y: 0, z: 0 }), all = [at(120), at(95), at(20), at(100)]
+  const camera = { x: 0, y: 0, z: 0 }, at = (x: number) => ({ x, y: 0, z: 0 }), all = [at(400), at(335), at(20), at(350)]
   expect([...npcsShown(all, camera)]).toEqual([[all[2], 1], [all[1], 0.5]])
-  const crowd = Array.from({ length: 75 }, (_, i) => at(75 - i)), shown = npcsShown(crowd, camera)
+  const crowd = Array.from({ length: 120 }, (_, i) => at(120 - i)), shown = npcsShown(crowd, camera)
   expect(shown.size).toBe(NPC_MOST)
-  expect(shown.has(crowd[74]!) && !shown.has(crowd[0]!)).toBe(true)
+  expect(shown.has(crowd[119]!) && !shown.has(crowd[0]!)).toBe(true)
 })
 
 test('an NPC nobody knows the look of is null', () => {

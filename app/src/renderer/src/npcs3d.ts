@@ -2,21 +2,24 @@
 // the game, near the camera. Turned on and off in Settings > Graphics (graphics.svelte.ts). Each is one model
 // (main/npcs.ts), made the first time it is asked for; where it stands, how high and which way it faces: shared/npc-stand.ts.
 // The user's choices on the prototype and its preview (design/ROADMAP.md, M36-F2 and F5): twice the size of the game, for
-// it to be told from the usual height; come in between NPC_FAR and NPC_NEAR yards from the camera, the pin rising from
-// the feet to over the head meanwhile; under a roof the pin alone, as before.
-// They move as they stand (M36-F7): a view that is still is drawn MOVES apart for them, as long as one is on it.
+// it to be told from the usual height, and no smaller on the view from farther away; how far they show: shared/people3d.ts.
+// The pin rises from the feet to over the head as they come in; under a roof the pin alone, as before.
+// They move as they stand (M36-F7): a view that is still is drawn MOVES apart for them, as long as one is near on it.
 import * as THREE from 'three'
 import { npcsShown, npcStanding, type Standing } from '../../shared/npc-stand'
 import { MIDDLE_YARDS } from '../../shared/inside'
+import { grownAt, MOVE_WITHIN } from '../../shared/people3d'
 import { frameAt } from '../../shared/props'
 import { fadeModel, Models, standModel, type Model3d } from './models3d'
 import { still } from './motion'
 
-/** How many times the size of the game: the player's character too (player3d.ts). */
+/** How many times the size of the game, near the camera: the player's character too (player3d.ts). */
 export const SIZE = 2
 const LOADING = 3
 /** Yards from the camera from which a model is let go: farther than it comes in, so a view that turns back reads nothing twice. */
-const LEFT = 200
+const LEFT = 450
+/** By how much the size of one far away changes before it is written to the card again, and not at each frame of a view that moves: less than a pixel of it. */
+const GROWS = 0.04
 /** Milliseconds one takes to come in once its model is there. */
 const COMES = 300
 /** Milliseconds after which one that could not be made is asked for again, the player's character too (player3d.ts): the game may have been writing its files. */
@@ -41,6 +44,9 @@ interface Person extends Pinned {
   as: Standing
   state: 'waiting' | 'loading' | 'in' | 'none'
   model?: Model3d
+  /** Yards from the camera, and how large it is drawn there, of the size of its model. */
+  far: number
+  size: number
   /** The height of its feet, and whether that is inside the ground. */
   y: number
   sunk: boolean
@@ -112,7 +118,7 @@ export class Npcs {
         continue
       }
       const as = npcStanding(who, this.world!, MIDDLE_YARDS - z, MIDDLE_YARDS - x)
-      if (as && !as.roof) now.set(key, { who, x, z, as, state: 'waiting', y: 0, sunk: false, tried: 0, came: 0, shown: 0, moment: who * 977 })
+      if (as && !as.roof) now.set(key, { who, x, z, as, state: 'waiting', far: Infinity, size: as.scale * SIZE, y: 0, sunk: false, tried: 0, came: 0, shown: 0, moment: who * 977 })
     }
     for (const [key, p] of this.people) if (now.get(key) !== p) this.leave(p)
     this.people = now
@@ -127,7 +133,7 @@ export class Npcs {
 
   private tall(p: Person): number {
     const { low, tall } = p.model!.head
-    return (low + tall) * p.as.scale * SIZE
+    return (low + tall) * p.size
   }
 
   /** At each frame. True when the view must be drawn again. */
@@ -142,8 +148,11 @@ export class Npcs {
       p.sunk = high !== undefined && high < ground - SUNK
       // without the buildings what stands on one (a bridge, the streets of Stormwind) is on the ground, as its pin is
       const y = high !== undefined && (this.place.buildings() || p.sunk) ? high : this.place.stand(x, z)
-      if (y === p.y) continue
+      p.far = Math.hypot(x - camera.x, y - camera.y, z - camera.z)
+      const size = p.as.scale * SIZE * grownAt(p.far)
+      if (y === p.y && Math.abs(size / p.size - 1) < GROWS) continue
       p.y = y
+      p.size = size
       if (!p.model) continue
       this.put(p)
       changed ||= p.shown > 0
@@ -158,13 +167,13 @@ export class Npcs {
       const came = Math.min(1, (now - p.came) / COMES)
       if (much && came < 1) this.again = true
       if (this.fade(p, much * came)) changed = true
-      if (!much && Math.hypot(p.x - camera.x, p.y - camera.y, p.z - camera.z) > LEFT) this.leave(p)
+      if (!much && p.far > LEFT) this.leave(p)
     }
     return changed
   }
 
   /**
-   * After step(), at each frame: those on the view move on, all of them: they cost the card the same moving or still.
+   * After step(), at each frame: those on the view and near move on, all of them: they cost the card the same moving or still.
    * drawn: whether the view is drawn at this frame anyway; one that is still waits for MOVES. True when somebody on the
    * view moved, so that it must be drawn; never with Animated NPCs off, nor for a player who asked Windows for less motion. The camera's matrices are up to date.
    */
@@ -174,7 +183,7 @@ export class Npcs {
     this.moved = now
     let any = false
     for (const p of this.people.values()) {
-      const m = p.shown ? p.model : undefined
+      const m = p.shown && p.far < MOVE_WITHIN ? p.model : undefined
       if (!m?.bones || !view.intersectsSphere(m.meshes[0]!.boundingSphere!)) continue
       p.moment += on
       this.pose(p)
@@ -217,7 +226,7 @@ export class Npcs {
 
   // Its model at its place, turned as it faces.
   private put(p: Person): void {
-    standModel(p.model!, p.x, p.y, p.z, p.as.facing, p.as.scale * SIZE)
+    standModel(p.model!, p.x, p.y, p.z, p.as.facing, p.size)
     for (const mesh of p.model!.meshes) mesh.renderOrder = p.sunk ? -2 : 0 // before the ground, as the building it is in (buildings3d.ts)
   }
 

@@ -28,4 +28,17 @@ test('an NPC whose file did not come once is asked for again after a while, and 
   expect(await step(31_000)).toBe(2)
   await step(32_000)
   expect([asked, npcs.at(x, z)?.shown]).toEqual([['npcs/66', 'npcs/66'], 1])
+  // near it is twice the game's size and keeps a still view drawn; from far it is no smaller on the view, and moves no more
+  const eye = new THREE.PerspectiveCamera(45, 1, 1, 1000), tall = (): number => npcs.at(x, z)!.head - npcs.at(x, z)!.feet
+  Object.assign(model, { bones: { uPose: { value: new THREE.Vector3() } } })
+  Object.assign(model.head, { moves: [{ id: 0, ms: 1000, frames: 10 }] })
+  const look = (yards: number, ms: number): boolean => {
+    eye.position.set(x, 56, z + yards)
+    eye.lookAt(x, 56, z)
+    eye.updateMatrixWorld()
+    npcs.step(eye.position, t0 + ms)
+    return npcs.move(eye, t0 + ms, false)
+  }
+  expect([look(90, 33_000), tall()]).toEqual([true, 4])
+  expect([look(300, 34_000), Math.round(tall() * 100)]).toEqual([false, 800])
 })

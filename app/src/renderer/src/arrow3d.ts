@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { arrow } from './arrow.svelte'
 import type { Terrain } from './terrain3d'
 import { turnAt, type Turn } from '../../shared/glide'
+import { grownAt } from '../../shared/people3d'
 
 const LENGTH = 8 // yards from tip to tail, at the size first drawn
 const LEAST = 30 // pixels on the screen it never goes under, at that size
@@ -222,7 +223,7 @@ export class Arrow3d {
     this.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, this.up, back))
     const shows = this.terrain.player.step(arrow.shows, distance, now), flat = shows.character
     this.group.position.set(w.x, this.y, w.z).addScaledVector(this.up, LIFT * size * (1 - flat) + PLATE.lift * flat)
-    this.group.scale.set(1 - (1 - PLATE.wide) * flat, 1 - (1 - PLATE.high) * flat, 1 - (1 - PLATE.wide) * flat).multiplyScalar(size)
+    this.group.scale.set(1 - (1 - PLATE.wide) * flat, 1 - (1 - PLATE.high) * flat, 1 - (1 - PLATE.wide) * flat).multiplyScalar(size * (1 + (grownAt(distance) - 1) * flat)) // as large as the one on it, who would hide it from far away
     // the character stands on the plate, or on the ground when that goes
     const feet = this.y - (afloat ? this.terrain.player.deep(arrow.shows === 'both') : 0) + (arrow.shows === 'both' ? (PLATE.lift + HEIGHT * 1.2 * PLATE.high * size) * flat : 0),
       stands = this.terrain.player.stand(w.x, feet, w.z, this.pointing)

@@ -2,6 +2,7 @@
 // it asks for characterOf() of how it looks, what it wears and what it is on now: another look, another piece worn or
 // another mount is another path, and the app makes the model the first time a path is asked for (main/characters.ts).
 
+import { shownAt } from './people3d'
 import { playerLook, type KeptLook, type PlayerLook } from './player-look'
 import type { Going } from './player-moves'
 
@@ -54,12 +55,10 @@ export function characterOf(pieces: Record<string, unknown> | undefined, kept?: 
 /** What stands for the player on the 3D view up close: the arrow, the character on it, the character alone. */
 export const SHOWS = ['arrow', 'both', 'character'] as const
 export type Shows = (typeof SHOWS)[number]
-/** Yards from the camera from which the character shows, and within which it is all there: the user's choice in M36-F9. */
-const FAR = 70, NEAR = 60
 
 /** How much of the character shows and how much of the arrow, from 0 to 1, so far from the camera; came: how far the character is in coming in, 0 while there is no model of it. Together never less than one of them whole. */
 export function sharing(shows: Shows, yards: number, came: number): { character: number; arrow: number } {
-  const character = shows === 'arrow' ? 0 : Math.max(0, Math.min(1, (FAR - yards) / (FAR - NEAR))) * Math.max(0, Math.min(1, came))
+  const character = shows === 'arrow' ? 0 : shownAt(yards) * Math.max(0, Math.min(1, came))
   return { character, arrow: shows === 'character' ? 1 - character : 1 }
 }
 
