@@ -506,6 +506,10 @@ function createWindow(): void {
         // the way to the addon is not ready: the start send tells it
       }
     },
+    (told, counted) => {
+      const clock = (m: number): string => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
+      record.say(`hour: the game says ${clock(told)}, ${clock(counted)} was counted: not taken until it says so again`)
+    },
   )
   // How many cells of the strip a block may take, false for the whole edge: found again at each run of the app and of the
   // game, since what covered the strip may be gone.
