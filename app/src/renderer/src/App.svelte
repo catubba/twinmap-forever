@@ -1592,17 +1592,22 @@
     overflow: hidden;
   }
   /* The Guide block in the column: under Now, the lower 58% of it (the place chosen on the preview of M14-F2), its steps
-     scrolling on their own. Taken out into a panel, its place in the column is gone; closed, Now shows the next stop only;
-     over the map on a small screen it takes a third of the screen at most. */
+     scrolling on their own; with no steps to show (no guide open, or folded) as tall as what it says. Taken out into a
+     panel, its place in the column is gone; closed, Now shows the next stop only; over the map on a small screen it takes
+     a third of the screen at most. */
   .guide-home:has(> .block) {
     display: flex;
-    flex: 0 0 58%;
+    flex: none;
+    max-height: 58%;
     min-height: 0;
     box-shadow:
       inset 0 1px 0 var(--ink),
       inset 0 2px 0 var(--bronze-700),
       inset 0 3px 0 var(--ink);
     padding-top: 3px;
+  }
+  .guide-home:has(> .block :global(.steps)) {
+    height: 58%;
   }
   .guide-home > :global(.block) {
     display: flex;
@@ -1615,7 +1620,9 @@
     display: none;
   }
   .panel.over .guide-home:has(> .block) {
-    flex: none;
+    max-height: 34dvh;
+  }
+  .panel.over .guide-home:has(> .block :global(.steps)) {
     height: 34dvh;
   }
 
