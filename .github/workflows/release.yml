@@ -106,18 +106,26 @@ jobs:
           # The installer once more under a name with no version in it: the address of the latest one is then always
           # the same (releases/latest/download/Twinmap-Setup.exe), for the site and the README to link the download itself.
           cp "dist/Twinmap-Setup-$VERSION.exe" dist/Twinmap-Setup.exe
+          # The Mac and Linux apps of this version come later, the Mac one by hours at times. Until they do, the release holds
+          # those of the one before: the download buttons (releases/latest/download) always give an app, which updates itself.
+          KEPT=""
+          if [ -z "$PRE" ]; then
+            gh release download -R "$GITHUB_REPOSITORY" -D dist/kept -p 'Twinmap-mac-*' -p latest-mac.yml \
+              -p Twinmap-linux-x86_64.AppImage -p latest-linux.yml || echo "::warning::No Mac and Linux apps to keep from the last release"
+            KEPT=$(ls dist/kept/* 2>/dev/null || true)
+          fi
           gh release create "$GITHUB_REF_NAME" --title "Twinmap $VERSION" --notes-file notes.md $PRE \
             "dist/Twinmap-Setup-$VERSION.exe" "dist/Twinmap-Setup-$VERSION.exe.blockmap" $UPDATE_FILES dist/Twinmap-Setup.exe \
-            "dist/addon/TwinmapForever-$VERSION.zip" dist/addon/release.json
+            "dist/addon/TwinmapForever-$VERSION.zip" dist/addon/release.json $KEPT
 
-      # The Mac app comes from markus-barta's fork about twenty minutes after the release (mac-app.yml): started
-      # here, Mac app waits for it and attaches it as soon as it is there. Its schedule stays as the fallback.
+      # The Mac app comes from markus-barta's fork from twenty minutes to more than an hour after the release (mac-app.yml):
+      # started here, Mac app waits for it and puts it in place of the one before as soon as it is there. Its schedule stays as the fallback.
       # A pre-release gets no Mac app.
       - name: Start Mac app
         continue-on-error: true
         run: |
           case "$VERSION" in *-*) exit 0 ;; esac
-          gh workflow run mac-app.yml -R "$GITHUB_REPOSITORY" --ref main -f tag="$GITHUB_REF_NAME" -f wait=60
+          gh workflow run mac-app.yml -R "$GITHUB_REPOSITORY" --ref main -f tag="$GITHUB_REF_NAME" -f wait=180
 
       # The result goes into the release notes, and into virustotal.json for the badge of the README and of the site.
       # A scan that fails does not take the release back: it is published already.
@@ -169,7 +177,7 @@ jobs:
   # The Linux app, built on Linux once the release is there: the AppImage under the one name the download buttons
   # point to (releases/latest/download/Twinmap-linux-x86_64.AppImage), then latest-linux.yml, from which the
   # AppImages already on a machine update themselves. Attached after the AppImage, so it never names a file that is
-  # not there yet. The release is published already: a Linux build that fails does not take it back.
+  # not there yet. Both take the place of those of the release before (Publish the release). The release is published already: a Linux build that fails does not take it back.
   linux:
     needs: release
     runs-on: ubuntu-latest
@@ -196,5 +204,5 @@ jobs:
           npx electron-builder --linux AppImage --x64 --publish never -c.extraMetadata.version="$VERSION"
       - name: Attach it to the release
         run: |
-          gh release upload "$GITHUB_REF_NAME" dist/Twinmap-linux-x86_64.AppImage
-          gh release upload "$GITHUB_REF_NAME" dist/latest-linux.yml
+          gh release upload "$GITHUB_REF_NAME" dist/Twinmap-linux-x86_64.AppImage --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/latest-linux.yml --clobber
