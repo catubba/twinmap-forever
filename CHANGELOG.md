@@ -2,6 +2,12 @@
 
 What changed in each version of Twinmap, newest first. The section of a version is also the text of its release on GitHub and of the addon's file on CurseForge.
 
+## Next
+
+### New
+
+- **A route from another addon.** An addon can set Twinmap's route, so Next stop and the line on the map fill and move on as stops are done. It replaces only a route it set, or an empty one: a route you made stays until you Clear it. For addon authors: `docs/api.md` tells how.
+
 ## 1.15.0 - 2026-12-28
 
 ### New

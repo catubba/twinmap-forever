@@ -32,8 +32,8 @@ local FAST, SLOWEST = 5, 60 -- milliseconds a second a build may take: one that 
 local STEP = 20             -- rows read in one frame
 local TOLD = 20             -- different problems kept of one build
 
-local FEATURES = { panel = true, feed = true, guide = true, marks = true, actions = true, notices = true, pick = true }
-local v1 = { version = 2 } -- no v1.experimental: there is nothing on trial
+local FEATURES = { panel = true, feed = true, guide = true, marks = true, actions = true, notices = true, pick = true, route = true }
+local v1 = { version = 3 } -- no v1.experimental: there is nothing on trial
 
 ---------------------------------------------------------------------------
 -- Texts
@@ -802,6 +802,10 @@ function v1.Register(id, info)
     Guide = GuideSurface(p),
     Marks = Surface(p, "marks", MARK_SETS, MARKS_DEF, "build", ReadMarks),
     Notice = function(...) return ns.ApiNotice(p)(...) end, -- further down: it wants the sections
+    Route = function(...) return ns.ApiRoute(p)(...) end,
+    RouteNext = function(...) return ns.ApiRouteNext(p)(...) end,
+    AdvanceRoute = function(...) return ns.ApiAdvanceRoute(p)(...) end,
+    ClearRoute = function() return ns.ApiRoute(p)() end,
   }
 end
 
@@ -1068,6 +1072,85 @@ ns.sections[#ns.sections + 1] = { name = "notices", period = 1, refresh = 60, bu
   return { all = out }
 end }
 
+---------------------------------------------------------------------------
+-- A route: the stops Twinmap walks, as Next stop and the map show them
+---------------------------------------------------------------------------
+
+local ROUTE_STOPS = 30 -- as Twinmap's own route
+local ROUTE_STOP = Shape("map", Whole, "x", Finite, "y", Finite, "title", Label, "name", Label, "place", Place)
+
+local function RouteStop(v)
+  if not Table(v) then return end
+  local held = Fields(v, ROUTE_STOP, NewReading())
+  if not held then return end
+  local place = held.place or Place(v)
+  local title = held.title or held.name
+  if not place or not title then return end
+  return { map = place.map, x = place.x, y = place.y, title = title }
+end
+
+-- What each addon last asked of the route, by its folder: the app reads the lot on the section "addonroute".
+local asked = {} -- { id, stops, next, advance, none }
+
+local function Put(p, row)
+  for i, was in ipairs(asked) do
+    if was.id == p.id then asked[i] = row return true end
+  end
+  asked[#asked + 1] = row
+  return true
+end
+
+-- me:Route(def) sets the route, me:Route() takes this addon's away. Twinmap keeps a route the player made, and one of
+-- another addon: this only publishes what was asked; the app decides.
+local function Route(p)
+  return function(_, def)
+    if def == nil or (not IsSecret(def) and def == false) then return Put(p, { id = p.id, none = true }) end
+    if not Table(def) then return No("a route is a table of stops", p) end
+    if not List(def.stops) then return No("stops is a list", p) end
+    local stops = {}
+    for i = 1, math.min(#def.stops, ROUTE_STOPS) do
+      local stop = RouteStop(def.stops[i])
+      if not stop then return No(("stop %d is not a place with a title"):format(i), p) end
+      stops[i] = stop
+    end
+    if #stops == 0 then return No("a route has at least one stop", p) end
+    if #def.stops > ROUTE_STOPS then p.problem = ("a route has %d stops at most"):format(ROUTE_STOPS) end
+    local next = 1
+    if def.next ~= nil then
+      next = Whole(def.next)
+      if not next then return No("next is the stop to walk to, counted from 1", p) end
+    end
+    return Put(p, { id = p.id, stops = stops, next = next })
+  end
+end
+ns.ApiRoute = Route
+
+local function RouteNext(p)
+  return function(_, n)
+    n = Whole(n)
+    if not n then return No("next is the stop to walk to, counted from 1", p) end
+    return Put(p, { id = p.id, next = n })
+  end
+end
+ns.ApiRouteNext = RouteNext
+
+local function AdvanceRoute(p)
+  return function()
+    return Put(p, { id = p.id, advance = true })
+  end
+end
+ns.ApiAdvanceRoute = AdvanceRoute
+
+-- The routes the addons asked for, of those not turned off in the app. Not in a fight, as nothing of other addons.
+ns.sections[#ns.sections + 1] = { name = "addonroute", period = 1, refresh = 60, build = function()
+  if #asked == 0 then return end
+  local out = {}
+  for _, row in ipairs(asked) do
+    if not lane.off[row.id] then out[#out + 1] = row end
+  end
+  if #out > 0 then return { all = out } end
+end }
+
 -- In English: it is for the developer.
 function ns.ApiReport()
   local function Line(text) print((text:gsub("|", "||"))) end -- nothing of theirs becomes a code of the chat
@@ -1091,6 +1174,14 @@ function ns.ApiReport()
       end
     end
     for _, n in ipairs(p.notices) do Line(('  notice %s: "%s"'):format(n.key, n.text)) end
+    for _, row in ipairs(asked) do
+      if row.id == p.id then
+        if row.none then Line("  route: none")
+        elseif row.advance then Line("  route: advance")
+        elseif row.stops then Line(("  route: %d stops, next %d"):format(#row.stops, row.next or 1))
+        elseif row.next then Line(("  route: next %d"):format(row.next)) end
+      end
+    end
   end
   for _, why in ipairs(refused) do Line(why) end
 end
