@@ -85,7 +85,7 @@ function twoLines(rgb: Uint8Array, side: boolean): [Uint8Array, Uint8Array] {
  */
 export function startLink(
   tilesFolder: () => string | null = () => null,
-  looked: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number, loaded?: number) => void = () => {},
+  looked: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number, loaded?: number, heard?: number) => void = () => {},
   // Paused, a strip was seen on the game's window: the addon draws again (a /reload, a login) and is to be asked once more.
   drawnWhilePaused: () => void = () => {},
   // Whether a newer app comes by itself at the next start (update.ts): else the player is told how to get it.
@@ -97,8 +97,10 @@ export function startLink(
   // Something covers part of the strip: the cells a block may take to end before it. False when the game closes: what
   // covered it may be gone at the next start, and is looked for again.
   coverFound: (cells: number | false) => void = () => {},
+  // The game gave an hour far off the one counted, not taken until it is told again (shared/game.ts).
+  oddHour?: (told: number, counted: number) => void,
 ): { snapshot: () => LinkSnapshot; strip: () => string | null; inside: () => ReturnType<ReturnType<typeof startInside>['report']>; cut: (x: number, y: number, width: number, height: number) => ReturnType<typeof readRect>; pause: (on: boolean) => void; stop: () => void } {
-  const game = createGame(automaticUpdates)
+  const game = createGame(automaticUpdates, oddHour)
   // Inside a dungeon the game tells addons no place: there, and only there, it is found from the minimap on the screen.
   const inside = startInside(tilesFolder, undefined, far)
   let found: (Inside & { at: number }) | null = null
@@ -176,7 +178,7 @@ export function startLink(
     said = report
     if (report) look(performance.now() - began, report.why) // a new report: the look searched (health.ts)
     const cut = at as { x: number; y: number; size: number } | null
-    looked(report, cut && told ? told.seen : null, () => !!cut && showsOnly(window, cut.x, cut.y, cut.size), now, game.state.sections.pos?.load)
+    looked(report, cut && told ? told.seen : null, () => !!cut && showsOnly(window, cut.x, cut.y, cut.size), now, game.state.sections.pos?.load, game.state.updatedAt.pos)
   }
 
   // Gives how long until the next tick: the strip is read every READ_EVERY only while there is one to read.

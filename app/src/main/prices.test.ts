@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, utimesSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync, existsSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { PricesTold } from '../shared/ah'
 import { startPrices } from './prices'
 
@@ -160,6 +160,37 @@ test('a Chinese house is told with the typical price its hours have, asked again
     again.stop()
   } finally {
     prices.stop()
+    server.close()
+  }
+})
+
+test('an app built with the key asks for every file with it, one built without asks as before', async () => {
+  const asked: [string, unknown, unknown][] = []
+  const server = createServer((req, res) => {
+    asked.push([req.url!, req.headers['x-twinmap'], req.headers['if-none-match']])
+    res.writeHead(200, { etag: '"one"', 'content-type': 'application/json' }).end(JSON.stringify(req.url === '/eu/111.json' ? LISTING : { hours: [], keys: {} }))
+  })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+  const folder = mkdtempSync(join(tmpdir(), 'twinmap-prices-'))
+  try {
+    for (const key of ['', 'the-key']) {
+      vi.stubEnv('MAIN_VITE_PRICES_KEY', key)
+      rmSync(join(folder, 'eu-111-hours.json'), { force: true }) // or the disk answers for it
+      const prices = startPrices(folder, () => {}, base)
+      prices.want('EU', 111)
+      await vi.waitFor(() => expect(prices.told().checked).not.toBeNull())
+      await prices.history(['2589'], 0)
+      prices.stop()
+    }
+    expect(asked).toEqual([
+      ['/eu/111.json', undefined, undefined],
+      ['/eu/111/hours.json', undefined, undefined],
+      ['/eu/111.json', 'the-key', '"one"'], // beside what it said already
+      ['/eu/111/hours.json', 'the-key', undefined],
+    ])
+  } finally {
+    vi.unstubAllEnvs()
     server.close()
   }
 })

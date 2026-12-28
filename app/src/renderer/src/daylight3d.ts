@@ -1,5 +1,5 @@
 // The light of the 3D view by the hour of the game's day (M23-F10): the view's light of today is noon's, and every other
-// hour is that light times the colour of the hour against noon's, from the game's tables where the camera looks
+// hour is that light times the colour of the hour against noon's, from the game's tables, one for the whole continent
 // (shared/light.ts). The sun goes round with the hour, the moon at night; the sky and the haze far off take the colour
 // of the hour; the sea is darkened as the ground; the windows of the buildings light up at night (buildings3d.ts).
 // Off, or before the game tells its hour, the light is today's.
@@ -9,8 +9,6 @@ import { TILES } from './web'
 
 /** How lit the windows are, 0 by day and 1 at night: the uniform of every material that glows. */
 export const night = { value: 0 }
-
-const B = 1600 / 3 // yards a block: the view's x and z are 32 blocks from the middle of the world
 
 export class Daylight {
   /** The game's lights, once the window has them (light.json, made after the map: asked again every 30 seconds until then). */
@@ -77,15 +75,15 @@ export class Daylight {
     this.last = ''
   }
 
-  /** The light for the place looked at, on the map given (null: a dungeon, lit as today, its sky its own); true when it changed. */
-  step(target: THREE.Vector3, map: number | null): boolean {
+  /** The light of the map given (null: a dungeon, lit as today, its sky its own); true when it changed. */
+  step(map: number | null): boolean {
     const minutes = this.on && map !== null ? this.minutes : null
     if (minutes !== null && !this.facts) this.ask()
-    // a change of a minute, or of 20 yards, is seen; less is not worth a frame
-    const key = map === null ? 'dungeon' : minutes === null || !this.facts ? 'today' : `${Math.floor(minutes)} ${map} ${Math.round(target.x / 20)} ${Math.round(target.z / 20)}`
+    // a change of a minute is seen; less is not worth a frame
+    const key = map === null ? 'dungeon' : minutes === null || !this.facts ? 'today' : `${Math.floor(minutes)} ${map}`
     if (key === this.last) return false
     this.last = key
-    const light = minutes === null || !this.facts ? null : lightAt(this.facts, map!, 32 * B - target.z, 32 * B - target.x, minutes)
+    const light = minutes === null || !this.facts ? null : lightAt(this.facts, map!, minutes)
     if (!light) {
       this.ambient.color.set(0xffffff)
       this.sun.color.set(0xffffff)

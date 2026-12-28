@@ -2,6 +2,7 @@
 // It is fed the readings of the strip, one after the other, and nothing else changes it.
 import type { MinimapPlace } from './minimap'
 import { withMessage, type ExtPanel } from './ext'
+import { minutesFrom } from './light'
 import { PROTOCOL, type Reading } from './strip'
 import { t } from './i18n'
 
@@ -22,6 +23,14 @@ export interface Position {
   speed?: number
   /** True on a mount. */
   mount?: boolean
+  /** The look of that mount, a row of CreatureDisplayInfo; missing when the game does not tell which it is. */
+  ride?: number
+  /** True on a flight master's flight. */
+  taxi?: boolean
+  /** True in the water, off the ground. */
+  swim?: boolean
+  /** The form or stance the character is in, by the game's number; then, a moment later, the look and the file of the model the game shows of it, 0 for what it does not tell. */
+  form?: [id: number, look?: number, file?: number]
   /** The dungeon, raid or battleground the character is inside; missing in the open world. */
   inst?: Instance
   /** Seconds the last loading screen lasted, told for a few seconds after it: the app drops the samples of the minimap taken meanwhile (samples.ts). */
@@ -123,7 +132,13 @@ export function protocolMismatch(addon: number, automaticUpdates = true): Protoc
   return { addon, app: PROTOCOL, update, message }
 }
 
-export function createGame(automaticUpdates = true): { state: GameState; feed: (reading: Reading, now?: number) => void } {
+/** Minutes the hour of the game may be off the one counted on from the last before it has to be told twice. */
+const HOUR_OFF = 10
+/** Milliseconds between the two: the addon looks at the hour every 15 seconds. */
+const HOUR_AGAIN = 5000
+
+/** oddHour: told when the game gives an hour that is not taken yet, with that and the one counted, in minutes since midnight. */
+export function createGame(automaticUpdates = true, oddHour: (told: number, counted: number) => void = () => {}): { state: GameState; feed: (reading: Reading, now?: number) => void } {
   const state: GameState = { sections: {}, updatedAt: {}, protocol: null, blocks: 0, lost: 0, corrupt: 0 }
   const pending = new Map<string, { version: number; parts: Map<number, string> }>()
   // The text of each section as it last came: sent again the same (the addon repeats some every few seconds), the
@@ -136,6 +151,27 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
   let who: string | undefined
   let since = 0
   let foreign = { protocol: -1, times: 0 }
+
+  // The hour of the game's day, which the light of the 3D view follows: one far off the hour counted on from the last is taken
+  // only when it is told again. Told once, it would light the map as by day for a moment in the middle of the night.
+  let odd: { minutes: number; at: number } | null = null
+  const near = (told: number, from: number, at: number, now: number): boolean => {
+    const off = Math.abs(told - from - (now - at) / 60000) % 1440
+    return Math.min(off, 1440 - off) <= HOUR_OFF
+  }
+  function hourTaken(data: unknown, now: number): boolean {
+    const told = minutesFrom(data), last = minutesFrom(state.sections.time), at = state.updatedAt.time
+    const again = told !== null && odd !== null && near(told, odd.minutes, odd.at, now)
+    if (told === null || last === null || at === undefined || near(told, last, at, now) || (again && now - odd!.at >= HOUR_AGAIN)) {
+      odd = null
+      return true
+    }
+    if (!again) {
+      odd = { minutes: told, at: now }
+      oddHour(told, Math.floor(last + (now - at) / 60000) % 1440)
+    }
+    return false
+  }
 
   function feed(reading: Reading, now = Date.now()): void {
     if (reading.kind === 'none') return
@@ -186,6 +222,7 @@ export function createGame(automaticUpdates = true): { state: GameState; feed: (
         state.ext = withMessage(state.ext ?? {}, data, now, reading.section)
         return
       }
+      if (reading.section === 'time' && !hourTaken(data, now)) return
       state.sections[reading.section] = data
       state.updatedAt[reading.section] = now
       texts.set(reading.section, json)

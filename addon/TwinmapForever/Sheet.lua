@@ -8,12 +8,15 @@
 -- saved) is sent everything again, under a revision past the app's.
 -- Section "sheet": { key = full name, code, rev, p = { piece = data, ... } }, only the pieces newer
 -- than what the app holds; nothing at all when it holds everything.
---   who   { name, race, class, level }   race and class as the game's tokens ("Gnome", "WARLOCK")
+--   who   { name, race, class, level, sex }   race and class as the game's tokens ("Gnome", "WARLOCK"); sex as UnitSex
+--         numbers it, 2 male and 3 female
 --   money copper
 --   bags  { { b = container, n = slots, s = { { slot, item, count, key }, ... } }, ... } backpack, bags, reagent bag, keyring
 --   bank  the same for the bank and its bags, as they were when last open
 --   gear  { { slot, item, durability, most, key }, ... } durability missing for what does not wear (0 and 0 before a key)
 --         key: the item's link (below) when it is more than "item:ID", as one with a suffix ("of the Bear") or an enchant
+--   shown { { slot, item, look }, ... } how each piece worn looks, as the wardrobe has it: a row of the client's
+--         ItemModifiedAppearance, beside the item it is of (Moves.lua). Missing until the game has told it
 --   tips  { [key] = { { left, colour, right, colour }, ... } } the lines of the game's own tooltips (C_TooltipInfo), sent
 --         until the app holds them, then no more: the app keeps them all. Those of items never met too, when the app asks
 --         for them (its part "tips", a list of keys). Colour "rrggbb", "" for white; right and its
@@ -42,6 +45,7 @@
 --   explored { [zone's map] = { "x:y", ... } } the pieces of each zone's map the character has explored, as the game's map
 --           lights them: where each sits on the zone's picture (offsetX and offsetY of GetExploredMapTextures, which are
 --           columns 4 and 5 of the client's WorldMapOverlay). A zone with nothing explored is left out
+--   library { quest, ... } the library books of Forever handed in, by the quest of each (LIBRARY below); missing until one is
 --   auctions { [house] = { at, h, a = { { id, item, quantity, buyout, seconds, key }, ... } }, ... } the character's auctions
 --           on sale, as the game listed them when the auction house was last open, one entry for each house ("A", "H" or
 --           "N" for the neutral one): at, the second of the server they were read at; h, what tells the house (region,
@@ -671,6 +675,26 @@ local function Explored(now)
   return exploredOut
 end
 
+-- The library books of Forever (38 lie about the world, each brought once to a librarian), by the quest of each: those
+-- done, asked of the game when a quest is handed in and every LIBRARY_AGAIN seconds. One handed in stays so: at login the
+-- game may tell its quests late, and what was read before is kept.
+local LIBRARY_AGAIN = 60
+local LIBRARY = { 78124, 78127, 78142, 78143, 78145, 78146, 78147, 78148, 78149, 79091, 79092, 79093, 79094, 79095, 79096, 79097, 79535, 79947, 79948,
+  79949, 79950, 79951, 79952, 81947, 81949, 81952, 81953, 81954, 81955, 81956, 84395, 84396, 84397, 84398, 84399, 84400, 84401, 84402 }
+local libraryOut, libraryAt = nil, 0
+
+local function Library(s, now)
+  if now < libraryAt then return libraryOut end
+  libraryAt = now + LIBRARY_AGAIN
+  local done, held, out = {}, s.pieces.library and s.pieces.library.data, {}
+  for _, quest in ipairs(type(held) == "table" and held or {}) do done[quest] = true end
+  for _, quest in ipairs(LIBRARY) do
+    if done[quest] or Try(C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted or IsQuestFlaggedCompleted, quest) == true then out[#out + 1] = quest end
+  end
+  if #out > 0 then libraryOut = out end
+  return libraryOut
+end
+
 -- The character's auctions (C_AuctionHouse on Forever, in the game on 4 December 2026): the game asks for them itself when
 -- the auction house opens and tells it with OWNED_AUCTIONS_UPDATED, often twice, the first time empty. Read at each one;
 -- the house read last time is kept beside the others. Should none come 3 seconds after the opening, they are asked for once.
@@ -701,11 +725,12 @@ local function Read(s)
   local _, race = Try(UnitRace, "player")
   local _, class = Try(UnitClass, "player")
   local pieces = {
-    who = { name = Key(), race = Str(race), class = Str(class), level = Num(Try(UnitLevel, "player")) },
+    who = { name = Key(), race = Str(race), class = Str(class), level = Num(Try(UnitLevel, "player")), sex = Num(Try(UnitSex, "player")) },
     money = Num(Try(GetMoney)),
     bags = Containers(BAGS),
     gear = Worn(),
   }
+  pieces.shown = ns.Shown(pieces.gear)
   if bankOpen then pieces.bank = Containers(BANK) end
   local now = GetTime()
   if now >= slowAt then
@@ -718,6 +743,7 @@ local function Read(s)
   pieces.flights = Flights(s)
   pieces.travel = Travel()
   pieces.explored = Explored(now)
+  pieces.library = Library(s, now)
   pieces.auctions = Auctions(s)
   return pieces
 end
@@ -899,7 +925,7 @@ frame:RegisterEvent("TAXIMAP_CLOSED")
 frame:RegisterEvent("UNIT_SPELLCAST_SENT")
 frame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 for _, event in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRAIT_CONFIG_UPDATED",
-  "CHARACTER_POINTS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED", "TAXI_NODE_STATUS_CHANGED", "MAP_EXPLORATION_UPDATED", "AUCTION_HOUSE_SHOW", "OWNED_AUCTIONS_UPDATED" }) do
+  "CHARACTER_POINTS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED", "TAXI_NODE_STATUS_CHANGED", "QUEST_TURNED_IN", "MAP_EXPLORATION_UPDATED", "AUCTION_HOUSE_SHOW", "OWNED_AUCTIONS_UPDATED" }) do
   pcall(frame.RegisterEvent, frame, event) -- one the game does not have is left out
 end
 -- A trainer's window is read on its own clock, not the strip's: paused, the strip takes no sheet, and
@@ -930,6 +956,8 @@ frame:SetScript("OnEvent", function(_, event, recipe, ...)
     askAt = GetTime() + 3
   elseif event == "MAP_EXPLORATION_UPDATED" then
     exploredAt = 0
+  elseif event == "QUEST_TURNED_IN" then
+    libraryAt = 0
   elseif event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED" then
     bankOpen = event == "BANKFRAME_OPENED"
   elseif event == "TAXIMAP_OPENED" or event == "TAXIMAP_CLOSED" or event == "TAXI_NODE_STATUS_CHANGED" then

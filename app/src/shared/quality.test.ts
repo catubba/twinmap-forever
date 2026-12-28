@@ -9,6 +9,7 @@ test('each step is itself; one switch changed, or more trees than High has, is C
   expect(qualityOf(set('medium', { density: 'many' }))).toBe('medium')
   expect(qualityOf(set('high', { density: 'many' }))).toBe('custom')
   expect(qualityOf(set('high', { objects: false }))).toBe('custom')
+  expect(qualityOf(set('medium', { npcs: false }))).toBe('custom')
   expect(qualityOf(set('low', { daynight: false }))).toBe('custom')
 })
 

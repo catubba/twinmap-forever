@@ -11,6 +11,7 @@ import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
 import { dropperFor, MANY, type BossDrops } from '../shared/loot'
 import { GATHER_PLACES } from '../shared/gather-places'
+import { LIBRARIANS } from '../shared/library'
 import { goodsOf, resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
 import { t, type Key } from '../shared/i18n'
 import { DUNGEON_TRAINERS } from '../shared/dungeon-trainers'
@@ -424,7 +425,7 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     // Told by the English title, whatever the game's language.
     const title = String(db.get('Npc', id, NPC.sub, true) ?? '')
     const trains = layers.includes('trainers') ? trainerKind(id, title) : undefined, goods = layers.includes('vendors') ? goodsOf(title) : undefined
-    const pin = { name, ...(typeof sub === 'string' && sub ? { sub } : {}), layers, side, ...(panel && { npc: id }), ...(sold.has(id) && { sells: sold.get(id) }), ...(trains && { trains }), ...(goods && { goods }) }
+    const pin = { name, ...(typeof sub === 'string' && sub ? { sub } : {}), layers, side, who: id, ...(panel && { npc: id }), ...(sold.has(id) && { sells: sold.get(id) }), ...(trains && { trains }), ...(goods && { goods }) }
     add('Npc', id, pin)
     // A trainer inside a dungeon, where QuestieDB has no place: on the map of the dungeon only.
     if (inside) pins.push({ area: 0, x: 0, y: 0, ...pin, inside })
@@ -444,6 +445,28 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     const caught: NonNullable<FixedPin['caught']> = []
     for (let i = 0; i + 1 < counts.length; i += 2) caught.push([counts[i]!, fishName.get(counts[i]!) ?? '', counts[i + 1]!])
     pins.push({ area: area!, x: x!, y: y!, name: caught.map(([, name]) => name).join(', '), layers: ['fishing'], caught })
+  }
+  pins.push(...libraryBooks(db))
+  return pins
+}
+
+/**
+ * The library books (shared/library.ts), each where it lies, some in two places. A book is what a quest asks for that a
+ * librarian ends and that is begun by the very object the book is taken from: the librarians' other quests are not.
+ */
+export function libraryBooks(db: Questie): FixedPin[] {
+  const pins: FixedPin[] = [], numbers = (v: unknown): number[] => list(v).filter((n): n is number => typeof n === 'number')
+  for (const quest of db.ids.Quest) {
+    if (!numbers(at(db.get('Quest', quest, QUEST.finishedBy), 1)).some((npc) => LIBRARIANS.includes(npc))) continue
+    const from = numbers(at(db.get('Quest', quest, QUEST.startedBy), 2))
+    for (const asked of list(at(db.get('Quest', quest, QUEST.objectives), 3))) {
+      const item = numbers(asked)[0], name = item !== undefined && db.get('Item', item, ITEM.name)
+      if (item === undefined || typeof name !== 'string') continue
+      for (const object of numbers(db.get('Item', item, ITEM.objectDrops)).filter((o) => from.includes(o)))
+        for (const [area, spots] of Object.entries(db.places('Object', object)))
+          // Where QuestieDB has two spots a step apart it is one book.
+          spots.forEach(([x, y], i) => spots.slice(0, i).some(([u, v]) => Math.hypot(u - x, v - y) <= SAME_NODE) || pins.push({ area: +area, x, y, name, layers: [], book: { item, quest } }))
+    }
   }
   return pins
 }
@@ -693,6 +716,8 @@ export function questPins(db: Questie, shown: QuestieShown, money: Map<number, n
       numbered.set(pin, (numbered.get(pin) ?? new Set()).add(icon.quest))
       const stands = found && (type === 'objective' || found.far < SAME_SPOT) ? found.who : who.length === 1 ? who[0]! : null
       if (stands && !standing.has(pin)) standing.set(pin, stands)
+      // Not at an icon Questie moved: nobody stands there.
+      if (type !== 'objective' && found && found.far < SAME_SPOT && found.who[0] === 'Npc') pin.who ??= found.who[1]
       if (pin.quests.includes(quest)) continue
       pin.quests.push(quest)
       const [xpLevel, xp] = db.xp.get(icon.quest) ?? [], copper = money.get(icon.quest)

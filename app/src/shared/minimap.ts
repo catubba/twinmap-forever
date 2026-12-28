@@ -108,6 +108,9 @@ const SHOWN = 0.02
 const SHOWN_NEAR = 0.003
 // and the place must be this like it: of 155 such minimaps put around their true place, 110 were right at 0.8 or more and none wrong, under it 20 right and 25 wrong.
 const LIKE_LITTLE = 0.8
+// A hut hardly wider than the arrow shows less still, 0.1% to 0.3% (Zul'Farrak): only this close to the last place, where nothing else is as like it.
+const SHOWN_LEAST = 0.001
+const LEAST_REACH = 12 // yards
 // A minimap that shows less than SHOWN over LIT may be a dark one (the cove of the ship in Deadmines): there what stands out this much
 // from its middle grey shows something.
 const OVER_DARK = 8
@@ -207,10 +210,10 @@ interface Shown {
   keep: number
 }
 
-/** The greys of the middle of a minimap up to a part of its radius, the arrow left out: how many pixels, how many over LIT, and of each grey. */
-function greysOf(box: Box, keep: number, marks: Uint8Array | null): { all: number; lit: number; counts: Int32Array } {
+/** The greys of the middle of a minimap up to a part of its radius, the arrow left out: how many pixels, how many over LIT, of each grey, and of each green. */
+function greysOf(box: Box, keep: number, marks: Uint8Array | null): { all: number; lit: number; counts: Int32Array; greens: Int32Array } {
   let all = 0, lit = 0
-  const half = box.size / 2, counts = new Int32Array(256)
+  const half = box.size / 2, counts = new Int32Array(256), greens = new Int32Array(256)
   for (let y = 0; y < box.size; y++) {
     for (let x = 0; x < box.size; x++) {
       const far = Math.hypot(x + 0.5 - half, y + 0.5 - half) / half
@@ -218,20 +221,26 @@ function greysOf(box: Box, keep: number, marks: Uint8Array | null): { all: numbe
       all++
       const g = grey(box.rgb, (y * box.size + x) * 3)
       counts[Math.round(g)]!++
+      greens[box.rgb[(y * box.size + x) * 3 + 1]!]!++
       if (g > LIT) lit++
     }
   }
-  return { all, lit, counts }
+  return { all, lit, counts, greens }
 }
 
 function shownPart(box: Box, marks: Uint8Array | null): Shown {
-  const { all, lit, counts } = greysOf(box, KEEP, marks), plain = { shown: all ? lit / all : 0, over: LIT, keep: KEEP }
+  const { all, lit, counts, greens } = greysOf(box, KEEP, marks), plain = { shown: all ? lit / all : 0, over: LIT, keep: KEEP }
   if (plain.shown >= FEW_LIT) return plain
-  let middle = 0
-  for (let n = counts[0]!; n < all / 2; ) n += counts[++middle]!
+  const middleOf = (of: Int32Array): number => {
+    let at = 0
+    for (let n = of[0]!; n < all / 2; ) n += of[++at]!
+    return at
+  }
+  const middle = middleOf(counts)
   // Dark ground is not black, and something stands out from it: else it is a small room on the black, or on the plain grey an addon lays there.
   const over = middle + OVER_DARK
-  if (middle <= BLACK || over >= LIT) return plain
+  // The red glow of low health over the black is no ground either: it has no green.
+  if (middle <= BLACK || over >= LIT || middleOf(greens) <= 1) return plain
   const outOf = (of: Int32Array): number => of.subarray(over + 1, LIT + 1).reduce((n, count) => n + count, 0)
   const dark = outOf(counts)
   if (dark >= all * DARK && (plain.shown < SHOWN || dark > lit)) return { shown: dark / all, over, keep: KEEP }
@@ -400,7 +409,8 @@ export interface Found {
  */
 export function locate(levels: Levels, box: Box, zoom: number, near?: { u: number; v: number }, width?: number, reach = NEAR): Found | null {
   const across = width ?? INDOOR_YARDS[zoom]
-  if (!across || box.size < 32 || madeOf(box).shown < (near ? SHOWN_NEAR : SHOWN)) return null
+  if (!across || box.size < 32 || madeOf(box).shown < (near ? SHOWN_LEAST : SHOWN)) return null
+  if (madeOf(box).shown < SHOWN_NEAR) reach = Math.min(reach, LEAST_REACH)
   const { u0, v0 } = levels.mosaic
   let at: { x: number; y: number; score: number } | null = null, yards = 0
   for (const level of levels.at) {

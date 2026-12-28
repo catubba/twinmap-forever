@@ -4,15 +4,17 @@ name: Sign macOS builds
 # until that project has an Apple Developer account of its own.
 #
 # Every 30 minutes this looks at the latest release there. A release with a macOS build that is not signed
-# here yet is built from its public source at its tag, in a job that holds no secret: whatever runs during
-# the build (npm install scripts included) never sits next to the signing key. A second job, which runs only
+# here yet is built from its public source at its tag, in a job without the signing key: whatever runs during
+# the build (npm install scripts included) never sits next to it. The build itself, not the install, gets the
+# one key made for it, which the app asks for auction prices with and carries inside. A second job, which runs only
 # the commands in this file and can only read this repository, signs that build inside out, notarizes and
 # staples it. A third job, with no secret, publishes it as release mac-<their tag> of this fork, where their
 # release workflow picks it up and checks it. Tags of this fork never start with v: release.yml builds the
 # Windows app for those.
 #
 # There is one app for Apple Silicon (arm64) and, from the tags whose package.json has dist:mac:intel on, one for
-# Intel Macs (x64). Each is built and signed in jobs of its own; the release is published once, with all of them.
+# Intel Macs (x64). One app per run, Apple Silicon first: its run makes the release, and a later one adds the Intel
+# app to it. An Intel app that fails or finds no runner never holds up the other.
 on:
   schedule:
     - cron: '7,37 * * * *'
@@ -26,6 +28,11 @@ on:
         description: Publish a release. Off, the signed build stays an artifact of the run (always off for a commit SHA).
         type: boolean
         default: true
+      arch:
+        description: The app of a run that does not publish, for Apple Silicon (arm64) or Intel Macs (x64). One that publishes takes the first not signed yet.
+        type: choice
+        options: [arm64, x64]
+        default: arm64
 
 permissions:
   contents: read
@@ -47,7 +54,7 @@ jobs:
       version: ${{ steps.find.outputs.version }}
       publish: ${{ steps.find.outputs.publish }}
       todo: ${{ steps.find.outputs.todo }}
-      archs: ${{ steps.find.outputs.archs }}
+      arch: ${{ steps.find.outputs.arch }}
     steps:
       - id: find
         env:
@@ -55,41 +62,51 @@ jobs:
           INPUT_REF: ${{ inputs.ref }}
           # A scheduled run has no inputs: it publishes.
           PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
+          TRIAL_ARCH: ${{ inputs.arch || 'arm64' }}
         run: |
           set -euo pipefail
           ref="${INPUT_REF:-$(gh release view -R "$UPSTREAM" --json tagName --jq .tagName)}"
           # Everything written to the outputs is checked first: the values reach git, tag names and file names.
           # The version is the tag's, as their release.yml builds the Windows app with it (package.json says 0.0.0).
-          if [[ "$ref" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]]; then version="${BASH_REMATCH[1]}" publish="$PUBLISH"
-          elif [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then version="0.0.0-trial.${ref:0:7}" publish=false
+          if [[ "$ref" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]]; then version="${BASH_REMATCH[1]}" publish="$PUBLISH" commit="tags/$ref"
+            # A tag alone is not enough: what is built from one gets the key for the prices.
+            [ "$(gh release view "$ref" -R "$UPSTREAM" --json isDraft --jq .isDraft)" = false ] || { echo "::error::$ref is not a release of $UPSTREAM"; exit 1; }
+          elif [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then version="0.0.0-trial.${ref:0:7}" publish=false commit="$ref"
           else echo "::error::Not a version tag or a full commit SHA: $ref"; exit 1; fi
-          sha=$(gh api "repos/$UPSTREAM/commits/$ref" --jq .sha)
+          sha=$(gh api "repos/$UPSTREAM/commits/$commit" --jq .sha)
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No commit for $ref"; exit 1; }
-          todo=true archs='["arm64"]'
           package=$(gh api "repos/$UPSTREAM/contents/app/package.json?ref=$sha" --jq .content | base64 --decode)
           # Tags from before the Intel app have none to sign, and their releases here are done without it.
-          if jq -e '.scripts["dist:mac:intel"]' <<<"$package" >/dev/null; then archs='["arm64","x64"]'; fi
-          if ! jq -e '.scripts["dist:mac"]' <<<"$package" >/dev/null; then
+          archs=()
+          if jq -e '.scripts["dist:mac"]' <<<"$package" >/dev/null; then archs+=(arm64); fi
+          if jq -e '.scripts["dist:mac:intel"]' <<<"$package" >/dev/null; then archs+=(x64); fi
+          todo=true arch=arm64
+          if [ "${#archs[@]}" = 0 ]; then
             echo "$ref has no macOS build: nothing to sign."; todo=false
-          elif [ "$publish" = true ] && state=$(gh release view "mac-$ref" -R "$GITHUB_REPOSITORY" --json isDraft,assets 2>/dev/null); then
-            # Done means published with both files of every app. Anything else needs a look, not a silent skip.
-            if jq -e --arg version "$version" --argjson archs "$archs" '(.isDraft | not) and
-              ([.assets[].name] as $have | all($archs[] | "Twinmap-\($version)-\(.).zip" | (., . + ".sha256"); . as $file | any($have[]; . == $file)))' <<<"$state" >/dev/null; then
-              echo "mac-$ref is signed already."; todo=false
-            else
-              echo "::error::Release mac-$ref exists but is a draft or lacks its files: delete it to sign again."; exit 1
-            fi
+          elif [ "$publish" != true ]; then
+            arch="$TRIAL_ARCH"
+            [[ " ${archs[*]} " == *" $arch "* ]] || { echo "::error::$ref has no app for $arch"; exit 1; }
+          elif state=$(gh release view "mac-$ref" -R "$GITHUB_REPOSITORY" --json isDraft,assets 2>/dev/null); then
+            # An app is done when both its files are in the published release, and the first with neither is next. The
+            # release is made with the arm64 app in it. Anything else needs a look, not a silent skip.
+            if [ "$(jq .isDraft <<<"$state")" != false ]; then echo "::error::Release mac-$ref is a draft: delete it to sign again."; exit 1; fi
+            todo=false
+            for a in "${archs[@]}"; do
+              zip="Twinmap-$version-$a.zip"
+              case "$a $(jq --arg zip "$zip" '[.assets[].name | select(. == $zip or . == $zip + ".sha256")] | length' <<<"$state")" in
+                *" 2") echo "mac-$ref has its $a app already." ;;
+                "x64 0") arch=x64 todo=true; break ;;
+                *) echo "::error::Release mac-$ref lacks $zip or its .sha256: delete what is left of that app (the whole release for arm64) to sign it again."; exit 1 ;;
+              esac
+            done
           fi
-          echo "$ref = $sha, version $version, apps $archs, publish $publish, to do $todo"
-          { echo "ref=$ref"; echo "sha=$sha"; echo "version=$version"; echo "publish=$publish"; echo "todo=$todo"; echo "archs=$archs"; } >> "$GITHUB_OUTPUT"
+          echo "$ref = $sha, version $version, app $arch, publish $publish, to do $todo"
+          { echo "ref=$ref"; echo "sha=$sha"; echo "version=$version"; echo "publish=$publish"; echo "todo=$todo"; echo "arch=$arch"; } >> "$GITHUB_OUTPUT"
 
-  # Their code runs here, with no secret and a read-only token.
+  # Their code runs here, with a read-only token and no secret but the key for the prices, in the step that builds.
   build:
     needs: find
     if: needs.find.outputs.todo == 'true'
-    strategy:
-      matrix:
-        arch: ${{ fromJSON(needs.find.outputs.archs) }}
     # Intel: GitHub often gives no arm64 runner for hours (catubba/twinmap-forever#444). The arm64 app is built here
     # all the same: dist:mac passes --arm64, the capture helper is compiled with -target arm64, and the native
     # packages are swapped below. The sign job checks the result.
@@ -97,11 +114,11 @@ jobs:
     env:
       SHA: ${{ needs.find.outputs.sha }}
       VERSION: ${{ needs.find.outputs.version }}
-      ARCH: ${{ matrix.arch }}
+      ARCH: ${{ needs.find.outputs.arch }}
       # What lipo calls it, their script that builds it, and the folder electron-builder writes it in.
-      CODE: ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}
-      SCRIPT: ${{ matrix.arch == 'x64' && 'dist:mac:intel' || 'dist:mac' }}
-      BUILT: ${{ matrix.arch == 'x64' && 'app/dist/mac/Twinmap.app' || 'app/dist/mac-arm64/Twinmap.app' }}
+      CODE: ${{ needs.find.outputs.arch == 'x64' && 'x86_64' || 'arm64' }}
+      SCRIPT: ${{ needs.find.outputs.arch == 'x64' && 'dist:mac:intel' || 'dist:mac' }}
+      BUILT: ${{ needs.find.outputs.arch == 'x64' && 'app/dist/mac/Twinmap.app' || 'app/dist/mac-arm64/Twinmap.app' }}
     steps:
       - name: Check the values from the first job
         run: '[[ "$SHA" =~ ^[0-9a-f]{40}$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ && "$ARCH" =~ ^(arm64|x64)$ ]]'
@@ -114,7 +131,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false # v5 caches by itself: never a cache in the way to the signing key
-      - name: Build Twinmap.app as their app-mac job does, with the version of the tag
+      - name: Install the packages, the native ones for arm64
         working-directory: app
         run: |
           set -euo pipefail
@@ -136,6 +153,21 @@ jobs:
             mkdir -p "$path" && tar -xzf "$RUNNER_TEMP/$tgz" -C "$path" --strip-components=1
             echo "$name@$version for $ARCH"
           done < "$RUNNER_TEMP/native.txt"
+      # With the version of the tag, and with the key the Mac app asks for prices with (app/src/main/prices.ts there).
+      # Their mac-app.yml builds the same tag with the same key and compares: without it here, or with another one, it
+      # refuses the app, so an empty secret stops the run before anything is published. So does one that is not hex
+      # digits: where the two apps differ, their public log prints the lines and hides only those. Only what they
+      # released gets the key: a trial of a bare commit is built without, as from the source.
+      - name: Build Twinmap.app with the key for the prices
+        working-directory: app
+        env:
+          RELEASED: ${{ startsWith(needs.find.outputs.ref, 'v') }}
+          MAIN_VITE_PRICES_KEY: ${{ startsWith(needs.find.outputs.ref, 'v') && secrets.PRICES_KEY_MAC || '' }}
+        run: |
+          set -euo pipefail
+          if [ "$RELEASED" = true ] && ! [[ "$MAIN_VITE_PRICES_KEY" =~ ^[0-9a-fA-F]{32,}$ ]]; then
+            echo "::error::The secret PRICES_KEY_MAC is not set, or is not 32 or more hex digits"; exit 1
+          fi
           npm run "$SCRIPT" -- -c.extraMetadata.version="$VERSION"
       - name: The app and its capture helper are for that Mac only
         run: |
@@ -148,7 +180,7 @@ jobs:
       - run: ditto -c -k --keepParent "$BUILT" Twinmap-unsigned.zip
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: unsigned-${{ matrix.arch }}
+          name: unsigned-${{ needs.find.outputs.arch }}
           path: Twinmap-unsigned.zip
           retention-days: 3
 
@@ -156,21 +188,18 @@ jobs:
   # which is treated as untrusted data. This job can only read this repository; the next one publishes.
   sign:
     needs: [find, build]
-    strategy:
-      matrix:
-        arch: ${{ fromJSON(needs.find.outputs.archs) }}
     runs-on: macos-15-intel # codesign, notarytool and stapler do not depend on the runner's CPU
     environment: mac-signing
     env:
       VERSION: ${{ needs.find.outputs.version }}
-      ARCH: ${{ matrix.arch }}
-      CODE: ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}
+      ARCH: ${{ needs.find.outputs.arch }}
+      CODE: ${{ needs.find.outputs.arch == 'x64' && 'x86_64' || 'arm64' }}
     steps:
       - name: Check the values from the first job
         run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ && "$ARCH" =~ ^(arm64|x64)$ ]]'
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: unsigned-${{ matrix.arch }}
+          name: unsigned-${{ needs.find.outputs.arch }}
           path: ${{ runner.temp }}/unsigned
 
       # The archive came from a job that ran their code: only Twinmap.app/... entries, unpacked in a folder of
@@ -326,14 +355,14 @@ jobs:
           for file in "$out/$zip" "$out/$zip.sha256"; do [ -f "$file" ] && [ ! -L "$file" ]; done
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: signed-${{ matrix.arch }}
+          name: signed-${{ needs.find.outputs.arch }}
           path: |
-            ${{ runner.temp }}/out/Twinmap-${{ needs.find.outputs.version }}-${{ matrix.arch }}.zip
-            ${{ runner.temp }}/out/Twinmap-${{ needs.find.outputs.version }}-${{ matrix.arch }}.zip.sha256
+            ${{ runner.temp }}/out/Twinmap-${{ needs.find.outputs.version }}-${{ needs.find.outputs.arch }}.zip
+            ${{ runner.temp }}/out/Twinmap-${{ needs.find.outputs.version }}-${{ needs.find.outputs.arch }}.zip.sha256
           if-no-files-found: error
           retention-days: 7
 
-  # No secret here; only this job may write to the repository. It waits for every app: a release is never partial.
+  # No secret here; only this job may write to the repository.
   publish:
     needs: [find, sign]
     if: needs.find.outputs.publish == 'true'
@@ -345,15 +374,14 @@ jobs:
       REF: ${{ needs.find.outputs.ref }}
       SHA: ${{ needs.find.outputs.sha }}
       VERSION: ${{ needs.find.outputs.version }}
-      ARCHS: ${{ needs.find.outputs.archs }}
+      ARCH: ${{ needs.find.outputs.arch }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Check the values from the first job
-        run: '[[ "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ && "$SHA" =~ ^[0-9a-f]{40}$ && "$REF" == "v$VERSION" && "$ARCHS" =~ ^\[\"arm64\"(,\"x64\")?\]$ ]]'
+        run: '[[ "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ && "$SHA" =~ ^[0-9a-f]{40}$ && "$REF" == "v$VERSION" && "$ARCH" =~ ^(arm64|x64)$ ]]'
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          pattern: signed-*
-          merge-multiple: true
+          name: signed-${{ needs.find.outputs.arch }}
           path: ${{ runner.temp }}/signed
       # The tag mac-<their tag> marks the commit of this fork whose workflow made the build, not its source:
       # the source is their commit, named in the notes.
@@ -361,13 +389,17 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/signed"
-          files=() macs="Apple Silicon"
-          for arch in $(jq -r '.[]' <<<"$ARCHS"); do
-            zip="Twinmap-$VERSION-$arch.zip"
-            shasum -a 256 -c "$zip.sha256"
-            files+=("$zip" "$zip.sha256")
-            if [ "$arch" = x64 ]; then macs="Apple Silicon (arm64) and Intel Macs (x64)"; fi
-          done
+          zip="Twinmap-$VERSION-$ARCH.zip"
+          shasum -a 256 -c "$zip.sha256"
+          # The Intel app goes into the release its Apple Silicon run made, from the same commit of theirs. The tag marks
+          # the workflow of that run, maybe not of this one. Nothing already there is replaced.
+          if [ "$ARCH" = x64 ]; then
+            notes=$(gh release view "mac-$REF" -R "$GITHUB_REPOSITORY" --json body --jq .body)
+            grep -qF "(commit $SHA)" <<<"$notes" || { echo "::error::The arm64 app of mac-$REF was not built from $SHA"; exit 1; }
+            gh release upload "mac-$REF" -R "$GITHUB_REPOSITORY" "$zip" "$zip.sha256"
+            gh release edit "mac-$REF" -R "$GITHUB_REPOSITORY" --notes "$notes"$'\n\n'"The app for Intel Macs (x64), from the same commit, was built and signed by [this run]($RUN_URL)."
+            exit 0
+          fi
           # A tag left from an earlier attempt must mark this same commit (GitHub ignores --target for an existing
           # tag). Only a 404 means there is none; any other error stops here.
           if existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/mac-$REF" --jq .object.sha 2>"$RUNNER_TEMP/tag-error"); then
@@ -377,5 +409,5 @@ jobs:
           fi
           gh release create "mac-$REF" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Twinmap $VERSION for macOS, signed" \
-            --notes "Twinmap $VERSION for $macs, built from the source of $UPSTREAM at $REF (commit $SHA), signed with a Developer ID, notarized and stapled by [this run]($RUN_URL). The tag of this release marks the version of the signing workflow, not the source. The official release is https://github.com/$UPSTREAM/releases/tag/$REF." \
-            "${files[@]}"
+            --notes "Twinmap $VERSION for Apple Silicon, built from the source of $UPSTREAM at $REF (commit $SHA), signed with a Developer ID, notarized and stapled by [this run]($RUN_URL). The tag of this release marks the version of the signing workflow, not the source. The official release is https://github.com/$UPSTREAM/releases/tag/$REF." \
+            "$zip" "$zip.sha256"

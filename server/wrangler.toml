@@ -3,8 +3,8 @@
 #   publish: npx wrangler@4 deploy            (from this folder)
 #   secret:  npx wrangler@4 secret put GITHUB_TOKEN
 #            npx wrangler@4 secret put ADMIN_TOKEN    (for /kept: who has it may list and read the bucket)
-#            npx wrangler@4 secret put BNET_CLIENT_ID        (for /character: the client of Blizzard's API, as in prices.yml;
-#            npx wrangler@4 secret put BNET_CLIENT_SECRET     without the two of them it answers that it is off)
+#            npx wrangler@4 secret put BNET_CLIENT_ID        (for /character and /look: the client of Blizzard's API, as in prices.yml;
+#            npx wrangler@4 secret put BNET_CLIENT_SECRET     without the two of them they answer that they are off)
 #   try:     npx wrangler@4 dev --env-file <file with the two BNET_ values> --var DEMO_ORIGIN:http://localhost:<port of the page>
 #   rules:   a file named rules in the bucket narrows what is taken, with nothing published again (Rules in src/index.ts)
 name = "twinmap-api"
@@ -14,7 +14,7 @@ workers_dev = false
 routes = [{ pattern = "api.twinmap.app", custom_domain = true }]
 
 # The worker's log is kept (Workers Logs), so that a failure of GitHub or of R2 can be read afterwards: what the code writes,
-# not a line for each request, and never the name of a character (/character). Traces stay off: they hold the addresses
+# not a line for each request, and never the name of a character (/character, /look). Traces stay off: they hold the addresses
 # asked of Blizzard, and those hold the name.
 [observability]
 enabled = true
@@ -63,9 +63,19 @@ period = 60
 name = "COUNTER"
 class_name = "Counter"
 
+# The one count of the day (src/daycount.ts), written in the bucket every five minutes: at every send it would be a second write,
+# and the free plan has a million of those a month. A send takes two requests and one row written of the 100,000 of each a day.
+[[durable_objects.bindings]]
+name = "COUNTS"
+class_name = "DayCount"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Counter"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["DayCount"]
 
 # No cron here: the hour of the prices is a Worker of its own, with no address (server/prices/cron.ts). Empty, so a
 # publish takes away the cron this Worker had for a moment (21 November 2026).

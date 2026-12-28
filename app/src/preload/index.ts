@@ -7,6 +7,7 @@ import type { Workspaces } from '../shared/workspaces'
 import type { Look } from '../shared/themes'
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Alert, DayLows, History, PricesTold } from '../shared/ah'
+import type { KeptLooks, LookFailure } from '../shared/player-look'
 import type { FeedbackSent, FeedbackWay } from '../shared/feedback'
 import type { Kept, KeptKey } from '../shared/kept'
 import type { PortraitsTold } from '../shared/portrait'
@@ -51,6 +52,13 @@ contextBridge.exposeInMainWorld('twinmap', {
   },
   // Takes a character off the list.
   forgetSheet: (key: string): Promise<void> => ipcRenderer.invoke('forget-sheet', key),
+  // The looks of the characters as Blizzard gave them: told as they change; one asked for, once the player said yes, which
+  // gives back what went wrong, or null; one thrown away.
+  onLooks: (listener: (looks: KeptLooks) => void) => {
+    ipcRenderer.on('looks', (_event, looks: KeptLooks) => listener(looks))
+  },
+  askLook: (key: string, region: string): Promise<LookFailure | null> => ipcRenderer.invoke('ask-look', key, region),
+  forgetLook: (key: string): Promise<void> => ipcRenderer.invoke('forget-look', key),
   // The pictures of the characters, and whose is awaited: told at load and at every change.
   onPortraits: (listener: (told: PortraitsTold) => void) => {
     ipcRenderer.on('portraits', (_event, told: PortraitsTold) => listener(told))

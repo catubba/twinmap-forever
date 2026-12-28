@@ -11,7 +11,7 @@ import type { GameMap } from '../shared/maps'
 import { CATCHES, POOL_GROUPS, POOLS } from '../shared/fishing'
 import { GATHER_PLACES } from '../shared/gather-places'
 import { resourceOf, type FixedPin } from '../shared/services'
-import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, morePlaces, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps, type Questie } from './questie'
+import { cbor, doerIndex, fixedPins, libraryBooks, ITEM, metWhereQuestieSays, morePlaces, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps, type Questie } from './questie'
 
 // Writes a value the way QuestieDB does: CBOR, then base64. Only what these tests need.
 function enc(v: unknown): Buffer {
@@ -156,6 +156,16 @@ test('an icon Questie moved keeps its place, and is named only when there is no 
   expect(told(questPins(db, shown({ available: [[9999, 12, 1, 2]] })), 'available')).toEqual(['12 1,2 Quest 9999: Quest 9999'])
 })
 
+test('a pin of a quest says which NPC stands on it, for its look in the 3D view', () => {
+  const db = openQuestie(game(LINES))!
+  const who = (icons: Parameters<typeof shown>[0], active?: Parameters<typeof shown>[1]): (number | undefined)[] => questPins(db, shown(icons, active)).map((p) => p.who)
+  expect(who({ available: [[7, 12, 42.5, 65.25]] })).toEqual([101])
+  // Moved to the door of a dungeon, the giver is not there; a notice board is nobody; what is to find is not shown so.
+  expect(who({ available: [[7, 1497, 72.41, 11.37]] })).toEqual([undefined])
+  expect(who({ turnin: [[7, 12, 50, 50]] })).toEqual([undefined])
+  expect(who({ objective: [[8, 40, 33, 44]] }, [{ id: 8, targets: ['m_103'] }])).toEqual([undefined])
+})
+
 test('an icon of what is still to find is named after the nearest of the things to find', () => {
   const db = openQuestie(game(LINES))!
   const active = [{ id: 8, targets: ['m_103', 'o_900', 'x_1', 'm_99999'] }, { id: 10, targets: [] }]
@@ -191,9 +201,9 @@ test('who offers a service is pinned where they stand, and so are ore and herbs'
   // A vendor or a trainer carries its number for its panel, and a vendor what it sells. Fishing and the new zones have their own tests.
   expect(fixedPins(db).filter((p) => !p.layers.includes('fishing') && (p.area === 12 || p.area === 40))).toEqual([
     // Miller Odo sells (flags 4) in the two zones he stands in; the place inside an instance is left out.
-    { area: 12, x: 42.5, y: 65.25, name: 'Miller Odo', layers: ['vendors'], side: 'A', npc: 101 },
-    { area: 40, x: 10, y: 20, name: 'Miller Odo', layers: ['vendors'], side: 'A', npc: 101 },
-    { area: 40, x: 55, y: 45, name: 'Smith Hale', sub: 'Armorer', layers: ['vendors', 'repair'], side: 'AH', npc: 105, sells: [60] },
+    { area: 12, x: 42.5, y: 65.25, name: 'Miller Odo', layers: ['vendors'], side: 'A', who: 101, npc: 101 },
+    { area: 40, x: 10, y: 20, name: 'Miller Odo', layers: ['vendors'], side: 'A', who: 101, npc: 101 },
+    { area: 40, x: 55, y: 45, name: 'Smith Hale', sub: 'Armorer', layers: ['vendors', 'repair'], side: 'AH', who: 105, npc: 105, sells: [60] },
     { area: 12, x: 30, y: 30, name: 'Copper Vein', layers: ['ore'], kind: 'copper', need: 1 },
     { area: 12, x: 31, y: 32, name: 'Copper Vein', layers: ['ore'], kind: 'copper', need: 1 },
     { area: 40, x: 70, y: 70, name: 'Peacebloom', layers: ['herbs'], kind: 'Peacebloom', need: 1 },
@@ -210,8 +220,8 @@ test('one the players saw selling is a vendor with what they saw, whatever flags
     `## X-Item-60-${ITEM.vendors}: ${b64([107])}`,
   ]))!
   const vane = (seen: Record<number, number[]>): unknown => fixedPins(db, seen).find((p) => p.name === 'Captain Vane')
-  expect(vane({ 107: [61] })).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['vendors'], side: 'A', npc: 107, sells: [60, 61] })
-  expect(vane({})).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['inn', 'auction'], side: 'A', sells: [60] })
+  expect(vane({ 107: [61] })).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['vendors'], side: 'A', who: 107, npc: 107, sells: [60, 61] })
+  expect(vane({})).toEqual({ area: 40, x: 5, y: 5, name: 'Captain Vane', layers: ['inn', 'auction'], side: 'A', who: 107, sells: [60] })
 })
 
 test('one whose trainer window the players saw is a trainer too, beside what QuestieDB says; not one friendly to no side', () => {
@@ -311,8 +321,8 @@ test('what a trainer teaches and a vendor sells is told by its English title, al
     ]),
     'frFR',
   )!
-  expect(fixedPins(db).find((p) => p.npc === 108)).toEqual({ area: 40, x: 5, y: 5, name: 'Frère Hale', sub: 'Maître des paladins', layers: ['trainers'], side: 'A', npc: 108, trains: 'PALADIN' })
-  expect(fixedPins(db).find((p) => p.npc === 109)).toEqual({ area: 40, x: 6, y: 6, name: 'Hale', sub: 'Boulanger', layers: ['vendors'], side: 'A', npc: 109, goods: 'food' })
+  expect(fixedPins(db).find((p) => p.npc === 108)).toEqual({ area: 40, x: 5, y: 5, name: 'Frère Hale', sub: 'Maître des paladins', layers: ['trainers'], side: 'A', who: 108, npc: 108, trains: 'PALADIN' })
+  expect(fixedPins(db).find((p) => p.npc === 109)).toEqual({ area: 40, x: 6, y: 6, name: 'Hale', sub: 'Boulanger', layers: ['vendors'], side: 'A', who: 109, npc: 109, goods: 'food' })
 })
 
 test('the search finds NPCs, quests and items by name, each on a place of the map', () => {
@@ -553,6 +563,8 @@ test.skipIf(!real)('the innkeeper of Ironforge sells his 17 goods at the prices 
   // Thunderfury: item level, level asked for, worn in one hand, one to a stack. Linen Cloth: 20 to a stack.
   expect(facts[19019]!.slice(8)).toEqual([80, 60, 13, 1])
   expect(facts[2589]![11]).toBe(20)
+  // Pristine Scorpid Leggings and Pylon Poker, whose rows have no price: the game works it out (item-price.ts), as Wowhead has it.
+  expect([facts[252606]![2], facts[287046]![2]]).toEqual([42548, 67773])
   // Toxic Skullcap, from Tawny Grisette: the game has no row of it, the server sent one.
   expect(itemFacts(gameItemRows(files, [])!)[281246]).toBeUndefined()
   expect(shopRows(sold.get(4554)!, facts).find((r) => r.id === 281246)).toEqual({ id: 281246, name: 'Toxic Skullcap', quality: expect.any(Number), buy: 150, perBuy: 1 })
@@ -578,6 +590,40 @@ test.skipIf(!real)('quests, NPCs, objects and items are named in the language of
   expect(named.filter((n) => /[А-Яа-я]/.test(n as string)).length / named.length).toBeGreaterThan(0.8)
   // What is not a name stays as it is.
   expect(russian.get('Npc', 448, NPC.spawns)).toEqual(english.get('Npc', 448, NPC.spawns))
+}, 120_000)
+
+test('a library book lies where the object it is taken from stands; what else the librarians ask for is no book', () => {
+  const db = openQuestie(game([
+    ...LINES,
+    // Two spots a step apart are one book; the same book in another zone is a sign more.
+    `## X-Quest-31-S: ${b64({ [QUEST.name]: 'Goaz Scrolls' })}`,
+    `## X-Quest-31-${QUEST.startedBy}: ${b64([[5497, 7825], [911]])}`,
+    `## X-Quest-31-${QUEST.finishedBy}: ${b64([[5497, 7825]])}`,
+    `## X-Quest-31-${QUEST.objectives}: ${b64({ 3: [[71, null, 0]] })}`,
+    `## X-Item-71-S: ${b64({ [ITEM.name]: 'Goaz Scrolls' })}`,
+    `## X-Item-71-${ITEM.objectDrops}: ${b64([911])}`,
+    `## X-Object-911-S: ${b64({ [OBJECT.name]: 'Scrolls' })}`,
+    `## X-Object-911-${OBJECT.spawns}: ${b64({ 12: [[34.4, 40.1], [34.5, 40.1]], 40: [[52.7, 53.8]] })}`,
+    // Asked by a librarian, but nothing in the world begins the quest.
+    `## X-Quest-32-S: ${b64({ [QUEST.name]: 'Water Samples' })}`,
+    `## X-Quest-32-${QUEST.startedBy}: ${b64([[5497]])}`,
+    `## X-Quest-32-${QUEST.finishedBy}: ${b64([[5497]])}`,
+    `## X-Quest-32-${QUEST.objectives}: ${b64({ 3: [[72, null, 0]] })}`,
+    `## X-Item-72-S: ${b64({ [ITEM.name]: 'Water Sample' })}`,
+    `## X-Item-72-${ITEM.objectDrops}: ${b64([911])}`,
+  ]))!
+  expect(libraryBooks(db)).toEqual([
+    { area: 12, x: 34.4, y: 40.1, name: 'Goaz Scrolls', layers: [], book: { item: 71, quest: 31 } },
+    { area: 40, x: 52.7, y: 53.8, name: 'Goaz Scrolls', layers: [], book: { item: 71, quest: 31 } },
+  ])
+})
+
+// The player's QuestieDB. The addon asks the game about the quests of the books (Sheet.lua): the same ones.
+test.skipIf(!real)('the 38 library books are in QuestieDB, and the addon knows the quest of each', () => {
+  const books = libraryBooks(openQuestie(real!)!), quests = [...new Set(books.map((p) => p.book!.quest))].sort((a, b) => a - b)
+  expect(quests).toHaveLength(38)
+  const lua = readFileSync(join(__dirname, '../../../addon/TwinmapForever/Sheet.lua'), 'utf8')
+  expect(/local LIBRARY = \{([^}]*)\}/.exec(lua)![1]!.split(',').map(Number)).toEqual(quests)
 }, 120_000)
 
 test('a kill credit is a creature objective, after those of its own: any of its creatures counts', () => {
