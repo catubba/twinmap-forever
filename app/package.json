@@ -71,7 +71,7 @@
       ],
       "extraResources": [
         {
-          "from": "build/app-update-mac.yml",
+          "from": "build/app-update-mac-${arch}.yml",
           "to": "app-update.yml"
         }
       ]

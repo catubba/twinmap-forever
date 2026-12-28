@@ -81,7 +81,7 @@ jobs:
           helper=dist/mac-arm64/Twinmap.app/Contents/Helpers/twinmap-capture
           test -f "$helper"
           test "$(lipo -archs "$helper")" = arm64
-          # What the app reads to update itself (build/app-update-mac.yml).
+          # What the app reads to update itself (build/app-update-mac-arm64.yml).
           grep -qx 'repo: twinmap-forever' dist/mac-arm64/Twinmap.app/Contents/Resources/app-update.yml
       - run: npm run dist:mac:intel
       - name: Verify the Intel app, and that its programs run on an Intel Mac
@@ -96,7 +96,8 @@ jobs:
             case "$(file -b "$file")" in *Mach-O*) ;; *) continue ;; esac
             case " $(lipo -archs "$file") " in *" x86_64 "*) ;; *) echo "::error::No Intel code in $file"; exit 1 ;; esac
           done
-          grep -qx 'repo: twinmap-forever' "$app/Contents/Resources/app-update.yml"
+          # It updates itself from a file of its own (build/app-update-mac-x64.yml).
+          grep -qx 'channel: latest-x64' "$app/Contents/Resources/app-update.yml"
           # Without arguments the helper says what it expects: a helper of the other arch would not start at all.
           said=$("$app/Contents/Helpers/twinmap-capture" 2>&1 || true)
           echo "$said"

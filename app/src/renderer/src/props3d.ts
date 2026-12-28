@@ -7,10 +7,9 @@
 // M23-F17) are drawn as their building is (buildings3d.ts): before the ground, cut at the height its plane is at, and
 // not at all while it is not on show.
 import * as THREE from 'three'
-import { decodeDxtCutout } from '../../shared/blp'
-import { DXT_KIND, type TexKind } from '../../shared/buildings'
-import { COPY, KEPT_BITS, type Density, type PropBlocks, type PropHead, type PropPiece } from '../../shared/props'
+import { COPY, KEPT_BITS, type Density, type PropBlocks } from '../../shared/props'
 import { BLOCK_YARDS } from '../../shared/world'
+import { Models } from './models3d'
 import { inflated } from './terrain3d'
 import { TILES } from './web'
 
@@ -23,10 +22,6 @@ const LOADING = 4
 /** Models kept on the graphics card with no copy on show. */
 const KEPT = 150
 const RETRY = 30
-/** Yards round the character (or the point looked at) without leaves, the trunks kept: the user's choice in M23-F6. */
-const LEAVES = 60
-
-const FORMATS = { dxt1: THREE.RGB_S3TC_DXT1_Format, dxt1a: THREE.RGBA_S3TC_DXT1_Format, dxt3: THREE.RGBA_S3TC_DXT3_Format, dxt5: THREE.RGBA_S3TC_DXT5_Format } as const
 
 interface Model {
   state: 'loading' | 'in' | 'none'
@@ -50,7 +45,6 @@ export class Props {
   private shown = new Set<string>() // the blocks wanted, by "column-row"
   private wanted = new Set<number>() // the models of their copies
   private models = new Map<number, Model>()
-  private textures = new Map<number, { texture: Promise<THREE.Texture | null>; users: number }>()
   private loading = 0
   private frame = 0
   private trees = true
@@ -60,6 +54,7 @@ export class Props {
   private changed = false // the view must be drawn again
   private from = new THREE.Vector3(Infinity, 0, 0)
   private readonly center = { value: new THREE.Vector3() }
+  private readonly models3d: Models
   // The buildings inside the ground the copies drawn stand in (x and z, two numbers each) and the height each is cut at
   // now, a pixel a building: one small texture sent to the card when a plane moves, where a height by copy was hundreds
   // of arrays sent at each frame of a view that turns (M23-F22).
@@ -71,10 +66,12 @@ export class Props {
    * over: the plane all that stands on the ground is cut by, with the ground (terrain3d.ts: the roof of a dungeon's room).
    */
   constructor(
-    private renderer: THREE.WebGLRenderer,
+    renderer: THREE.WebGLRenderer,
     private cutAt: (x: number, z: number) => number | null,
-    private over: THREE.Plane,
-  ) {}
+    over: THREE.Plane,
+  ) {
+    this.models3d = new Models(renderer, over, this.center)
+  }
 
   /** The continent shown, by its folder. */
   show(folder: string): void {
@@ -302,11 +299,11 @@ export class Props {
     this.models.set(file, model)
     this.loading++
     const folder = this.folder
-    void this.load(file)
+    void this.models3d.load(`m2/${file}`)
       .then((made) => {
         if (folder !== this.folder || this.models.get(file) !== model) return made && this.dispose(made)
         if (!made) return void (model.state = 'none')
-        Object.assign(model, made, { state: 'in' })
+        Object.assign(model, { state: 'in', tree: made.head.tree, meshes: made.meshes, matrices: made.matrices, textures: made.textures })
         for (const mesh of made.meshes) this.group.add(mesh)
       })
       .catch(() => (model.state = 'none'))
@@ -328,20 +325,10 @@ export class Props {
   private dispose(m: Pick<Required<Model>, 'meshes' | 'textures'> & Pick<Model, 'under'>): void {
     for (const mesh of m.under?.meshes ?? []) {
       this.group.remove(mesh)
-      ;(mesh.material as THREE.Material).dispose()
-    }
-    for (const mesh of m.meshes) {
-      this.group.remove(mesh)
       mesh.geometry.dispose()
       ;(mesh.material as THREE.Material).dispose()
     }
-    for (const id of m.textures) {
-      const t = this.textures.get(id)
-      if (t && --t.users <= 0) {
-        void t.texture.then((x) => x?.dispose())
-        this.textures.delete(id)
-      }
-    }
+    this.models3d.dispose(m)
   }
 
   private clear(): void {
@@ -351,107 +338,6 @@ export class Props {
     this.shown.clear()
     this.wanted.clear()
     this.from.set(Infinity, 0, 0)
-  }
-
-  // A model's file: a mesh a piece, all sharing the matrices of the copies.
-  private async load(file: number): Promise<Pick<Required<Model>, 'tree' | 'meshes' | 'matrices' | 'textures'> | null> {
-    const b = await inflated(`${TILES}/buildings/m2/${file}.bin`)
-    if (!b) return null
-    const length = new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(0, true)
-    const head = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + length))) as PropHead
-    let at = b.byteOffset + 4 + Math.ceil(length / 4) * 4
-    const matrices = new THREE.InstancedBufferAttribute(new Float32Array(16), 16), meshes: THREE.InstancedMesh[] = [], textures: number[] = []
-    for (const p of head.pieces) {
-      const points = new THREE.InterleavedBuffer(new Float32Array(b.buffer, at, p.points * 8), 8)
-      at += p.points * 32
-      const index = new Uint16Array(b.buffer, at, p.indices)
-      at += Math.ceil(p.indices / 2) * 4
-      const g = new THREE.BufferGeometry()
-      g.setAttribute('position', new THREE.InterleavedBufferAttribute(points, 3, 0))
-      g.setAttribute('normal', new THREE.InterleavedBufferAttribute(points, 3, 3))
-      g.setAttribute('uv', new THREE.InterleavedBufferAttribute(points, 2, 6))
-      g.setIndex(new THREE.BufferAttribute(index, 1))
-      if (p.texture) textures.push(p.texture)
-      const mesh = new THREE.InstancedMesh(g, this.material(p, head.tree, p.texture ? await this.texture(p.texture, p.kind) : null), 0)
-      mesh.instanceMatrix = matrices
-      if (p.blend >= 2 || p.opacity < 0.99) mesh.renderOrder = 1
-      meshes.push(mesh)
-    }
-    return { tree: head.tree, meshes, matrices, textures }
-  }
-
-  // A texture, once for all the models that use it: DXT as the game keeps it where the card reads it, else its pixels; or a PNG.
-  private texture(id: number, kind: TexKind): Promise<THREE.Texture | null> {
-    const kept = this.textures.get(id)
-    if (kept) {
-      kept.users++
-      return kept.texture
-    }
-    const texture = (async (): Promise<THREE.Texture | null> => {
-      let t: THREE.Texture
-      if (kind === 'png') {
-        const answer = await fetch(`${TILES}/buildings/tex/${id}.png`)
-        if (!answer.ok) return null
-        t = new THREE.Texture(await createImageBitmap(await answer.blob()))
-        t.flipY = false
-        t.generateMipmaps = true
-      } else {
-        const b = await inflated(`${TILES}/buildings/tex/${id}.bin`)
-        if (!b || !(kind in FORMATS)) return null
-        const view = new DataView(b.buffer, b.byteOffset, b.byteLength), levels: { width: number; height: number; data: Uint8Array }[] = []
-        for (let k = 0, at = 4; k < view.getUint32(0, true); k++) {
-          const width = view.getUint32(at, true), height = view.getUint32(at + 4, true), size = view.getUint32(at + 8, true)
-          levels.push({ width, height, data: b.subarray(at + 12, at + 12 + size) })
-          at += 12 + size
-        }
-        const { width, height } = levels[0]!, k = kind as keyof typeof FORMATS
-        if (this.renderer.extensions.has('WEBGL_compressed_texture_s3tc')) t = new THREE.CompressedTexture(levels as unknown as ImageData[], width, height, FORMATS[k])
-        else {
-          // a card that does not read DXT (a phone): the first level's pixels, the smaller ones made by the card
-          t = new THREE.DataTexture(decodeDxtCutout(levels[0]!.data, width, height, DXT_KIND[k]!, k === 'dxt1a'), width, height)
-          t.generateMipmaps = true
-          t.minFilter = THREE.LinearMipmapLinearFilter
-        }
-      }
-      t.colorSpace = THREE.SRGBColorSpace
-      t.wrapS = t.wrapT = THREE.RepeatWrapping
-      t.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
-      t.needsUpdate = true
-      return t
-    })().catch(() => null)
-    this.textures.set(id, { texture, users: 1 })
-    return texture
-  }
-
-  // A piece's material, lit by the sun of the view or by itself, blended as the game says; a tree's leaves open round the character.
-  private material(p: PropPiece, tree: boolean, t: THREE.Texture | null): THREE.Material {
-    const added = p.blend === 3 || p.blend === 4 || p.blend === 7, blended = p.blend === 2 || p.blend === 5 || p.blend === 6
-    const o: THREE.MeshLambertMaterialParameters = {
-      color: t ? 0xffffff : 0x8a8070,
-      map: t,
-      side: p.flags & 4 ? THREE.DoubleSide : THREE.FrontSide,
-      alphaTest: p.blend === 1 ? 0.5 : 0,
-      opacity: p.opacity,
-      transparent: added || blended || p.opacity < 0.99,
-      depthWrite: p.blend <= 1,
-      blending: added ? THREE.AdditiveBlending : THREE.NormalBlending,
-      clippingPlanes: [this.over],
-    }
-    const m = p.flags & 1 ? new THREE.MeshBasicMaterial(o) : new THREE.MeshLambertMaterial(o)
-    if (tree && p.blend === 1) {
-      // no leaves within LEAVES yards of the character, flat, above its feet
-      m.onBeforeCompile = (shader) => {
-        shader.uniforms.uLeaves = this.center
-        shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;')
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;\nuniform vec3 uLeaves;')
-          .replace('void main() {', `void main() {\n  if (distance(vWorld.xz, uLeaves.xz) < ${LEAVES.toFixed(1)} && vWorld.y > uLeaves.y + 2.0) discard;`)
-      }
-      m.customProgramCacheKey = () => 'leaves'
-    }
-    return m
   }
 }
 

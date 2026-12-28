@@ -13,7 +13,8 @@
 // the window says what comes next before it goes, the installer shows its own while it works, and
 // the new app, told by the installer that it was just put there, opens without looking again.
 //
-// On macOS the new app comes as the zip of the release (latest-mac.yml, written by mac-app.yml), and
+// On macOS the new app comes as the zip of the release (latest-mac.yml, or latest-x64-mac.yml on Intel Macs,
+// written by mac-app.yml), and
 // macOS itself (Squirrel.Mac) puts it in place and starts it, only if it is signed by the same
 // developer. It cannot replace an app outside the Applications folder: one opened from Downloads runs
 // from a copy that cannot be written. That app opens as it is and offers to move there.

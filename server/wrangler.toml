@@ -3,8 +3,8 @@
 #   publish: npx wrangler@4 deploy            (from this folder)
 #   secret:  npx wrangler@4 secret put GITHUB_TOKEN
 #            npx wrangler@4 secret put ADMIN_TOKEN    (for /kept: who has it may list and read the bucket)
-#            npx wrangler@4 secret put BNET_CLIENT_ID        (for /character: the client of Blizzard's API, as in prices.yml;
-#            npx wrangler@4 secret put BNET_CLIENT_SECRET     without the two of them it answers that it is off)
+#            npx wrangler@4 secret put BNET_CLIENT_ID        (for /character and /look: the client of Blizzard's API, as in prices.yml;
+#            npx wrangler@4 secret put BNET_CLIENT_SECRET     without the two of them they answer that they are off)
 #   try:     npx wrangler@4 dev --env-file <file with the two BNET_ values> --var DEMO_ORIGIN:http://localhost:<port of the page>
 #   rules:   a file named rules in the bucket narrows what is taken, with nothing published again (Rules in src/index.ts)
 name = "twinmap-api"
@@ -14,7 +14,7 @@ workers_dev = false
 routes = [{ pattern = "api.twinmap.app", custom_domain = true }]
 
 # The worker's log is kept (Workers Logs), so that a failure of GitHub or of R2 can be read afterwards: what the code writes,
-# not a line for each request, and never the name of a character (/character). Traces stay off: they hold the addresses
+# not a line for each request, and never the name of a character (/character, /look). Traces stay off: they hold the addresses
 # asked of Blizzard, and those hold the name.
 [observability]
 enabled = true

@@ -61,11 +61,11 @@ end
 -- Which guide to follow is looked at again: one came, went, or opened.
 function ns.GuideChoose() choose = true end
 
--- A text as the game would show it, without its codes: pictures |T..|t, colours |c........, |cn..: and |r, links |H..|h and
+-- A text as the game would show it, without its codes: pictures |T..|t and |A..|a, a new line |n, colours |c........, |cn..: and |r, links |H..|h and
 -- |h, the brackets of a link. Plain words reach the app.
 function ns.GuideText(s)
   if type(s) ~= "string" then return nil end
-  s = s:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:|]*:", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", ""):gsub("%[(.-)%]", "%1")
+  s = s:gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|n", " "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:|]*:", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", ""):gsub("%[(.-)%]", "%1")
   s = s:gsub("%s+", " "):match("^%s*(.-)%s*$")
   return s ~= "" and s or nil
 end

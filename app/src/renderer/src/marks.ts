@@ -13,6 +13,8 @@ const task = `<circle cx="9" cy="9" r="8.25" fill="${C.objective}" ${EDGE}/>` //
 const inTask = (drawn: string): string => `${task}<g transform="scale(1.125)">${drawn}</g>` // its sign is drawn on a square of 16
 // The character's arrow, in a colour of the player's choosing (Settings > Appearance).
 const arrowIn = (colour: string): string => `<path d="M14 1.2 23.3 24.5 14 18.7 4.7 24.5Z" fill="${colour}" ${EDGE} stroke-width="1.9"/>`
+// An open book, on a square of 24.
+const BOOK = (pages: string): string => `<g fill="${pages}" stroke="${C.edge}" stroke-linejoin="round"><path d="M12 7.800C10 6.200 7 6 4.600 6.800v9.800C7 15.800 10 16 12 17.600Z"/><path d="M12 7.800c2-1.600 5-1.800 7.400-1v9.800c-2.400-.8-5.400-.6-7.400 1Z"/></g>`
 const disc = `<circle cx="10" cy="10" r="9.25" fill="${C.quest}" ${EDGE}/>`
 
 /** Each pin: its size on the map in px, and what is inside its svg (a square of that size). */
@@ -44,6 +46,11 @@ const DRAWINGS = {
   rareSlain: [26, `<circle cx="13" cy="13" r="12.25" fill="${C.rareRingSlain}" ${EDGE}/><circle cx="13" cy="13" r="9.4" fill="${C.slain}" stroke="${C.edge}" stroke-width="1"/><g opacity=".45" transform="translate(13 13) scale(.9) translate(-11 -11)">${SKULL}</g><path d="M6 19 20 7" fill="none" stroke="${C.edge}" stroke-width="4.200" stroke-linecap="round"/><path d="M6 19 20 7" fill="none" stroke="${C.struck}" stroke-width="2.200" stroke-linecap="round"/>`],
   // The door of a dungeon.
   dungeon: [16, `<path d="M2 15.25V7.5a6 6 0 0 1 12 0v7.75Z" fill="${C.text}" ${EDGE}/><path d="M5.6 15.25V8.2a2.4 2.4 0 0 1 4.8 0v7.05Z"/>`],
+  // Where one goes from a zone into another: an arrow both ways in the bronze ring of the frame.
+  exit: [24, `<circle cx="12" cy="12" r="10.500" fill="${C.slain}" stroke="${C.edge}" stroke-width="3"/><circle cx="12" cy="12" r="10.200" fill="none" stroke="${C.guideRing}" stroke-width="1.800"/><path d="M6.500 12h11M9.200 9l-3 3 3 3M14.800 9l3 3-3 3" fill="none" stroke="${C.guideRingNow}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`],
+  // A library book, and the same when the character has it already: gone dark, ticked.
+  book: [24, `<circle cx="12" cy="12" r="11.250" fill="${C.book}" ${EDGE}/>${BOOK(C.text)}`],
+  bookHeld: [24, `<circle cx="12" cy="12" r="11.250" fill="${C.bookHeld}" ${EDGE}/><g opacity=".6">${BOOK(C.text)}</g><circle cx="18" cy="18" r="5.300" fill="${C.slain}" stroke="${C.edge}"/><path d="M15.500 18.200l1.700 1.800 3.300-3.700" fill="none" stroke="${C.bookTick}" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/>`],
   // A rare creature or a treasure.
   rare: [16, `<path d="M8 .9 10.3 5.7 15.1 8 10.3 10.3 8 15.1 5.7 10.3.9 8 5.7 5.7Z" fill="${C.rare}" ${EDGE}/>`],
   // Someone of the group, in the colour of their class: set the colour of the text around it. What they do in the group is drawn on it (companionPin).
