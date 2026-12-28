@@ -58,5 +58,6 @@ GuideGuidelime.lua
 GuideAPR.lua
 GuidePathfinder.lua
 GuideWoWPro.lua
+GuideZygor.lua
 ShortestPath.lua
 Options.lua
