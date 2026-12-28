@@ -4,8 +4,9 @@ name: Sign macOS builds
 # until that project has an Apple Developer account of its own.
 #
 # Every 30 minutes this looks at the latest release there. A release with a macOS build that is not signed
-# here yet is built from its public source at its tag, in a job that holds no secret: whatever runs during
-# the build (npm install scripts included) never sits next to the signing key. A second job, which runs only
+# here yet is built from its public source at its tag, in a job without the signing key: whatever runs during
+# the build (npm install scripts included) never sits next to it. The build itself, not the install, gets the
+# one key made for it, which the app asks for auction prices with and carries inside. A second job, which runs only
 # the commands in this file and can only read this repository, signs that build inside out, notarizes and
 # staples it. A third job, with no secret, publishes it as release mac-<their tag> of this fork, where their
 # release workflow picks it up and checks it. Tags of this fork never start with v: release.yml builds the
@@ -75,7 +76,7 @@ jobs:
           echo "$ref = $sha, version $version, publish $publish, to do $todo"
           { echo "ref=$ref"; echo "sha=$sha"; echo "version=$version"; echo "publish=$publish"; echo "todo=$todo"; } >> "$GITHUB_OUTPUT"
 
-  # Their code runs here, with no secret and a read-only token.
+  # Their code runs here, with a read-only token and no secret but the key for the prices, in the step that builds.
   build:
     needs: find
     if: needs.find.outputs.todo == 'true'
@@ -98,7 +99,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false # v5 caches by itself: never a cache in the way to the signing key
-      - name: Build Twinmap.app as their app-mac job does, with the version of the tag
+      - name: Install the packages, the native ones for arm64
         working-directory: app
         run: |
           set -euo pipefail
@@ -120,6 +121,16 @@ jobs:
             mkdir -p "$path" && tar -xzf "$RUNNER_TEMP/$tgz" -C "$path" --strip-components=1
             echo "$name@$version for arm64"
           done < "$RUNNER_TEMP/native.txt"
+      # As their app-mac job does, with the version of the tag, and with the key the Mac app asks for prices with
+      # (app/src/main/prices.ts there). Their mac-app.yml builds with the same key and compares: without it here, or
+      # with another one, it refuses the app, so an empty secret stops the run before anything is published.
+      - name: Build Twinmap.app with the key for the prices
+        working-directory: app
+        env:
+          MAIN_VITE_PRICES_KEY: ${{ secrets.PRICES_KEY_MAC }}
+        run: |
+          set -euo pipefail
+          [ -n "$MAIN_VITE_PRICES_KEY" ] || { echo "::error::The secret PRICES_KEY_MAC is not set"; exit 1; }
           npm run dist:mac -- -c.extraMetadata.version="$VERSION"
       - name: The app and its capture helper are arm64 only
         run: |
