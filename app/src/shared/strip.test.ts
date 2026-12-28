@@ -160,6 +160,29 @@ test('a corrupted strip is refused and changes nothing', () => {
   expect(game.state).toMatchObject({ blocks: 1, corrupt: 3 })
 })
 
+test('an hour of the game far off the one counted is taken only when it is told again', () => {
+  const odd: [number, number][] = [], game = createGame(true, (told, counted) => odd.push([told, counted]))
+  let id = 0
+  const tell = (m: number, seconds: number): number => {
+    game.feed({ kind: 'block', id: ++id, negative: false, section: 'time', version: id, part: 1, total: 1, text: JSON.stringify({ m }) }, seconds * 1000)
+    return (game.state.sections.time as { m: number }).m
+  }
+  expect(tell(120, 0)).toBe(120) // the first is taken as it is
+  expect(tell(720, 15)).toBe(120) // noon at two in the night, once
+  expect(tell(121, 30)).toBe(121)
+  expect(odd).toEqual([[720, 120]])
+  expect(tell(720, 45)).toBe(121)
+  expect(tell(720, 47)).toBe(121) // the same telling seen again, not another
+  expect(tell(300, 60)).toBe(121) // another odd one says nothing for the first
+  expect(tell(300, 90)).toBe(300) // told twice: so it is
+  expect(odd).toEqual([[720, 120], [720, 121], [300, 121]])
+  // Counted on while nothing comes, and over midnight.
+  expect(tell(1438, 100)).toBe(300)
+  expect(tell(1438, 130)).toBe(1438)
+  expect(tell(58, 130 + 3600)).toBe(58)
+  expect(odd).toHaveLength(4)
+})
+
 test('a row that is not a strip is nothing at all', () => {
   expect(decodeRow(new Uint8Array(1920 * 4))).toEqual({ kind: 'none' })
   expect(decodeRow(new Uint8Array(1920 * 4).fill(255))).toEqual({ kind: 'none' })

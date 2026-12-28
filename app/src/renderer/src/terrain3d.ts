@@ -959,7 +959,7 @@ reflectedLight.directSpecular *= 2.0 * (1.0 - vColor.a);`)
     if (this.props.step(this.controls.target, distance, this.arrow)) this.dirty = true
     if (this.npcs.step(this.camera.position, now)) this.dirty = true
     // a dungeon keeps the light of today: the light of the day is the sky's
-    if (this.daylight.step(this.controls.target, this.bare ? null : (WORLDS.find((w) => w.name === this.folder)?.continent ?? null))) this.dirty = true
+    if (this.daylight.step(this.bare ? null : (WORLDS.find((w) => w.name === this.folder)?.continent ?? null))) this.dirty = true
     // the ground over the character under a roof, cut as the dungeon is
     if (this.bare && this.arrow && !this.rooms?.open && this.roofed(this.arrow)) this.roofedAt = now
     const over = this.bare && this.arrow && now - this.roofedAt < ROOF_HELD ? this.arrow.y + DUNGEON_CUT : 1e6

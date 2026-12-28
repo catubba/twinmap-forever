@@ -587,3 +587,21 @@ test('the explored pieces of each zone go out with the sheet; one explored later
   late.run(31);
   assert.deepEqual(sheets(late).at(-1).p.explored, { 1411: ['5:5'] });
 });
+
+test('the library books handed in go out by their quests: at once when one is handed in, never taken back, nothing while there is none', () => {
+  const addon = enterWorld(`${WORLD}; DONE = {}; C_QuestLog = { IsQuestFlaggedCompleted = function(id) return DONE[id] == true end }`);
+  addon.run(10);
+  const first = sheets(addon).at(-1);
+  assert.equal(first.p.library, undefined);
+  appHolds(addon, first.code, first.rev);
+  addon.lua('DONE[79091], DONE[1] = true, true'); // a book, and a quest that is no book
+  addon.fire('QUEST_TURNED_IN');
+  addon.run(4);
+  const one = sheets(addon).at(-1);
+  assert.deepEqual(one.p, { library: [79091] });
+  appHolds(addon, one.code, one.rev);
+  // The next login tells the quests late: what was handed in stays, and another one is added to it.
+  addon.lua('DONE = { [84402] = true }');
+  addon.run(61);
+  assert.deepEqual(sheets(addon).at(-1).p, { library: [79091, 84402] });
+});

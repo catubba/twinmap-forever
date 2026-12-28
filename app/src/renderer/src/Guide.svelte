@@ -5,6 +5,8 @@
   // buttons; then two steps done, the current one whole, and the steps ahead with three lines each at most.
   import { READ_FROM, type Guide, type GuideAsk, type GuideStep, type LineKind } from '../../shared/guide'
   import { around, t } from '../../shared/i18n'
+  import Band, { folded } from './Band.svelte'
+  import { frame } from './frame.svelte'
   import Glyph from './Glyph.svelte'
   import { pin, type PinName } from './marks'
 
@@ -18,9 +20,12 @@
   // A command takes 1 to 5 seconds to reach the game (the fonts): the buttons wait for the step to move, this long at most.
   const WAIT = 6000
 
+  // Under Now its title folds it, as the bands of Now; in a panel of its own it is always whole.
+  const inColumn = $derived(frame.missing.includes('guide'))
   const g = $derived(guide?.kind === 'guide' ? guide : null)
   const at = $derived(g ? g.steps.findIndex((s) => s.state === 'current') : -1)
   const current = $derived(g?.current)
+  const stepOf = $derived(g && current !== undefined ? t('app.guide.stepOf', { n: current, count: g.steps.length }) : undefined)
   const buttons = $derived(g ? BUTTONS.filter((c) => g.commands.includes(c)) : [])
   // Two steps done before the current one, then all the rest.
   const from = $derived(Math.max(0, at - 2))
@@ -59,8 +64,14 @@
   const clickable = (s: GuideStep): 'unskip' | 'goto' | null => (!g || s.state === 'current' ? null : s.state === 'skipped' && g.commands.includes('unskip') ? 'unskip' : g.commands.includes('goto') ? 'goto' : null)
 </script>
 
-<h2 class="band">{t('app.guide.title')}{#if g && current !== undefined}<span class="count">{t('app.guide.stepOf', { n: current, count: g.steps.length })}</span>{/if}</h2>
-{#if !guide || guide.kind === 'none'}
+{#if inColumn}
+  <Band id="guide" text={t('app.guide.title')} count={stepOf} />
+{:else}
+  <h2 class="band">{t('app.guide.title')}{#if stepOf}<span class="count">{stepOf}</span>{/if}</h2>
+{/if}
+{#if inColumn && folded.guide}
+  <!-- Only its title, with the step it is on. -->
+{:else if !guide || guide.kind === 'none'}
   <div class="empty">
     <b>{t('app.guide.noneTitle')}</b>
     <p>{t('app.guide.noneText')}</p>
@@ -130,6 +141,8 @@
 
 <style>
   .empty {
+    min-height: 0;
+    overflow: auto;
     padding: 14px 16px;
     color: var(--text-dim);
     text-wrap: pretty;

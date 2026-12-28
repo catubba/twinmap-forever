@@ -14,6 +14,7 @@ import { startLooks } from './looks'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
 import { ITEM_LINES_FILE } from '../shared/item-stats'
+import { AH_NAMES_FILE } from '../shared/ah'
 import { ITEMS_FILE, type ItemFacts } from '../shared/items'
 import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
 import { headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
@@ -505,6 +506,10 @@ function createWindow(): void {
         // the way to the addon is not ready: the start send tells it
       }
     },
+    (told, counted) => {
+      const clock = (m: number): string => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
+      record.say(`hour: the game says ${clock(told)}, ${clock(counted)} was counted: not taken until it says so again`)
+    },
   )
   // How many cells of the strip a block may take, false for the whole edge: found again at each run of the app and of the
   // game, since what covered the strip may be gone.
@@ -608,9 +613,10 @@ function createWindow(): void {
     }
     // The picture of an item is made the first time it is asked for; one the game has none of is no picture at all. One asked
     // before the map is ready (the Character panels, at the start) waits for it: answered missing, the page would drop it.
-    // So do the items' facts, made again at most starts and asked for once by the panels that show names (inbox issue 43).
+    // So do the items' facts, made again at most starts and asked for once by the panels that show names (inbox issue 43),
+    // and the names of the auction house's categories, asked for once with them.
     const item = /^\/(items|pictures)\/(\d+)\.png$/.exec(path)
-    if (item || path === `/${ITEMS_FILE}` || path === `/${ITEM_LINES_FILE}`) await tiles.settled()
+    if (item || path === `/${ITEMS_FILE}` || path === `/${ITEM_LINES_FILE}` || path === `/${AH_NAMES_FILE}`) await tiles.settled()
     const status = tiles.status()
     const file = status.state === 'ready' ? servedFile(status.folder, path) : null
     let bytes = file ? await readFile(file).catch(() => null) : null

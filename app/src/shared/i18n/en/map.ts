@@ -107,9 +107,13 @@ export default {
       caves: 'Caves',
       // The doors of the dungeons on the world map.
       dungeons: 'Dungeons',
+      // Where one goes from a zone into another, on foot, by a lift or by a portal. A row of the menu, short.
+      exits: 'Zone exits',
       routes: 'Flight routes',
       // The ships and zeppelins between two docks, and their docks.
       vessels: 'Ships and zeppelins',
+      // The books of WoW: Forever that players bring to a librarian, one of each. A row of the menu, short.
+      books: 'Library books',
       // The skulls of the bosses on the map of a dungeon.
       bosses: 'Bosses in a dungeon',
       // The other members of the character's group.
@@ -229,6 +233,9 @@ export default {
       winterspring: 'Winterspring entrance',
       mountHyjal: 'Mount Hyjal entrance',
     },
+    // Under the name of a library book, and a second line when the character has it already.
+    book: 'Library book',
+    bookHeld: 'Already in your bags or bank',
     // On a dock, where a ship or a zeppelin goes from there. {place}: the game's name of each place, with commas.
     shipTo: 'Ship to {place}',
     zeppelinTo: 'Zeppelin to {place}',

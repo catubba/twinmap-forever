@@ -58,6 +58,7 @@
   import { addTo, setGoal, shoppingFrom, wantFrom } from '../../shared/shopping'
   import { firstName, knownOf, shownOf } from '../../shared/characters'
   import type { PortraitsTold } from '../../shared/portrait'
+  import { libraryOf } from '../../shared/library'
   import { exploredOf, type Sheets } from '../../shared/sheet'
   import { characterOf } from '../../shared/character'
   import { goingOf } from '../../shared/player-moves'
@@ -378,6 +379,8 @@
   // The boss clicked inside a dungeon: what it drops, in the same place.
   let boss = $state.raw<Boss | null>(null)
   const shown = $derived(shownOf(characters, picked))
+  // The library books of the character shown: held and handed in.
+  const library = $derived(libraryOf(shown ? sheets[shown.key]?.pieces : undefined))
   // The + of the panel of a boss: puts an item on the list, wanted from that boss, or takes it off.
   const listed = $derived(new Set((keptShopping.value[shown?.key ?? ''] ?? []).filter((g) => !g.spell).map((g) => g.item)))
   const wantIt = (item: number, from: Boss): void => {
@@ -665,7 +668,7 @@
 <div class="stash" inert bind:this={stashBox}>
   <div class="mapbox" style:--readout="{readoutWidth}px" use:section={'map'}>
     {#if mapReady}
-      <Stops id="map"><Map {character} explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={live ? minutesFrom(link?.state.sections.time) : null} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onloop={(stops) => setRoute({ stops, next: 0, sent: false, loop: true })} onunroute={unstop} onnpc={(pin) => (npc = pin)} onboss={(b) => (boss = b)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
+      <Stops id="map"><Map {character} explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} {library} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={minutesFrom(link?.state.sections.time)} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onloop={(stops) => setRoute({ stops, next: 0, sent: false, loop: true })} onunroute={unstop} onnpc={(pin) => (npc = pin)} onboss={(b) => (boss = b)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
     {:else if tiles}
       <div class="making" class:failed={tiles.state === 'failed' || tiles.state === 'no-game'}>
         <p>{tilesLine(tiles)}</p>
@@ -1592,17 +1595,22 @@
     overflow: hidden;
   }
   /* The Guide block in the column: under Now, the lower 58% of it (the place chosen on the preview of M14-F2), its steps
-     scrolling on their own. Taken out into a panel, its place in the column is gone; closed, Now shows the next stop only;
-     over the map on a small screen it takes a third of the screen at most. */
+     scrolling on their own; with no steps to show (no guide open, or folded) as tall as what it says. Taken out into a
+     panel, its place in the column is gone; closed, Now shows the next stop only; over the map on a small screen it takes
+     a third of the screen at most. */
   .guide-home:has(> .block) {
     display: flex;
-    flex: 0 0 58%;
+    flex: none;
+    max-height: 58%;
     min-height: 0;
     box-shadow:
       inset 0 1px 0 var(--ink),
       inset 0 2px 0 var(--bronze-700),
       inset 0 3px 0 var(--ink);
     padding-top: 3px;
+  }
+  .guide-home:has(> .block :global(.steps)) {
+    height: 58%;
   }
   .guide-home > :global(.block) {
     display: flex;
@@ -1615,7 +1623,9 @@
     display: none;
   }
   .panel.over .guide-home:has(> .block) {
-    flex: none;
+    max-height: 34dvh;
+  }
+  .panel.over .guide-home:has(> .block :global(.steps)) {
     height: 34dvh;
   }
 
