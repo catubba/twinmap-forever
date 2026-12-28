@@ -1,5 +1,6 @@
 // A route another addon set through TwinmapAPI.v1: the section "addonroute" of the strip, and how it meets the route the
-// player already has. An addon replaces only a route it set, or an empty one: a route the player made stays.
+// player already has. An addon replaces only a route it set, or an empty one: a route the player made stays. What an addon
+// asks comes whole and again and again (at every link, every minute): each thing asked has a number, and is done once.
 import { unitsOfPlace } from './geo'
 import type { GameMap } from './maps'
 import { whereIs } from './now'
@@ -18,14 +19,31 @@ export interface AddonStop {
   title: string
 }
 
-/** One addon's last word on the route: a new list, a new next, a step on, or none. */
+/** What one addon wants of the route: these stops, or none. */
 export interface AddonRoute {
   id: string
+  /** Another number at every change the addon makes. */
+  n: number
+  /** Missing: no route. */
   stops?: AddonStop[]
+  /** The number these stops came with: a step on them after that has the same. */
+  set: number
   /** The stop to walk to, counted from 1, as the game counts it. Past the last: the route is complete. */
-  next?: number
-  advance?: true
-  none?: true
+  next: number
+  /** That stop, unless the route is further on already. */
+  least?: true
+}
+
+/** The number of what was last done for each addon. Kept by the app: neither a link that comes back nor a new start does it again. */
+export type Asked = Record<string, number>
+
+export function askedFrom(text: string | null): Asked {
+  try {
+    const read: unknown = JSON.parse(text ?? '')
+    return table(read) ? Object.fromEntries(Object.entries(read).filter((e): e is [string, number] => ID.test(e[0]) && number(e[1]))) : {}
+  } catch {
+    return {}
+  }
 }
 
 const stopOf = (v: unknown): AddonStop | null => {
@@ -35,18 +53,16 @@ const stopOf = (v: unknown): AddonStop | null => {
   return { map: v.map, x: v.x, y: v.y, title }
 }
 
-/** The section "addonroute": one entry for each addon that spoke, checked. */
+/** The section "addonroute": one entry for each addon that spoke, checked. One with a stop that does not hold is left out: next counts them all. */
 export function addonRoutesFrom(section: unknown): AddonRoute[] {
   const seen = new Set<string>()
   return list(table(section) ? section.all : undefined).flatMap((row): AddonRoute[] => {
-    if (!table(row) || typeof row.id !== 'string' || !ID.test(row.id) || seen.has(row.id)) return []
+    if (!table(row) || typeof row.id !== 'string' || !ID.test(row.id) || seen.has(row.id) || !number(row.n)) return []
     seen.add(row.id)
-    if (row.none === true) return [{ id: row.id, none: true }]
-    if (row.advance === true && row.stops === undefined) return [{ id: row.id, advance: true }]
-    const next = number(row.next) ? Math.max(1, Math.floor(row.next)) : undefined
-    if (row.stops === undefined) return next !== undefined ? [{ id: row.id, next }] : []
-    const stops = list(row.stops).map(stopOf).filter((s): s is AddonStop => s !== null).slice(0, MAX_STOPS)
-    return stops.length ? [{ id: row.id, stops, ...(next !== undefined && { next }) }] : []
+    if (row.none === true) return [{ id: row.id, n: row.n, set: row.n, next: 1 }]
+    const stops = list(row.stops).map(stopOf), next = number(row.next) ? row.next : row.least
+    if (!stops.length || stops.length > MAX_STOPS || stops.includes(null) || !number(next)) return []
+    return [{ id: row.id, n: row.n, set: number(row.set) ? row.set : row.n, stops: stops as AddonStop[], next: Math.max(1, Math.floor(next)), ...(!number(row.next) && { least: true as const }) }]
   })
 }
 
@@ -56,51 +72,37 @@ const asStop = (maps: GameMap[], stop: AddonStop): Stop | null => {
   return { name: stop.title, continent: found.continent, at: found.at, pin: { m: stop.map, x: stop.x, y: stop.y } }
 }
 
-const stopsOf = (maps: GameMap[], stops: AddonStop[]): Stop[] => stops.map((s) => asStop(maps, s)).filter((s): s is Stop => s !== null)
-
 const sameStops = (a: Stop[], b: Stop[]): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 /**
- * The route after what the addons asked. A player route (no owner) is left as it is. An addon may set, move or clear only
- * the route it owns, or an empty one. turnedOff: addons the player turned off in Settings, whose asks are not taken.
+ * The route after what one addon asked. It may set, move or clear only the route it owns, or an empty one. taken: these
+ * stops were asked before, and only a step on them is new: a route that is no longer that one, cleared for one, stays.
  */
-export function applyAddonRoute(route: Route, asked: AddonRoute[], maps: GameMap[], turnedOff: string[] = []): Route {
-  if (!maps.length) return route
-  const off = new Set(turnedOff)
-  const of = (id: string): AddonRoute | undefined => asked.find((a) => a.id === id && !off.has(a.id))
+export function applyAddonRoute(route: Route, asked: AddonRoute, maps: GameMap[], taken: boolean): Route {
+  if (route.stops.length && route.owner !== asked.id) return route
+  if (!asked.stops) return route.stops.length ? noRoute() : route
+  // A stop on a map the app does not draw is left out, and next counts without it.
+  const placed = asked.stops.map((s) => asStop(maps, s)), stops = placed.filter((s): s is Stop => s !== null)
+  if (!stops.length) return route
+  const next = placed.slice(0, asked.next - 1).filter((s) => s !== null).length
+  if (!sameStops(route.stops, stops)) return taken ? route : { stops, next, sent: false, owner: asked.id }
+  const to = asked.least ? Math.max(route.next, next) : next
+  if (to === route.next) return route
+  // The game only walks on: taken back, the route is no longer the one it has.
+  return to > route.next ? { ...route, next: to } : { stops: route.stops, next: to, sent: false, owner: asked.id }
+}
 
-  if (route.owner) {
-    const mine = of(route.owner)
-    if (!mine) return route
-    if (mine.none) return noRoute()
-    if (mine.stops) {
-      const stops = stopsOf(maps, mine.stops)
-      if (!stops.length) return route
-      const next = Math.max(0, Math.min((mine.next ?? 1) - 1, stops.length))
-      if (sameStops(route.stops, stops) && route.next === next) return route
-      return { stops, next, sent: false, owner: route.owner }
-    }
-    if (mine.advance) {
-      if (route.next >= route.stops.length) return route
-      return { ...route, next: route.next + 1 }
-    }
-    if (mine.next !== undefined) {
-      const next = Math.max(0, Math.min(mine.next - 1, route.stops.length))
-      return next === route.next ? route : { ...route, next }
-    }
-    return route
+/**
+ * The route after all that was asked and not done yet, and what is done now. turnedOff: addons the player turned off in
+ * Settings; what they ask waits. The same two come back when there is nothing new.
+ */
+export function hearAddons(route: Route, done: Asked, asked: AddonRoute[], maps: GameMap[], turnedOff: string[] = []): { route: Route; done: Asked } {
+  const news = maps.length ? asked.filter((a) => done[a.id] !== a.n && !turnedOff.includes(a.id)) : []
+  if (!news.length) return { route, done }
+  return {
+    route: news.reduce((r, a) => applyAddonRoute(r, a, maps, (done[a.id] ?? 0) >= a.set), route),
+    done: { ...done, ...Object.fromEntries(news.map((a) => [a.id, a.n])) },
   }
-
-  if (route.stops.length) return route
-
-  for (const mine of asked) {
-    if (off.has(mine.id) || !mine.stops) continue
-    const stops = stopsOf(maps, mine.stops)
-    if (!stops.length) continue
-    const next = Math.max(0, Math.min((mine.next ?? 1) - 1, stops.length))
-    return { stops, next, sent: false, owner: mine.id }
-  }
-  return route
 }
 
 /** A stop of an addon route as Twinmap draws it, for tests that have a zone's rectangle. */

@@ -14,7 +14,7 @@
   import type { LogQuest, QuestPin } from '../../shared/quests'
   import type { FixedPin } from '../../shared/services'
   import { addStop, advance, followed, gameRouteFrom, moveStop, noRoute, removeStop, routeFrom, type Route } from '../../shared/route'
-  import { addonRoutesFrom, applyAddonRoute } from '../../shared/addon-route'
+  import { addonRoutesFrom, askedFrom, hearAddons } from '../../shared/addon-route'
   import type { GameMap } from '../../shared/maps'
   import { kept } from './kept.svelte'
   import { demo, inApp, TILES } from './web'
@@ -256,23 +256,18 @@
     if (route.sent && route.t) void window.twinmap.sendStep({ t: route.t, at: route.next + 1 })
   }
   // A route another addon set (TwinmapAPI.v1, me:Route): Next stop and the line on the map follow it. A route the player
-  // made, or one of another addon, is left as it is. Taken only when the addon says something new, so a step the game
-  // already walked is not put back; another character with an empty route takes the same word again.
+  // made, or one of another addon, is left as it is. Each thing asked is done once, whatever the link does in between.
+  const keptAsked = kept('asked', askedFrom)
   const addonRoutes = $derived(live ? addonRoutesFrom(link?.state.sections.addonroute) : [])
-  let lastAddonRoute = '', lastAddonWho = ''
   $effect(() => {
-    if (!keptRoute.heard || !maps.length) return
-    const who = char?.name ?? ''
-    const stamp = JSON.stringify(addonRoutes) + '\n' + (ext?.off ?? []).join('\n')
-    if (stamp === lastAddonRoute && who === lastAddonWho) return
-    lastAddonRoute = stamp
-    lastAddonWho = who
-    const to = applyAddonRoute(route, addonRoutes, maps, ext?.off ?? [])
+    if (!keptRoute.heard || !keptAsked.heard || !ext) return
+    const { route: to, done } = hearAddons(route, keptAsked.value, addonRoutes, maps, ext.off)
+    if (done === keptAsked.value) return
+    keptAsked.value = done
     if (to === route) return
-    const stepped = route.sent && route.t && to.owner === route.owner && to.stops === route.stops && to.next > route.next
     setRoute(to)
-    if (stepped) void window.twinmap.sendStep({ t: route.t!, at: to.next + 1 })
-    else if ((route.sent || gameRoute) && (to.stops !== route.stops || !to.stops.length)) void window.twinmap.sendRoute(false)
+    if (to.sent && to.t) void window.twinmap.sendStep({ t: to.t, at: to.next + 1 })
+    else if (route.sent || (gameRoute && to.stops !== route.stops)) void window.twinmap.sendRoute(false)
   })
   // The game may still have the route as it was before the last change here: it is let go there too.
   function clear(): void {

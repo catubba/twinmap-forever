@@ -239,9 +239,9 @@ Next stop and the line on the map follow Twinmap's own route, the one kept from 
 me:Route({
   stops = {
     { map = 1429, x = 0.421, y = 0.659, title = "Goldshire" },
-    { place = { map = 1433, x = 0.512, y = 0.298 }, title = "The Crossroads" },
+    { place = { map = 1413, x = 0.512, y = 0.298 }, title = "The Crossroads" },
   },
-  next = 1, -- the stop to walk to, counted from 1; 1 when left out
+  next = 1, -- the stop to walk to, counted from 1; may be left out
 })
 -- A stop done: on to the next, or say which one.
 me:AdvanceRoute()
@@ -254,7 +254,7 @@ me:ClearRoute() -- or me:Route()
 | In `def` | |
 |---|---|
 | **`stops`** | The places, in the order to walk them. 30 at most, as Twinmap's own route. |
-| `next` | The stop to walk to, counted from 1. Past the last: the route is complete. |
+| `next` | The stop to walk to, counted from 1. Past the last: the route is complete. Left out: the first, or where the player is when Twinmap has these very stops already. |
 
 | A stop | |
 |---|---|
@@ -265,10 +265,12 @@ me:ClearRoute() -- or me:Route()
 - An empty route, or a route you set, you may replace, move on or clear. A route the player made, and a route another addon set, stay as they are: your call still gives back `true` (Twinmap has your word), and Next stop does not change. Ask the player to Clear, then set the route again.
 - If the player adds, moves or takes away a stop, the route is theirs: you no longer replace it.
 - Skip, Arrive and a step the game walked keep you as owner, so you can still move `next` on.
+- `AdvanceRoute` goes on to the stop after the one you last gave, and never takes back a player who is further on already. `RouteNext` goes to the stop you say, back too.
+- The same route again changes nothing, so you may call `Route` whenever your list may have changed. A route the player cleared stays away until your list changes: a step on the old one does not bring it back. To put the same one back, for a button of yours: `ClearRoute()`, then `Route`.
 - `ClearRoute` takes away only a route you set.
 - An addon the player turned off in Settings does not change the route.
-- The route stays after a `/reload` until you set or clear it again. After a login, set it again if the plate is empty.
-- Nothing goes out during a fight.
+- The route stays after a `/reload`, but your addon starts anew: set the route again before `RouteNext` or `AdvanceRoute`, which give back `nil` until then.
+- It goes out every 3 seconds at most, as it stands then, and not during a fight.
 
 ## Blocks
 

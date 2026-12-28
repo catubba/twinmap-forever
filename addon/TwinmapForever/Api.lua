@@ -1089,22 +1089,39 @@ local function RouteStop(v)
   return { map = place.map, x = place.x, y = place.y, title = title }
 end
 
--- What each addon last asked of the route, by its folder: the app reads the lot on the section "addonroute".
-local asked = {} -- { id, stops, next, advance, none }
+-- What each addon wants of the route, whole, by its folder: { id, n, none } or { id, n, set, stops, next or least }. Whole, and
+-- not the last call alone: calls close together go as one, and an app that comes later misses nothing. n is another one at
+-- every change, across logins too: by it the app does each thing once, not again when the link comes back.
+-- set: the n these stops came with. A step on them does not put back a route the player cleared meanwhile.
+-- next: the stop to walk to. least: that one, unless the player is further on already.
+local asked = {}
+local asks = 0 -- the last n
+
+local function RouteOf(p)
+  for i, row in ipairs(asked) do
+    if row.id == p.id then return row, i end
+  end
+end
 
 local function Put(p, row)
-  for i, was in ipairs(asked) do
-    if was.id == p.id then asked[i] = row return true end
-  end
-  asked[#asked + 1] = row
+  local _, i = RouteOf(p)
+  asks = math.max(asks + 1, Num(Try(time)) or 0)
+  row.id, row.n, row.set = p.id, asks, row.stops and (row.set or asks)
+  asked[i or #asked + 1] = row
   return true
 end
 
+local function NoRoute(p)
+  local was = RouteOf(p)
+  return was and was.none and true or Put(p, { none = true })
+end
+
 -- me:Route(def) sets the route, me:Route() takes this addon's away. Twinmap keeps a route the player made, and one of
--- another addon: this only publishes what was asked; the app decides.
+-- another addon: this only publishes what was asked; the app decides. The same route again is no news: an addon that
+-- says it at every change of the quest log would bring back the one the player has just cleared.
 local function Route(p)
   return function(_, def)
-    if def == nil or (not IsSecret(def) and def == false) then return Put(p, { id = p.id, none = true }) end
+    if def == nil or (not IsSecret(def) and def == false) then return NoRoute(p) end
     if not Table(def) then return No("a route is a table of stops", p) end
     if not List(def.stops) then return No("stops is a list", p) end
     local stops = {}
@@ -1115,12 +1132,16 @@ local function Route(p)
     end
     if #stops == 0 then return No("a route has at least one stop", p) end
     if #def.stops > ROUTE_STOPS then p.problem = ("a route has %d stops at most"):format(ROUTE_STOPS) end
-    local next = 1
+    local next
     if def.next ~= nil then
       next = Whole(def.next)
       if not next then return No("next is the stop to walk to, counted from 1", p) end
+      next = math.min(next, #stops + 1)
     end
-    return Put(p, { id = p.id, stops = stops, next = next })
+    local was = RouteOf(p)
+    local same = was and was.stops and ns.Json(was.stops) == ns.Json(stops)
+    if same and (not next or next == (was.next or was.least)) then return true end
+    return Put(p, { stops = stops, set = same and was.set or nil, next = next, least = not next and 1 or nil })
   end
 end
 ns.ApiRoute = Route
@@ -1129,20 +1150,27 @@ local function RouteNext(p)
   return function(_, n)
     n = Whole(n)
     if not n then return No("next is the stop to walk to, counted from 1", p) end
-    return Put(p, { id = p.id, next = n })
+    local was = RouteOf(p)
+    if not was or was.none then return No("no route of yours yet: set it first", p) end
+    n = math.min(n, #was.stops + 1)
+    return n == (was.next or was.least) or Put(p, { stops = was.stops, set = was.set, next = n })
   end
 end
 ns.ApiRouteNext = RouteNext
 
 local function AdvanceRoute(p)
   return function()
-    return Put(p, { id = p.id, advance = true })
+    local was = RouteOf(p)
+    if not was or was.none then return No("no route of yours yet: set it first", p) end
+    local at = was.next or was.least
+    return at > #was.stops or Put(p, { stops = was.stops, set = was.set, least = at + 1 })
   end
 end
 ns.ApiAdvanceRoute = AdvanceRoute
 
--- The routes the addons asked for, of those not turned off in the app. Not in a fight, as nothing of other addons.
-ns.sections[#ns.sections + 1] = { name = "addonroute", period = 1, refresh = 60, build = function()
+-- The routes the addons asked for, of those not turned off in the app. Not in a fight, as nothing of other addons. Every
+-- 3 seconds at most: a route is up to 3 KB, and an addon that changes it all the time is not to fill the strip.
+ns.sections[#ns.sections + 1] = { name = "addonroute", period = 3, refresh = 60, build = function()
   if #asked == 0 then return end
   local out = {}
   for _, row in ipairs(asked) do
@@ -1174,14 +1202,8 @@ function ns.ApiReport()
       end
     end
     for _, n in ipairs(p.notices) do Line(('  notice %s: "%s"'):format(n.key, n.text)) end
-    for _, row in ipairs(asked) do
-      if row.id == p.id then
-        if row.none then Line("  route: none")
-        elseif row.advance then Line("  route: advance")
-        elseif row.stops then Line(("  route: %d stops, next %d"):format(#row.stops, row.next or 1))
-        elseif row.next then Line(("  route: next %d"):format(row.next)) end
-      end
-    end
+    local r = RouteOf(p)
+    if r then Line(r.none and "  route: none" or ("  route: %d stops, next %d"):format(#r.stops, r.next or r.least)) end
   end
   for _, why in ipairs(refused) do Line(why) end
 end

@@ -218,7 +218,7 @@ function Provider:Notice(key, def) end
 ---@field place? TwinmapPlace
 ---@class TwinmapRouteDef
 ---@field stops TwinmapRouteStop[] in the order to walk them, 30 at most
----@field next? integer the stop to walk to, counted from 1
+---@field next? integer the stop to walk to, counted from 1; left out: the first, or where the player is on these very stops
 ---Twinmap's route, as Next stop and the map show it. With no def, takes yours away.
 ---@param def? TwinmapRouteDef
 ---@return true? done
@@ -229,8 +229,9 @@ function Provider:Route(def) end
 ---@return true? done
 ---@return string? why
 function Provider:RouteNext(n) end
----On to the stop after. Only on a route you set.
+---On to the stop after the one you last gave; never back. Only on a route you set.
 ---@return true? done
+---@return string? why
 function Provider:AdvanceRoute() end
 ---Takes away a route you set. A route the player made stays.
 ---@return true? done
