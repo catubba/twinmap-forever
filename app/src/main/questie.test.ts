@@ -11,7 +11,7 @@ import type { GameMap } from '../shared/maps'
 import { CATCHES, POOL_GROUPS, POOLS } from '../shared/fishing'
 import { GATHER_PLACES } from '../shared/gather-places'
 import { resourceOf, type FixedPin } from '../shared/services'
-import { cbor, doerIndex, fixedPins, ITEM, metWhereQuestieSays, morePlaces, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps, type Questie } from './questie'
+import { cbor, doerIndex, fixedPins, libraryBooks, ITEM, metWhereQuestieSays, morePlaces, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps, type Questie } from './questie'
 
 // Writes a value the way QuestieDB does: CBOR, then base64. Only what these tests need.
 function enc(v: unknown): Buffer {
@@ -590,6 +590,40 @@ test.skipIf(!real)('quests, NPCs, objects and items are named in the language of
   expect(named.filter((n) => /[А-Яа-я]/.test(n as string)).length / named.length).toBeGreaterThan(0.8)
   // What is not a name stays as it is.
   expect(russian.get('Npc', 448, NPC.spawns)).toEqual(english.get('Npc', 448, NPC.spawns))
+}, 120_000)
+
+test('a library book lies where the object it is taken from stands; what else the librarians ask for is no book', () => {
+  const db = openQuestie(game([
+    ...LINES,
+    // Two spots a step apart are one book; the same book in another zone is a sign more.
+    `## X-Quest-31-S: ${b64({ [QUEST.name]: 'Goaz Scrolls' })}`,
+    `## X-Quest-31-${QUEST.startedBy}: ${b64([[5497, 7825], [911]])}`,
+    `## X-Quest-31-${QUEST.finishedBy}: ${b64([[5497, 7825]])}`,
+    `## X-Quest-31-${QUEST.objectives}: ${b64({ 3: [[71, null, 0]] })}`,
+    `## X-Item-71-S: ${b64({ [ITEM.name]: 'Goaz Scrolls' })}`,
+    `## X-Item-71-${ITEM.objectDrops}: ${b64([911])}`,
+    `## X-Object-911-S: ${b64({ [OBJECT.name]: 'Scrolls' })}`,
+    `## X-Object-911-${OBJECT.spawns}: ${b64({ 12: [[34.4, 40.1], [34.5, 40.1]], 40: [[52.7, 53.8]] })}`,
+    // Asked by a librarian, but nothing in the world begins the quest.
+    `## X-Quest-32-S: ${b64({ [QUEST.name]: 'Water Samples' })}`,
+    `## X-Quest-32-${QUEST.startedBy}: ${b64([[5497]])}`,
+    `## X-Quest-32-${QUEST.finishedBy}: ${b64([[5497]])}`,
+    `## X-Quest-32-${QUEST.objectives}: ${b64({ 3: [[72, null, 0]] })}`,
+    `## X-Item-72-S: ${b64({ [ITEM.name]: 'Water Sample' })}`,
+    `## X-Item-72-${ITEM.objectDrops}: ${b64([911])}`,
+  ]))!
+  expect(libraryBooks(db)).toEqual([
+    { area: 12, x: 34.4, y: 40.1, name: 'Goaz Scrolls', layers: [], book: { item: 71, quest: 31 } },
+    { area: 40, x: 52.7, y: 53.8, name: 'Goaz Scrolls', layers: [], book: { item: 71, quest: 31 } },
+  ])
+})
+
+// The player's QuestieDB. The addon asks the game about the quests of the books (Sheet.lua): the same ones.
+test.skipIf(!real)('the 38 library books are in QuestieDB, and the addon knows the quest of each', () => {
+  const books = libraryBooks(openQuestie(real!)!), quests = [...new Set(books.map((p) => p.book!.quest))].sort((a, b) => a - b)
+  expect(quests).toHaveLength(38)
+  const lua = readFileSync(join(__dirname, '../../../addon/TwinmapForever/Sheet.lua'), 'utf8')
+  expect(/local LIBRARY = \{([^}]*)\}/.exec(lua)![1]!.split(',').map(Number)).toEqual(quests)
 }, 120_000)
 
 test('a kill credit is a creature objective, after those of its own: any of its creatures counts', () => {

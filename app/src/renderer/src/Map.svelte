@@ -73,6 +73,7 @@
   import { companionPin, GLYPHS, pin, pinSize, playerPin } from './marks'
   import { mapLook, objectives, questPin } from './packs.svelte'
   import { COLOURS } from './look'
+  import type { Library } from '../../shared/library'
   import { exitsOf } from '../../shared/zone-exits'
   import { ZONE_LEVELS, zoneDifficulty } from '../../shared/zone-levels'
 
@@ -81,7 +82,8 @@
   // parchment: the continents (by their folder) whose game map is made (main/parchment.ts), with the colour of its sea.
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
   // character: the model of the one in game (characterOf, shared/character.ts), null when how it looks is not known.
-  let { character = null, explored, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onloop, onunroute, onnpc, onboss, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { character?: string | null; explored?: Record<string, string[]>; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onloop?: (stops: Stop[]) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onboss?: (boss: Boss | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
+  // library: which library books the character shown has, and which it has handed in (shared/library.ts).
+  let { character = null, explored, library, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onloop, onunroute, onnpc, onboss, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { character?: string | null; explored?: Record<string, string[]>; library?: Library; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onloop?: (stops: Stop[]) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onboss?: (boss: Boss | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -2166,7 +2168,7 @@
     // Ore and herbs first, so that who offers a service is painted over them.
     for (const service of [false, true]) {
       for (const { pin: p, at: where, zone } of laid) {
-        if ((p.side !== undefined) !== service || !view.contains(where)) continue
+        if (p.book || (p.side !== undefined) !== service || !view.contains(where)) continue // the books are signs of their own
         // The vendors of the shopping list (M10-F19, marked) too, at any zoom, in the ring of a row pointed at in Now.
         const listed = p.npc !== undefined && lists.has(p.npc)
         if (!(drawn(p, where) || listed)) continue
@@ -2290,8 +2292,8 @@
 
   // The doors of the dungeons and the flight routes of the character's side, from the game's own tables.
   let travel = $state.raw<Travel>({ doors: [], nodes: [], routes: [] })
-  const travelLayers = { dungeons: L.layerGroup(), exits: L.layerGroup(), routes: L.layerGroup(), vessels: L.layerGroup() }
-  const EXITS_FROM = 3 // the zone exits are shown from this near: with a whole continent in view they lie on one another
+  const travelLayers = { dungeons: L.layerGroup(), exits: L.layerGroup(), books: L.layerGroup(), routes: L.layerGroup(), vessels: L.layerGroup() }
+  const SIGNS_FROM = 3 // the zone exits and the library books are shown from this near: with a whole continent in view they lie on one another
   // The maps behind a door the app has the rooms of: a button each on its label.
   const behindDoor = (door: Travel['doors'][number]): { id: number; name: string; raid: boolean }[] =>
     (door.maps ?? []).flatMap((id, i) => (interiors?.maps.some((m) => m.id === id) ? [{ id, name: door.names[i] ?? door.names[0]!, raid: door.raid === true }] : []))
@@ -2349,6 +2351,30 @@
       }
     })
   })
+  // The library books (shared/library.ts) the character shown has not handed in; those in its bags or bank are ticked.
+  $effect(() => {
+    travelLayers.books.clearLayers()
+    for (const { pin: p, at: where, zone } of laid) {
+      if (!p.book || library?.handed.has(p.book.quest)) continue
+      const held = library?.held.has(p.book.item) === true, size = pinSize('book'), { item } = p.book
+      const lines = [t('map.pins.book'), ...(held ? [t('map.pins.bookHeld')] : [])]
+      L.marker(where, { keyboard: false, zIndexOffset: 120, icon: L.divIcon({ className: 'door', iconSize: [size, size], html: pin(held ? 'bookHeld' : 'book') }) })
+        .bindTooltip(
+          () => {
+            const tip = document.createElement('span')
+            tip.append(Object.assign(document.createElement('b'), { textContent: p.name }))
+            for (const line of lines) tip.append(document.createElement('br'), line)
+            return tip
+          },
+          { direction: 'top', offset: [0, -13], className: 'tip' },
+        )
+        .on('click', () => {
+          labelPin({ x: where.lng, y: -where.lat }, p.name, lines, { zone, place: { x: p.x, y: p.y } })
+          if (labelled) (labelled.item = item), (labelled.wowhead = { kind: 'item', id: item })
+        })
+        .addTo(travelLayers.books)
+    }
+  })
   // The ship or zeppelin whose way is drawn: the one of the dock last opened, while its label is open.
   let shownVessel = $state<number | null>(null)
   $effect(() => {
@@ -2370,7 +2396,7 @@
   }
   $effect(() => {
     for (const [id, group] of Object.entries(travelLayers) as [keyof typeof travelLayers, L.LayerGroup][]) {
-      if (map && layers[id] && !inside && zoom >= (id === 'exits' ? EXITS_FROM : 2)) group.addTo(map)
+      if (map && layers[id] && !inside && zoom >= (id === 'exits' || id === 'books' ? SIGNS_FROM : 2)) group.addTo(map)
       else group.remove()
     }
     holder?.classList.toggle("docks-named", zoom >= DOCK_NAMES)
