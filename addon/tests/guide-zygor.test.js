@@ -64,7 +64,7 @@ const ZYGOR = `
   local other = { title = ${JSON.stringify(OTHER)}, fully_parsed = true, steps = { { num = 1, goals = { goal{ action = "text", shows = "Begin" } } } } }
   local function tab(g) return { guide = g, ActivateGuide = function(_, why) CALLS[#CALLS + 1] = "ActivateGuide " .. g.title .. " " .. why OPEN(g) end } end
   ZygorGuidesViewer = {
-    IsForever = true,
+    IsForever = true, version = "1.6.37570",
     CurrentGuide = guide, CurrentStepNum = 4, CurrentStep = steps[4], CurrentStickies = { steps[1] },
     Tabs = { Pool = { tab(guide), tab(other), { free = true } } },
     Pointer = {
@@ -85,7 +85,7 @@ test("Zygor's guide goes out whole, without the steps and goals of others, numbe
   const addon = enterWorld(ZYGOR);
   addon.run(12);
   assert.deepEqual(section(addon, 'guide'), {
-    src: 'Zygor', id: ID, title: 'Elwynn Forest (1-13)', group: 'LEVELING / Alliance', cmds: ['prev', 'next', 'goto', 'guide'],
+    src: 'Zygor', v: '1.6.37570', id: ID, title: 'Elwynn Forest (1-13)', group: 'LEVELING / Alliance', cmds: ['prev', 'next', 'goto', 'guide'],
     steps: [
       { n: 1, title: 'Kill 10 Kobold Vermin', lines: [{ k: 'kill', t: 'Kill 10 Kobold Vermin', q: 7, c: [3, 10] }] },
       { n: 2, title: 'Talk to Deputy Willem', lines: [{ k: 'accept', t: 'Accept A Threat Within', q: 783, d: 1 }], at: { m: 1429, x: 48.17, y: 42.94 } },
@@ -147,14 +147,14 @@ test("the commands of the app reach Zygor, called as its own buttons do", () => 
 test('a Zygor without a field the reader uses: the app is told which, and no guide', () => {
   const addon = enterWorld(ZYGOR + 'ZGV.CurrentStepNum = nil; ZGV.CurrentGuide.steps[1].goals[1].GetStatus = nil');
   addon.run(12);
-  assert.deepEqual(section(addon, 'guide'), { src: 'Zygor', unread: ['CurrentStepNum', 'CurrentGuide.steps[].goals[].GetStatus'] });
+  assert.deepEqual(section(addon, 'guide'), { src: 'Zygor', v: '1.6.37570', unread: ['CurrentStepNum', 'CurrentGuide.steps[].goals[].GetStatus'] });
   assert.equal(section(addon, 'guidelive'), undefined);
 });
 
 test('Zygor with no guide open: none; without Zygor nothing at all', () => {
   let addon = enterWorld(ZYGOR + 'OPEN(nil)');
   addon.run(12);
-  assert.deepEqual(section(addon, 'guide'), { src: 'Zygor', none: true });
+  assert.deepEqual(section(addon, 'guide'), { src: 'Zygor', v: '1.6.37570', none: true });
   addon = enterWorld();
   addon.run(12);
   assert.equal(section(addon, 'guide'), undefined);
@@ -163,10 +163,10 @@ test('Zygor with no guide open: none; without Zygor nothing at all', () => {
 test('a guide Zygor has not read whole, or whose step it has not chosen yet, is no guide; it goes out once it has', () => {
   const addon = enterWorld(ZYGOR + 'WHOLE = ZGV.CurrentGuide.steps; ZGV.CurrentGuide.fully_parsed = nil; ZGV.CurrentGuide.steps = nil');
   addon.run(12);
-  assert.deepEqual(section(addon, 'guide'), { src: 'Zygor', none: true });
+  assert.deepEqual(section(addon, 'guide'), { src: 'Zygor', v: '1.6.37570', none: true });
   addon.lua('ZGV.CurrentGuide.steps = WHOLE; ZGV.CurrentGuide.fully_parsed = true; ZGV.CurrentStep, ZGV.CurrentStepNum = nil, nil; SEND("ZGV_GUIDE_LOADED")');
   addon.run(12);
-  assert.deepEqual(section(addon, 'guide'), { src: 'Zygor', none: true });
+  assert.deepEqual(section(addon, 'guide'), { src: 'Zygor', v: '1.6.37570', none: true });
   addon.lua('ZGV:FocusStep(1, true)');
   addon.run(12);
   assert.equal(section(addon, 'guide').steps.length, 7);

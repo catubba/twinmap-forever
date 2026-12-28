@@ -141,13 +141,7 @@ end
 ns.GuideSource({
   name = "Zygor",
   present = function() return Z() ~= nil end,
-  version = function()
-    local get = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-    for _, folder in ipairs({ "ZygorGuidesViewerForever", "ZygorGuidesViewer", "ZygorGuidesViewerClassic" }) do
-      local v = Text(Try(get, folder, "Version"))
-      if v then return v end
-    end
-  end,
+  version = function() return Text(Z().version) end, -- with its revision, "1.6.37570": the .toc says 1.6 for all of them
   missing = function()
     local out = {}
     -- With no guide open, or one not ready yet, there is nothing to look at: none, not a Zygor that changed.
