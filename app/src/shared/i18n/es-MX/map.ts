@@ -67,6 +67,7 @@ export default {
       unexplored: 'Zonas sin explorar',
       caves: 'Cuevas',
       dungeons: 'Calabozos',
+      exits: 'Pasos entre zonas',
       routes: 'Rutas de vuelo',
       vessels: 'Barcos y zepelines',
       bosses: 'Jefes de calabozo',

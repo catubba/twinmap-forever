@@ -44,6 +44,8 @@ const DRAWINGS = {
   rareSlain: [26, `<circle cx="13" cy="13" r="12.25" fill="${C.rareRingSlain}" ${EDGE}/><circle cx="13" cy="13" r="9.4" fill="${C.slain}" stroke="${C.edge}" stroke-width="1"/><g opacity=".45" transform="translate(13 13) scale(.9) translate(-11 -11)">${SKULL}</g><path d="M6 19 20 7" fill="none" stroke="${C.edge}" stroke-width="4.200" stroke-linecap="round"/><path d="M6 19 20 7" fill="none" stroke="${C.struck}" stroke-width="2.200" stroke-linecap="round"/>`],
   // The door of a dungeon.
   dungeon: [16, `<path d="M2 15.25V7.5a6 6 0 0 1 12 0v7.75Z" fill="${C.text}" ${EDGE}/><path d="M5.6 15.25V8.2a2.4 2.4 0 0 1 4.8 0v7.05Z"/>`],
+  // Where one goes from a zone into another: an arrow both ways in the bronze ring of the frame.
+  exit: [24, `<circle cx="12" cy="12" r="10.500" fill="${C.slain}" stroke="${C.edge}" stroke-width="3"/><circle cx="12" cy="12" r="10.200" fill="none" stroke="${C.guideRing}" stroke-width="1.800"/><path d="M6.500 12h11M9.200 9l-3 3 3 3M14.800 9l3 3-3 3" fill="none" stroke="${C.guideRingNow}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`],
   // A rare creature or a treasure.
   rare: [16, `<path d="M8 .9 10.3 5.7 15.1 8 10.3 10.3 8 15.1 5.7 10.3.9 8 5.7 5.7Z" fill="${C.rare}" ${EDGE}/>`],
   // Someone of the group, in the colour of their class: set the colour of the text around it. What they do in the group is drawn on it (companionPin).

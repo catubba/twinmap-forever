@@ -67,6 +67,7 @@ export default {
       unexplored: 'Zones inexplorées',
       caves: 'Grottes',
       dungeons: 'Donjons',
+      exits: 'Passages entre zones',
       routes: 'Trajets aériens',
       vessels: 'Bateaux et zeppelins',
       bosses: 'Boss des donjons',

@@ -72,6 +72,7 @@ export default {
       unexplored: '미탐험 지역',
       caves: '동굴',
       dungeons: '던전',
+      exits: '지역 연결 통로',
       routes: '비행 경로',
       vessels: '배와 비행선',
       bosses: '던전 우두머리',
