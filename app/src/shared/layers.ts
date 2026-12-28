@@ -46,6 +46,7 @@ export const LAYER_GROUPS = [
       { id: 'exits', built: true },
       { id: 'routes', built: true, off: true }, // off until the player ticks it: a net of lines over the whole continent
       { id: 'vessels', built: true },
+      { id: 'books', built: true },
       { id: 'bosses', built: true },
     ],
   },
