@@ -34,9 +34,9 @@ const RANGED = [2, 3, 18], THROWN = 16, WAND = 19, CASTER = 1 << 8, HEALER = 1 <
 const RESIST: Record<number, number> = { 51: 2, 52: 4, 53: 1, 54: 5, 55: 3, 56: 6 } // the kind of stat, and the school of magic
 const EXTRA_ARMOR = 50
 
-/** The file of the lines, made beside items.json (tiles-worker.ts). format: a file of another one is made again. */
+/** The file of the lines, made beside items.json (tiles-worker.ts). format: a file of another one is made again, and items.json with it (2: the prices of item-price.ts). */
 export const ITEM_LINES_FILE = 'item-lines.json'
-export const ITEM_LINES_FORMAT = 1
+export const ITEM_LINES_FORMAT = 2
 export interface ItemLines {
   format: number
   /** By the item's number, what is worn alone. */

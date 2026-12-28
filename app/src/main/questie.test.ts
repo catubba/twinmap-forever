@@ -563,6 +563,8 @@ test.skipIf(!real)('the innkeeper of Ironforge sells his 17 goods at the prices 
   // Thunderfury: item level, level asked for, worn in one hand, one to a stack. Linen Cloth: 20 to a stack.
   expect(facts[19019]!.slice(8)).toEqual([80, 60, 13, 1])
   expect(facts[2589]![11]).toBe(20)
+  // Pristine Scorpid Leggings and Pylon Poker, whose rows have no price: the game works it out (item-price.ts), as Wowhead has it.
+  expect([facts[252606]![2], facts[287046]![2]]).toEqual([42548, 67773])
   // Toxic Skullcap, from Tawny Grisette: the game has no row of it, the server sent one.
   expect(itemFacts(gameItemRows(files, [])!)[281246]).toBeUndefined()
   expect(shopRows(sold.get(4554)!, facts).find((r) => r.id === 281246)).toEqual({ id: 281246, name: 'Toxic Skullcap', quality: expect.any(Number), buy: 150, perBuy: 1 })

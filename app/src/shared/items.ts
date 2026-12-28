@@ -4,6 +4,7 @@
 // tiles-worker.ts): ItemSparse with the rows the server has sent over it, and Item for the type.
 import { keyOfLink } from './ah'
 import { langTag, t, type Key } from './i18n'
+import { pricesOf, priceTables, type PriceTables } from './item-price'
 import type { Sheet, Sheets } from './sheet'
 import { readHotfixes, readTable, type Row, type Table } from './wdc5'
 
@@ -12,7 +13,7 @@ const ITEM_FILE = 841626 // class column 0, subclass column 1
 const ITEM_SPARSE_FILE = 1572924
 const ITEM_SPARSE_TABLE = 0x919be54e // its number among the server's rows (DBCache.bin)
 const ITEM_SPARSE_TEXTS = [0, 1, 2, 3, 4] // description and the four names
-const NAME = 4, STACK = 17, SELL = 22, BUY = 23, PER_BUY = 24, HOLIDAY = 37, ITEM_LEVEL = 50, LEVEL = 64, SLOT = 65, QUALITY = 66
+const NAME = 4, STACK = 17, PER_BUY = 24, HOLIDAY = 37, ITEM_LEVEL = 50, LEVEL = 64, SLOT = 65, QUALITY = 66
 
 /**
  * By the item's number: name, quality (0 poor to 7), sell price in copper, class, subclass, buy
@@ -24,14 +25,15 @@ export type ItemFacts = Record<string, [string, number, number, number, number, 
 /** How many facts an item has: a file with fewer was made by an older app. */
 export const FACTS = 12
 
-/** The items of the game: each one's row of ItemSparse, and its class and subclass. */
+/** The items of the game: each one's row of ItemSparse, its class and subclass, and what the game works out prices from. */
 export interface ItemRows {
   rows: Map<number, Row>
   kind: Map<number, readonly [number, number]>
+  prices: PriceTables | null
 }
 
 /** The rows of every item. hotfixes: the server's rows of ItemSparse (null where taken away). */
-function rowsOf(item: Table, sparse: Table, hotfixes: Map<number, Buffer | null>): ItemRows {
+function rowsOf(item: Table, sparse: Table, hotfixes: Map<number, Buffer | null>): Omit<ItemRows, 'prices'> {
   const kind = new Map(item.rows.map((r) => [r.id, [r.int(0), r.int(1)] as const]))
   const rows = new Map(sparse.rows.map((r) => [r.id, r]))
   for (const [id, record] of hotfixes) {
@@ -47,12 +49,13 @@ function rowsOf(item: Table, sparse: Table, hotfixes: Map<number, Buffer | null>
 }
 
 /** What the game's tables say of every item. */
-export function itemFacts({ rows, kind }: ItemRows): ItemFacts {
+export function itemFacts({ rows, kind, prices }: ItemRows): ItemFacts {
   const out: ItemFacts = {}
   for (const [id, r] of rows) {
     try {
       const [cls, sub] = kind.get(id) ?? [-1, 0]
-      out[id] = [r.text(NAME), r.int(QUALITY), Math.max(0, r.int(SELL)), cls, sub, Math.max(0, r.int(BUY)), Math.max(1, r.int(PER_BUY)), r.int(HOLIDAY), r.int(ITEM_LEVEL), r.int(LEVEL), r.int(SLOT), Math.max(1, r.int(STACK))]
+      const { sell, buy } = pricesOf(r, cls, sub, prices)
+      out[id] = [r.text(NAME), r.int(QUALITY), sell, cls, sub, buy, Math.max(1, r.int(PER_BUY)), r.int(HOLIDAY), r.int(ITEM_LEVEL), r.int(LEVEL), r.int(SLOT), Math.max(1, r.int(STACK))]
     } catch {
       // A row cut short: the item goes without its facts.
     }
@@ -92,7 +95,7 @@ export function gameItemRows(files: { read(id: number, skipHidden?: boolean): Bu
   const opens = (keyName: string): boolean => files.opens(keyName)
   const names = readTable(sparse, opens, ITEM_SPARSE_TEXTS), known = new Set(names.rows.map((r) => r.id))
   for (const cache of elsewhere) for (const [id, row] of readHotfixes(cache, ITEM_SPARSE_TABLE)) if (!known.has(id) && !hotfixes.has(id)) hotfixes.set(id, row)
-  return rowsOf(readTable(item, opens), names, hotfixes)
+  return { ...rowsOf(readTable(item, opens), names, hotfixes), prices: priceTables(files) }
 }
 
 // The names the game gives the classes of items, and the subclasses of weapons and armour: their keys, by the game's numbers.
