@@ -14,6 +14,7 @@
   import { bandOf, routeNews, type Route, type Stop } from '../../shared/route'
   import { sendState, type Inbox } from '../../shared/send'
   import type { FixedPin } from '../../shared/services'
+  import Band, { fold, folded } from './Band.svelte'
   import Glyph from './Glyph.svelte'
   import Stops from './Stops.svelte'
   import NextStop from './NextStop.svelte'
@@ -159,19 +160,6 @@
     return rows.sort((a, b) => far(a) - far(b))
   })
 
-  // The bands folded away, remembered from one run to the next.
-  let folded = $state<Record<string, boolean>>((() => {
-    try {
-      return JSON.parse(localStorage.getItem('folded') ?? '{}') as Record<string, boolean>
-    } catch {
-      return {}
-    }
-  })())
-  function fold(band: string): void {
-    folded[band] = !folded[band]
-    localStorage.setItem('folded', JSON.stringify(folded))
-  }
-
   // The next stop of the route: the way to it alone, asked again every few dozen yards.
   const stop = $derived(route.stops[route.next])
   const toStop = feet(() => (me && stop && stop.continent === me.continent ? { continent: me.continent, from: me.at, to: [stop.at], reach: FAR } : null), 40)
@@ -234,17 +222,6 @@
   onclick={clicked}
 />
 
-<!-- The title of a band: a click folds what is under it away, + and - say which way it goes. -->
-{#snippet title(band: string, text: string, count?: string | number)}
-  <h2 class="band">
-    <button class="fold" aria-expanded={!folded[band]} onclick={() => fold(band)}>
-      {text}
-      {#if count !== undefined}<span class="count">{count}</span>{/if}
-      <span class="sign" class:alone={count === undefined}><Glyph name={folded[band] ? 'plus' : 'minus'} size={14} /></span>
-    </button>
-  </h2>
-{/snippet}
-
 <!-- In Edit layout, the handle of a block: dragged onto a panel, or clicked to go under the column. -->
 {#snippet handle(part: string)}
   {#if frame.editing}<button class="block-pull" draggable="true" title={t('app.layout.pull')} aria-label="{t('app.layout.pull')}: {titleOf(part)}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, part)} onclick={() => add(part)}><Glyph name="layout" size={14} /></button>{/if}
@@ -284,7 +261,7 @@
   {@render handle('attention')}
   <Stops id="attention">
   {#if (attention.length && me) || met.length || notes.length}
-    {@render title('attention', t('app.now.attention'))}
+    <Band id="attention" text={t('app.now.attention')} />
     {#if !folded.attention}<div class="rows attention">
       {#each met as a (a.t)}
         <button class="row alert" onclick={onalerts}>
@@ -329,7 +306,7 @@
   <NextStop {route} band={bandOf(route, me, live, stop && toStop.yards(stop.at), pos)} sending={sendState(live, inbox, news !== null, 'stop')} {inGame} onsend={sendRoute} {onskip} {onarrive} {onclear} {onend} {onremove} {onmove} onpick={onstop} />
   {#if journey}
     <!-- What Shortest Path guides in the game now: its goal and the legs still ahead, as its tracker words them. -->
-    {@render title('game', t('app.now.inGame'), journey.loading ? undefined : span(journey.left))}
+    <Band id="game" text={t('app.now.inGame')} count={journey.loading ? undefined : span(journey.left)} />
     {#if !folded.game}<div class="rows placeless legs" role="status">
       {#if journey.loading}
         <div class="row"><span>{t('app.now.finding')}</span></div>
@@ -351,7 +328,7 @@
   {@render handle('pins')}
   <Stops id="pins">
   {#if myPins.length}
-    {@render title('pins', t('app.now.pins'), myPins.length)}
+    <Band id="pins" text={t('app.now.pins')} count={myPins.length} />
     {#if !folded.pins}{@render rows(myPins)}{/if}
   {:else}
     <p class="block-empty"><b>{t('app.now.pins')}</b> {t('app.now.emptyPins')}</p>
@@ -362,7 +339,7 @@
   {@render handle('quests')}
   <Stops id="quests">
   {#if lists.here.length + lists.placeless.length + lists.takes.length}
-    {@render title('quests', t('app.now.quests'), lists.here.length + lists.placeless.length)}
+    <Band id="quests" text={t('app.now.quests')} count={lists.here.length + lists.placeless.length} />
     {#if !folded.quests}
       {#if groups.length}<div class="rows places">
         {#each groups as group (group.name ?? '')}
@@ -400,7 +377,7 @@
   {@render handle('nearby')}
   <Stops id="nearby">
   {#if lists.near.length}
-    {@render title('near', t('app.now.nearby'))}
+    <Band id="near" text={t('app.now.nearby')} />
     {#if !folded.near}{@render rows(lists.near)}{/if}
   {:else}
     <p class="block-empty"><b>{t('app.now.nearby')}</b> {t('app.now.emptyNearby')}</p>
@@ -623,36 +600,5 @@
   }
   .placeless .row:hover {
     background: none;
-  }
-  /* The whole title band is the button that folds it. */
-  .fold {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    align-self: stretch;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    color: inherit;
-    text-shadow: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .fold:focus-visible {
-    outline: 1px solid var(--gold-pale);
-    outline-offset: -2px;
-  }
-  .sign {
-    display: flex;
-    margin-left: 10px;
-    color: var(--text-dim);
-  }
-  .sign.alone {
-    margin-left: auto;
-  }
-  .fold:hover .sign {
-    color: var(--gold);
   }
 </style>
