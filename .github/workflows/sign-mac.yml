@@ -121,16 +121,18 @@ jobs:
             mkdir -p "$path" && tar -xzf "$RUNNER_TEMP/$tgz" -C "$path" --strip-components=1
             echo "$name@$version for arm64"
           done < "$RUNNER_TEMP/native.txt"
-      # As their app-mac job does, with the version of the tag, and with the key the Mac app asks for prices with
-      # (app/src/main/prices.ts there). Their mac-app.yml builds with the same key and compares: without it here, or
-      # with another one, it refuses the app, so an empty secret stops the run before anything is published.
+      # With the version of the tag, and with the key the Mac app asks for prices with (app/src/main/prices.ts there).
+      # Their mac-app.yml builds the same tag with the same key and compares: without it here, or with another one, it
+      # refuses the app, so an empty secret stops the run before anything is published. Only what they released gets
+      # the key: a trial of a bare commit is built without, as from the source.
       - name: Build Twinmap.app with the key for the prices
         working-directory: app
         env:
-          MAIN_VITE_PRICES_KEY: ${{ secrets.PRICES_KEY_MAC }}
+          RELEASED: ${{ startsWith(needs.find.outputs.ref, 'v') }}
+          MAIN_VITE_PRICES_KEY: ${{ startsWith(needs.find.outputs.ref, 'v') && secrets.PRICES_KEY_MAC || '' }}
         run: |
           set -euo pipefail
-          [ -n "$MAIN_VITE_PRICES_KEY" ] || { echo "::error::The secret PRICES_KEY_MAC is not set"; exit 1; }
+          if [ "$RELEASED" = true ] && [ -z "$MAIN_VITE_PRICES_KEY" ]; then echo "::error::The secret PRICES_KEY_MAC is not set"; exit 1; fi
           npm run dist:mac -- -c.extraMetadata.version="$VERSION"
       - name: The app and its capture helper are arm64 only
         run: |
