@@ -107,6 +107,8 @@ export default {
       caves: 'Caves',
       // The doors of the dungeons on the world map.
       dungeons: 'Dungeons',
+      // Where one goes from a zone into another, on foot, by a lift or by a portal. A row of the menu, short.
+      exits: 'Zone exits',
       routes: 'Flight routes',
       // The ships and zeppelins between two docks, and their docks.
       vessels: 'Ships and zeppelins',

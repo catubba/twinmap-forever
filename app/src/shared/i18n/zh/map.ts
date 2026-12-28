@@ -71,6 +71,7 @@ export default {
       unexplored: '未探索区域',
       caves: '洞穴',
       dungeons: '地下城',
+      exits: '地区出入口',
       routes: '飞行路线',
       vessels: '船只和飞艇',
       bosses: '地下城首领',

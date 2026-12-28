@@ -68,6 +68,7 @@ export default {
       unexplored: 'Unerkundete Gebiete',
       caves: 'Höhlen',
       dungeons: 'Dungeons',
+      exits: 'Zonenübergänge',
       routes: 'Flugrouten',
       vessels: 'Schiffe und Zeppeline',
       bosses: 'Dungeonbosse',

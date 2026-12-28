@@ -73,6 +73,7 @@
   import { companionPin, GLYPHS, pin, pinSize, playerPin } from './marks'
   import { mapLook, objectives, questPin } from './packs.svelte'
   import { COLOURS } from './look'
+  import { exitsOf } from '../../shared/zone-exits'
   import { ZONE_LEVELS, zoneDifficulty } from '../../shared/zone-levels'
 
   // at: when the position was read off the game, in milliseconds.
@@ -2288,7 +2289,8 @@
 
   // The doors of the dungeons and the flight routes of the character's side, from the game's own tables.
   let travel = $state.raw<Travel>({ doors: [], nodes: [], routes: [] })
-  const travelLayers = { dungeons: L.layerGroup(), routes: L.layerGroup(), vessels: L.layerGroup() }
+  const travelLayers = { dungeons: L.layerGroup(), exits: L.layerGroup(), routes: L.layerGroup(), vessels: L.layerGroup() }
+  const EXITS_FROM = 3 // the zone exits are shown from this near: with a whole continent in view they lie on one another
   // The maps behind a door the app has the rooms of: a button each on its label.
   const behindDoor = (door: Travel['doors'][number]): { id: number; name: string; raid: boolean }[] =>
     (door.maps ?? []).flatMap((id, i) => (interiors?.maps.some((m) => m.id === id) ? [{ id, name: door.names[i] ?? door.names[0]!, raid: door.raid === true }] : []))
@@ -2305,6 +2307,12 @@
         })
         .addTo(travelLayers.dungeons)
     }
+    // Where one goes from a zone into another (zone-exits.ts), under the doors: the names of its zones over it.
+    for (const exit of exitsOf(maps, continent))
+      L.marker(at(exit), { keyboard: false, zIndexOffset: 100, icon: L.divIcon({ className: 'door', iconSize: [pinSize('exit'), pinSize('exit')], html: pin('exit') }) })
+        .bindTooltip(exit.name, { direction: 'top', offset: [0, -13], className: 'tip' })
+        .on('click', () => labelPin(exit, exit.name, []))
+        .addTo(travelLayers.exits)
     for (const [a, b] of travel.routes) {
       const from = travel.nodes[a], to = travel.nodes[b]
       if (!from || !to || from.continent !== continent || !serves(from, side) || !serves(to, side)) continue
@@ -2361,7 +2369,7 @@
   }
   $effect(() => {
     for (const [id, group] of Object.entries(travelLayers) as [keyof typeof travelLayers, L.LayerGroup][]) {
-      if (map && layers[id] && !inside && zoom >= 2) group.addTo(map)
+      if (map && layers[id] && !inside && zoom >= (id === 'exits' ? EXITS_FROM : 2)) group.addTo(map)
       else group.remove()
     }
     holder?.classList.toggle("docks-named", zoom >= DOCK_NAMES)
