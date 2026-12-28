@@ -28,7 +28,7 @@ after(() => fs.rmSync(addons, { recursive: true, force: true }));
 let playing;
 const hearNow = () => {
   const [id, seq, got, piece] = (playing.lua('local ns = ...; local i = ns.db.inbox; return (i.id or "") .. " " .. i.seq .. " " .. (ns.pieces and ns.pieces.seq .. " " .. ns.pieces.i or "")') || '').split(' ');
-  if (id) app.hear(addons, { id, seq: Number(seq), ...(got ? { got: [Number(got), Number(piece)] } : {}) });
+  app.hear(addons, { id, seq: Number(seq), ...(got ? { got: [Number(got), Number(piece)] } : {}) });
 };
 const send = (changed, whole) => (hearNow(), app.send(addons, changed, whole));
 
@@ -217,6 +217,28 @@ test('news too big for a font comes in pieces, a font each, whole; a /reload bet
   addon.run(8 + 1.5 * sent.pieces);
   assert.deepEqual(got(), ['route=Bigger']);
   assert.equal(addon.slots(), 0);
+});
+
+test('an addon with nothing saved is told everything: in pieces, and when the app knows what one before it had', () => {
+  const { addon, enter, got } = world('pin', 'route');
+  const forget = () => {
+    addon.lua('TwinmapForeverDB.inbox = nil');
+    addon.reload();
+    enter();
+    got();
+  };
+  forget();
+  const sent = send({ pin: { name: 'First', text: 'x'.repeat(3 * app.CAPACITY) } });
+  assert.ok(sent.pieces > 2);
+  addon.run(8 + 1.5 * sent.pieces);
+  assert.deepEqual(got(), ['pin=First', 'route=nil']);
+
+  send({ pin: { name: 'Small' } });
+  addon.run(6);
+  forget();
+  app.send(addons, { route: { name: 'New' } });
+  addon.run(12);
+  assert.deepEqual(got().filter((g) => !g.endsWith('nil')).sort(), ['pin=Small', 'route=New']);
 });
 
 test('two sends before one read: the font tells both', () => {
