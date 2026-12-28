@@ -2,7 +2,9 @@
 -- ZygorGuidesViewer or ZGV: CurrentGuide (title, title_short, steps), CurrentStepNum, the goals of a step (action, questid,
 -- map and x, y from 0 to 1, GetText, GetStatus), CurrentStickies, Pointer.ArrowFrame.waypoint, Tabs.Pool, its messages, and
 -- the calls SkipStep, PreviousStep, FocusStep. None of us has Zygor: the names are those that addons already working with it
--- use, AzerothWaypoint and Shortest Path Forever, so every field is checked first. Never seen with the real Zygor yet.
+-- use (AzerothWaypoint, Shortest Path Forever, and MelloUI, whose author checked them on Zygor Guide Viewer (Forever) 1.6),
+-- so every field is checked first. Never hook its calls: it starts inside a coroutine that yields in SetGuide, and nothing
+-- yields through hooksecurefunc. It moves to the next step by itself only while its window shows.
 local _, ns = ...
 
 local Try, Num = ns.Try, ns.Num
@@ -16,9 +18,12 @@ local KINDS = { accept = "accept", turnin = "turnin", kill = "kill", get = "coll
   fly = "go", fpath = "go", ride = "go", talk = "talk", use = "use", useany = "use", click = "use", clicknpc = "use", cast = "use",
   buy = "vendor", vendor = "vendor", sell = "vendor", trainer = "train", learn = "train", home = "hearth", hearth = "hearth" }
 
+-- The guide open. Zygor reads a guide's text bit by bit after opening it (fully_parsed): until it has, its steps have no
+-- goals, and there is no guide yet.
+local function Ready(g) return g.fully_parsed or (Table(g.steps) and type(g.steps[1]) == "table" and Table(g.steps[1].goals)) end
 local function Guide()
   local g = Table(Z().CurrentGuide)
-  return g and type(g.title) == "string" and Table(g.steps) and #g.steps > 0 and g or nil
+  return g and Ready(g) and type(g.title) == "string" and Table(g.steps) and #g.steps > 0 and g or nil
 end
 
 -- "LEVELING\\Alliance\\Elwynn Forest (1-13)": the last part is the guide, those before it its group.
@@ -83,13 +88,22 @@ local function At(step)
   return first
 end
 
--- The steps for this character, by Zygor's number: its window passes over those of another class or side.
+-- The steps for this character, by Zygor's number: its window passes over those of another class or side, unless the
+-- player asked for them (showwrongsteps). The one it is on is there in any case.
 local function Shown(g)
-  local out = {}
+  local out, on = {}, Num(Z().CurrentStepNum)
+  local db = Table(Z().db)
+  local all = db and Table(db.profile) and db.profile.showwrongsteps == true
   for i, s in ipairs(g.steps) do
-    if type(s) == "table" and not (s.AreRequirementsMet and Try(s.AreRequirementsMet, s) == false) then out[#out + 1] = i end
+    if type(s) == "table" and (all or i == on or not (s.AreRequirementsMet and Try(s.AreRequirementsMet, s) == false)) then out[#out + 1] = i end
   end
   return out
+end
+
+local given = {} -- the steps of the guide as last given: what is told of them later goes by their place here
+local function Given(i)
+  for _, had in ipairs(given) do if had == i then return true end end
+  return false
 end
 
 -- The sticky steps shown with the one it is on, by their number.
@@ -139,9 +153,9 @@ ns.GuideSource({
   end,
   missing = function()
     local out = {}
-    -- With no guide open there is nothing to look at: none, not a Zygor that changed.
+    -- With no guide open, or one not read yet, there is nothing to look at: none, not a Zygor that changed.
     local g = Table(Z().CurrentGuide)
-    if not g then return out end
+    if not g or not Ready(g) then return out end
     if type(g.title) ~= "string" then out[#out + 1] = "CurrentGuide.title" end
     if not Table(g.steps) then out[#out + 1] = "CurrentGuide.steps" end
     if not Num(Z().CurrentStepNum) then out[#out + 1] = "CurrentStepNum" end
@@ -167,7 +181,7 @@ ns.GuideSource({
       at = now + 0.5
       local g = Try(Guide)
       local n, c = g and #g.steps, Z().CurrentStepNum
-      if g ~= open or n ~= count then guide() end
+      if g ~= open or n ~= count or (g and c ~= cur and not Given(c)) then guide() end
       if c ~= cur then live() end
       open, count, cur = g, n, c
     end)
@@ -175,7 +189,8 @@ ns.GuideSource({
   guide = function()
     local g = Guide()
     if not g then return nil end
-    return { id = g.title, title = Title(g), group = Group(g), steps = Shown(g) }
+    given = Shown(g)
+    return { id = g.title, title = Title(g), group = Group(g), steps = given }
   end,
   step = function(i)
     local s = Guide().steps[i]
@@ -187,7 +202,7 @@ ns.GuideSource({
     if not g then return nil end
     local on, sticky = Num(Z().CurrentStepNum), Stickies()
     local st, ln, ahead = {}, {}, 0
-    for k, i in ipairs(Shown(g)) do
+    for k, i in ipairs(given) do
       local state = i == on and "current" or (sticky[i] or not on or i > on) and "next" or "done"
       st[k] = state
       -- The current step and the three after it still to do: their lines as they stand.

@@ -1,5 +1,5 @@
 // The guide of Zygor on the strip (M14-F14), read through a stand-in with the fields and calls that the addons already
-// working with it use (AzerothWaypoint, Shortest Path Forever). Never compared with the real Zygor.
+// working with it use (AzerothWaypoint, Shortest Path Forever, MelloUI). Never compared with the real Zygor by us.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
@@ -39,7 +39,7 @@ const ZYGOR = `
     return g
   end
   local steps = {
-    { is_sticky = true, goals = { goal{ action = "kill", shows = "Kill |cffffaaaaKobold Vermin|r (3/10)", questid = 7 } }, IsComplete = function() return false end },
+    { is_sticky = true, goals = { goal{ action = "kill", shows = "|A:zygor:16:16|aKill |cffffaaaaKobold|n|cffffaaaaVermin|r (3/10)", questid = 7 } }, IsComplete = function() return false end },
     { goals = {
         goal{ action = "talk", shows = "Talk to |cff00ff00Deputy Willem|r", status = "passive", map = 1429, x = 0.4817, y = 0.4294 },
         goal{ action = "accept", shows = "Accept A Threat Within", questid = 783, status = "complete" } } },
@@ -55,8 +55,8 @@ const ZYGOR = `
     { goals = { goal{ action = "turnin", shows = "Turn in Kobold Camp Cleanup", questid = 7, map = 1429, x = 0.489, y = 0.416 } } },
   }
   for i, s in ipairs(steps) do s.num = i end
-  local guide = { title = ${JSON.stringify(ID)}, title_short = "Elwynn Forest (1-13)", steps = steps }
-  local other = { title = ${JSON.stringify(OTHER)}, steps = { { num = 1, goals = { goal{ action = "text", shows = "Begin" } } } } }
+  local guide = { title = ${JSON.stringify(ID)}, title_short = "Elwynn Forest (1-13)", steps = steps, fully_parsed = true }
+  local other = { title = ${JSON.stringify(OTHER)}, fully_parsed = true, steps = { { num = 1, goals = { goal{ action = "text", shows = "Begin" } } } } }
   local function tab(g) return { guide = g, ActivateGuide = function(_, why) CALLS[#CALLS + 1] = "ActivateGuide " .. g.title .. " " .. why OPEN(g) end } end
   local shown = true
   ZygorGuidesViewer = {
@@ -150,6 +150,33 @@ test('Zygor with no guide open: none; without Zygor nothing at all', () => {
   addon = enterWorld();
   addon.run(12);
   assert.equal(section(addon, 'guide'), undefined);
+});
+
+test('a guide Zygor has not read whole yet is no guide, and goes out once it has', () => {
+  const addon = enterWorld(ZYGOR + 'WHOLE = ZGV.CurrentGuide.steps; ZGV.CurrentGuide.fully_parsed = nil; ZGV.CurrentGuide.steps = { {}, {} }');
+  addon.run(12);
+  assert.deepEqual(section(addon, 'guide'), { src: 'Zygor', none: true });
+  addon.lua('ZGV.CurrentGuide.steps = WHOLE; ZGV.CurrentGuide.fully_parsed = true');
+  addon.run(12);
+  assert.equal(section(addon, 'guide').steps.length, 6);
+});
+
+test('the step it is on goes out though not for this character, and all of them when the player asks Zygor for them', () => {
+  let addon = enterWorld(ZYGOR + 'ZGV.CurrentStepNum = 3');
+  addon.run(12);
+  assert.deepEqual(section(addon, 'guide').steps.map((s) => s.n), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(section(addon, 'guidelive').st, 'ndcnnnn');
+  // And when it moves there later: the guide goes again with that step.
+  addon = enterWorld(ZYGOR);
+  addon.run(12);
+  addon.lua('ZGV:FocusStep(3)');
+  addon.run(12);
+  assert.deepEqual(section(addon, 'guide').steps.map((s) => s.n), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(section(addon, 'guidelive').cur, 3);
+  assert.equal(section(addon, 'guidelive').st, 'ndcnnnn');
+  addon = enterWorld(ZYGOR + 'ZGV.db = { profile = { showwrongsteps = true } }');
+  addon.run(12);
+  assert.deepEqual(section(addon, 'guide').steps.map((s) => s.n), [1, 2, 3, 4, 5, 6, 7]);
 });
 
 test('calls of Zygor that fail break nothing', () => {
