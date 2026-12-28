@@ -1499,10 +1499,13 @@ function createWindow(): void {
     if (gameFolder && sections.inbox !== inboxSeen) {
       inboxSeen = sections.inbox
       const inbox = inboxFrom(sections.inbox), heardNow = JSON.stringify(inbox)
-      if (inbox?.id !== undefined && heardNow !== heardLast) {
+      // One that has taken no send yet, or lost what it had saved, has no id to tell: heard all the same, or the app would go on
+      // from what an addon before it had, or stop at the first piece of a first send too big for one font. An addon from
+      // before the fonts carried everything never has one, and is told the old way.
+      if (inbox && heardNow !== heardLast && (inbox.id !== undefined || addonHearsFonts(gameFolder))) {
         heardLast = heardNow
         try {
-          hear(addonsFolder(gameFolder), { id: inbox.id, seq: inbox.seq, ...(inbox.got ? { got: inbox.got } : {}) })
+          hear(addonsFolder(gameFolder), { id: inbox.id ?? '', seq: inbox.seq, ...(inbox.got ? { got: inbox.got } : {}) })
         } catch {
           // the folder cannot be written now: at the next change
         }

@@ -162,7 +162,7 @@ function toLua(v: unknown): string {
   return 'nil'
 }
 
-/** What the addon says it has, on the strip: the history it follows, the number of the last send, and how far a send in pieces has come. */
+/** What the addon says it has, on the strip: the history it follows ('' while it has taken no send), the number of the last send, and how far a send in pieces has come. */
 interface Heard {
   id: string
   seq: number

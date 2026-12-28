@@ -28,6 +28,8 @@ const h = vi.hoisted(() => ({
   sent: [] as Record<string, unknown>[],
   whole: [] as Record<string, unknown>[], // of those, the ones that tell the addon every part
   told: [] as [string, unknown][], // what the page is told
+  inbox: null as unknown, // what the addon says it has of the sends
+  heard: [] as unknown[],
   held: false, // a font of the bank open in another program: nothing can be sent
 }))
 const worker = (kind: 'tiles' | 'quests' | 'walks') => (options: { workerData: Worker['workerData'] }): Worker => {
@@ -68,7 +70,7 @@ vi.mock('./alerts', () => ({ startAlerts: () => loose({ all: () => [] }) }))
 vi.mock('./link', () => ({
   startLink: () =>
     loose({
-      snapshot: () => ({ game: 'open', seconds: 1, reads: 1, cpu: 0, state: { sections: { ...(h.model ? { model: h.model } : {}), ...(h.char ? { char: h.char } : {}) }, updatedAt: { model: 0 }, protocol: null, blocks: 0, lost: 0, corrupt: 0 } }),
+      snapshot: () => ({ game: 'open', seconds: 1, reads: 1, cpu: 0, state: { sections: { ...(h.model ? { model: h.model } : {}), ...(h.char ? { char: h.char } : {}), ...(h.inbox ? { inbox: h.inbox } : {}) }, updatedAt: { model: 0 }, protocol: null, blocks: 0, lost: 0, corrupt: 0 } }),
       cut: h.cut,
       inside: () => null,
     }),
@@ -85,7 +87,7 @@ vi.mock('./signal', async (original) => ({
     return { seq: h.sent.length, pieces: 1, bytes: 0 }
   },
   sentParts: () => ({}),
-  hear: () => {},
+  hear: (_addons: string, heard: unknown) => void h.heard.push(heard),
   removeSlots: () => 0,
 }))
 // The game folder: the one TWINMAP_GAME names, once there is a game in it; any other folder picked is one.
@@ -120,6 +122,8 @@ beforeEach(() => {
   h.whole = []
   h.told = []
   h.held = false
+  h.inbox = null
+  h.heard = []
   process.env.TWINMAP_GAME = h.game
 })
 afterEach(() => {
@@ -271,6 +275,20 @@ test('a font held by another program as the app starts: the start send goes at a
   await vi.advanceTimersByTimeAsync(5000)
   expect(h.sent.filter((s) => 'sync' in s)).toHaveLength(1)
   expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 } } }])
+})
+
+test('an addon that has taken no send is heard too, with no id; one from before the fonts carried everything is not', async () => {
+  const addon = join(h.game, '_forever_', 'Interface', 'AddOns', 'TwinmapForever'), toc = join(addon, 'TwinmapForever.toc')
+  mkdirSync(addon, { recursive: true })
+  writeFileSync(toc, '## Version: 0.5.0\n')
+  await start()
+  h.inbox = { seq: 0, left: 30 }
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(h.heard).toEqual([])
+  writeFileSync(toc, '## Version: 1.5.0\n## X-Channel: 2\n')
+  h.inbox = { seq: 0, left: 30, got: [4, 1] }
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(h.heard).toEqual([{ id: '', seq: 0, got: [4, 1] }])
 })
 
 test('the route and My pins stay with the character: another one has none, and a /reload of the same one keeps them', async () => {
