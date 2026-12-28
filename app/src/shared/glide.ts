@@ -39,6 +39,23 @@ export function whereAt(way: Fix[], time: number): { x: number; y: number; arriv
   return { x: last.x, y: last.y, arrived: true }
 }
 
+/**
+ * How the arrow goes round a moment: so far a second, and which way, as the places count them; nothing while it stays.
+ * Over a while (over, in milliseconds), not between two readings: a place is told to a hundredth of the zone's map, a yard
+ * in the widest zones, and from one to the next a run would be now a walk and now a gallop. Only of the stretch without a
+ * stop the moment is in, so that it sets off and stops when the arrow does.
+ */
+export function paceAt(way: Fix[], time: number, over: number): { x: number; y: number } {
+  const goes = (i: number): boolean => i > 0 && i < way.length && (way[i]!.x !== way[i - 1]!.x || way[i]!.y !== way[i - 1]!.y)
+  const now = way.findIndex((f) => time < f.at)
+  if (!goes(now) || time < way[now - 1]!.at) return { x: 0, y: 0 }
+  let first = now, last = now
+  while (goes(first - 1) && way[first - 1]!.at > time - over / 2) first--
+  while (goes(last + 1) && way[last]!.at < time + over / 2) last++
+  const a = way[first - 1]!, b = way[last]!, seconds = (b.at - a.at) / 1000
+  return { x: (b.x - a.x) / seconds, y: (b.y - a.y) / seconds }
+}
+
 /** Milliseconds an arrow takes to turn to a new heading, at an even pace. */
 export const TURN = 250
 

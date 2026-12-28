@@ -21,7 +21,9 @@ export interface PropPiece {
 /**
  * A model's file once inflated: Uint32 length of the head, the head (this, as JSON), up to a multiple of 4, then for
  * each piece Float32 x y z, nx ny nz, u v a point (yards, x east, y up, z south as the 3D view, not turned) and its
- * Uint16 indices up to a multiple of 4.
+ * Uint16 indices up to a multiple of 4. One that moves (an NPC) has its points where they are before its bones move
+ * them, after the points of each piece Uint8 four bones and their four weights (255 the whole) a point, and at the end
+ * where its bones are: Float16, for each move, each of its frames, each bone, the three rows of its 3 x 4 matrix.
  */
 export interface PropHead {
   /** From the model's own origin, the farthest of its points. */
@@ -32,7 +34,28 @@ export interface PropHead {
   low: number
   tall: number
   pieces: PropPiece[]
+  /** One that moves: how many bones, and its moves, how it stands at rest first; radius, low and tall are of the first frame of that. */
+  bones?: number
+  moves?: Move[]
 }
+
+/** A move of a model: the game's number of it (0 standing), how long it lasts, and its frames, as far apart from each other as the last from the first. */
+export interface Move {
+  id: number
+  ms: number
+  frames: number
+  /** Yards a second it was made for, at the model's own size: missing where the game does not say, as for one that stays where it is. */
+  speed?: number
+}
+
+/** A moment of a move, which goes round: the frame before it, the one after, and how far it is from the one to the other. first: the row of its first frame, after those of the moves before it (firstRow). */
+export function frameAt({ ms, frames }: Move, at: number, first = 0): [before: number, after: number, on: number] {
+  const f = ((at / ms) % 1) * frames, before = Math.floor(f) % frames
+  return [first + before, first + ((before + 1) % frames), f - Math.floor(f)]
+}
+
+/** The row of the first frame of a move, among those of all the moves of its model. */
+export const firstRow = (moves: Move[], move: number): number => moves.slice(0, move).reduce((n, m) => n + m.frames, 0)
 
 /** Yards of a model's radius from which one with leaves is a tree, not a bush or a plant in a pot. */
 export const TREE_RADIUS = 4

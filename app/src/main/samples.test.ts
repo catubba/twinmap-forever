@@ -121,6 +121,18 @@ test('after a loading screen its samples are dropped, out of the dungeon too, an
   expect(samples.take(null, null, own, 136_000, 14)!.samples).toHaveLength(1)
 })
 
+test('with no position from the addon nothing is kept, and what was since the last one is dropped', () => {
+  const samples = startSamples(() => true)
+  samples.take(found(10), box(), own, 0, undefined, 0)
+  samples.take(lost, box(), own, 12_000, undefined, 10_000) // the addon still tells where the character is
+  samples.take(lost, box(), own, 22_500, undefined, 11_000) // the list of characters: silent, not yet known to be
+  samples.take(lost, box(), own, 33_000, undefined, 11_000) // silent for longer than the addon ever is
+  samples.take(lost, box(), own, 200_000, undefined, 11_000)
+  samples.take(found(90), box(), own, 230_000, undefined, 229_900) // back in the dungeon
+  samples.take(lost, box(), own, 241_000, undefined, 239_900) // out of it: the last position in it was the one before
+  expect(samples.take(null, null, own, 249_000, undefined, 248_900)!.samples.map((s) => s.fields.t)).toEqual(['0', '230'])
+})
+
 test('a run holds a hundred samples at most, three hundred in a raid', () => {
   const samples = startSamples(() => true)
   for (let i = 0; i < 150; i++) samples.take(lost, box(), own, i * 10_000)

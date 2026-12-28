@@ -1,6 +1,6 @@
 // The light of the game's day, from its own tables, for the 3D view (M23-F10). Light.db2 says where each light is and how
-// far it reaches: the one with no reach is the whole map's, the others lie over it near their place. LightData.db2 gives each
-// light's colours at a dozen times of the day; between two, a straight line. Read in the window's worker once for each build.
+// far it reaches: the one with no reach is the whole map's, the only one used here. LightData.db2 gives each light's colours
+// at a dozen times of the day; between two, a straight line. Read in the window's worker once for each build.
 //
 // The view keeps its light of today at noon and makes every other hour from it: the colour of the hour divided by the
 // colour of noon, channel by channel (design/daynight, decided in M23-F9). The sun's path is not in the game's tables (the
@@ -67,31 +67,25 @@ function dayAt(day: Key[], minutes: number): Colours {
 const rgb = (c: number): number[] => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]
 
 /**
- * The colours at a place of a map at a time: the map's own light, and over it each light whose reach the place is in,
- * from the widest in, as far in as the place is. Null for a map with no light of its own.
+ * The colours of a map at a time: its own light, not those of its zones. Told against their own noon, the zones whose light
+ * hardly changes stayed as bright as noon at night, and Moonglade, with no red at noon, was red at night: going from zone
+ * to zone looked like night, day and night again. Null for a map with no light of its own.
  */
-export function coloursAt(facts: LightFacts, map: number, x: number, y: number, minutes: number): Colours | null {
+export function coloursAt(facts: LightFacts, map: number, minutes: number): Colours | null {
   // The map's own: the one with no reach, or where there is none (Zephras Isle and seven others), the one at the map's origin.
   const here = facts.lights.filter((l) => l[0] === map), whole = here.find((l) => l[4] === 0) ?? here.find((l) => l[1] === 0 && l[2] === 0)
-  if (!whole) return null
-  let c = dayAt(facts.days[whole[5]]!, minutes)
-  const near = here.filter((l) => l !== whole && l[4] > 0 && Math.hypot(l[1] - x, l[2] - y) < l[4]).sort((a, b) => b[4] - a[4])
-  for (const l of near) {
-    const w = Math.min(1, (l[4] - Math.hypot(l[1] - x, l[2] - y)) / Math.max(1, l[4] - l[3])), o = dayAt(facts.days[l[5]]!, minutes)
-    c = c.map((part, n) => part.map((v, k) => v + (o[n]![k]! - v) * w)) as Colours
-  }
-  return c
+  return whole ? dayAt(facts.days[whole[5]]!, minutes) : null
 }
 
 /**
- * The light of an hour against the light of noon at the same place, channel by channel: what the view's light of today is
+ * The light of an hour against the light of noon on the same map, channel by channel: what the view's light of today is
  * multiplied by, 1 at noon. light: what lights level ground, the ambient light and the direct light of a sun 45 degrees
  * up, as the game adds them; one number a channel for both, so the view's light keeps today's balance between them
  * (each against its own noon, the moon's blue against the sun's orange came out far too blue). fog: the sky's.
  * Null for a map with no light of its own.
  */
-export function lightAt(facts: LightFacts, map: number, x: number, y: number, minutes: number): { light: number[]; fog: number[] } | null {
-  const now = coloursAt(facts, map, x, y, minutes), noon = coloursAt(facts, map, x, y, NOON)
+export function lightAt(facts: LightFacts, map: number, minutes: number): { light: number[]; fog: number[] } | null {
+  const now = coloursAt(facts, map, minutes), noon = coloursAt(facts, map, NOON)
   if (!now || !noon) return null
   const level = (c: Colours): number[] => c[1].map((a, k) => a + c[0][k]! * Math.SQRT1_2)
   const a = level(now), b = level(noon)

@@ -26,6 +26,10 @@ const ROOM = 40
 // After a loading screen, those of the loading screen too: the strip is not on it, so the app went on cutting the minimap's square
 // from it with the position of before (the addon tells how long it lasted, Strip.lua).
 const COVERED_BEFORE = 5_000
+// The addon tells the position every ten seconds at the least: with none for longer the character has left the game, or the dungeon
+// through a loading screen, and the app goes on cutting the minimap's square from what is on the screen there. No picture is kept
+// then, and those since the last position are dropped when the next one comes, or the run ends.
+const SILENT = 12_000 // ms
 const SEND_EVERY = 700 // ms between two sends: the server takes a hundred a minute from an address
 
 interface Sample {
@@ -37,7 +41,7 @@ export interface Run {
   id: string
   samples: Sample[]
 }
-type Kept = Run & { dungeon: number; rooms: Map<string, number>; failedAt: number; found: number; times: number[]; first: number }
+type Kept = Run & { dungeon: number; rooms: Map<string, number>; failedAt: number; found: number; times: number[]; first: number; heard: number }
 
 /** Drops the samples of a run taken after since: the minimap was covered then. */
 function drop(run: Kept, since: number): void {
@@ -65,24 +69,28 @@ export function roundPng(box: Box): Buffer {
  * Keeps the samples of the run under way. take() is called with what each look at the minimap came
  * to (null out of a dungeon) and the square it looked at; own tells whether that square shows the
  * game and nothing over it, asked only when a sample is due; loaded, the seconds of a loading screen
- * that just ended, as the addon tells them. It gives a run when the run ends,
+ * that just ended, as the addon tells them; heard, when the last position came. It gives a run when the run ends,
  * if it has anything: the caller sends it. With the choice off nothing is kept and nothing is given.
  */
-export function startSamples(on: () => boolean): { take: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number, loaded?: number) => Run | null } {
+export function startSamples(on: () => boolean): { take: (report: InsideReport | null, seen: Box | null, own: () => boolean, now: number, loaded?: number, heard?: number) => Run | null } {
   let run: Kept | null = null
   return {
-    take(report, seen, own, now, loaded) {
+    take(report, seen, own, now, loaded, heard = now) {
       const done = run && report?.dungeon !== run.dungeon ? run : null
       if (done) run = null
       if (!on()) return (run = null), null
       const since = now - COVERED_BEFORE - (Number(loaded) > 0 ? loaded! * 1000 : 0)
       // Out of the dungeon through a loading screen: the run ends with the first look after it.
       if (done && Number(loaded) > 0) drop(done, since)
+      if (done) drop(done, done.heard)
+      if (run && heard - run.heard > SILENT) drop(run, run.heard)
+      if (run) run.heard = heard
+      if (now - heard > SILENT) return done?.samples.length ? { id: done.id, samples: done.samples } : null
       if ((report?.hid || Number(loaded) > 0) && run) drop(run, since)
       // Only a look that read the screen: a place found, or none like enough.
       if (report && seen && !report.hid && (report.why === undefined || report.why === 'not sure') && Number.isInteger(report.zoom) && report.zoom! >= 0 && report.zoom! <= 5) {
         const place = report.place, far = report.far, failed = !place || place.score < SURE
-        run ??= { id: randomBytes(8).toString('hex'), dungeon: report.dungeon, samples: [], rooms: new Map(), failedAt: -Infinity, found: 0, times: [], first: now }
+        run ??= { id: randomBytes(8).toString('hex'), dungeon: report.dungeon, samples: [], rooms: new Map(), failedAt: -Infinity, found: 0, times: [], first: now, heard }
         const room = place ? `${report.picture} ${Math.floor(place.u / ROOM)} ${Math.floor(place.v / ROOM)}` : ''
         const times = report.raid ? IN_A_RAID : 1
         const due = failed ? now - run.failedAt >= FAILED_EVERY : run.found < MOST_FOUND * times && now - (run.rooms.get(room) ?? -Infinity) >= ROOM_EVERY

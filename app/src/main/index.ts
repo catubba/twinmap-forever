@@ -6,11 +6,15 @@ import { writeAtomic } from './atomic'
 import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { hostname, userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
-import { keep, keptFrom } from '../shared/kept'
+import { keep, keptBookFrom, keptBookOut, keptFor, keptMine } from '../shared/kept'
+import { routeNews } from '../shared/route'
+import type { GameMap } from '../shared/maps'
 import { burnt } from '../shared/hdr'
+import { startLooks } from './looks'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
 import { ITEM_LINES_FILE } from '../shared/item-stats'
+import { AH_NAMES_FILE } from '../shared/ah'
 import { ITEMS_FILE, type ItemFacts } from '../shared/items'
 import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
 import { headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
@@ -39,6 +43,7 @@ import { questieStamp } from './questie'
 import type { Answer, Asked, Placed, Drops, Sources } from './questie-worker'
 import startQuestieWorker from './questie-worker?nodeWorker'
 import { sendSamples, startSamples } from './samples'
+import { characterAsked } from '../shared/character'
 import { langFor, langNow, offerAll, offered, planned, setLang, t } from '../shared/i18n'
 import { accentOf, DEFAULT_THEME, densityOf, themeOf, type Look } from '../shared/themes'
 import { WEB_PARTITION, webKeptOf, webUrl } from '../shared/web-pages'
@@ -48,6 +53,7 @@ import { planLegsFrom, tripChanged, tripOf } from './trip'
 import { channelInstalled, hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
+import { npcAsked } from './npcs'
 import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
@@ -101,8 +107,8 @@ function findGameFolder(picked: string | undefined): string | null {
 // The folder: TWINMAP_DATA when set (for trials), else as the place of the app says (mapFolder). Only the installer
 // leaves an uninstaller beside the app: one run from the sources or from a build folder keeps the map with the usual ones.
 const INSTALLED = process.platform === 'win32' && existsSync(join(dirname(process.execPath), 'Uninstall Twinmap.exe'))
-type Picture = 'items' | 'pictures' | 'ground' | 'dungeon'
-function startTiles(gameFolder: string | null): { status: () => TilesStatus; item: (kind: Picture, id: number) => Promise<boolean>; settled: () => Promise<void>; damaged: () => number; stop: () => void } {
+type Picture = 'items' | 'pictures' | 'ground' | 'dungeon' | 'npc' | 'character'
+function startTiles(gameFolder: string | null): { status: () => TilesStatus; item: (kind: Picture, id: number | string) => Promise<boolean>; settled: () => Promise<void>; damaged: () => number; stop: () => void } {
   let status: TilesStatus = { state: 'looking' }
   if (!gameFolder) return { status: () => ({ state: 'no-game' }), item: () => Promise.resolve(false), settled: () => Promise.resolve(), damaged: () => 0, stop: () => {} }
   // Whoever waits for the map to be ready, or to have failed.
@@ -142,7 +148,7 @@ function startTiles(gameFolder: string | null): { status: () => TilesStatus; ite
     settle()
     unmade()
   })
-  const item = (kind: Picture, id: number): Promise<boolean> =>
+  const item = (kind: Picture, id: number | string): Promise<boolean> =>
     new Promise((answer) => {
       const asked = `${kind}/${id}`, waiting = items.get(asked)
       if (waiting) return void waiting.push(answer)
@@ -277,10 +283,10 @@ process.on('unhandledRejection', (why) => fault(`unhandled rejection: ${describe
 // Every send to the game goes in the record: its number, the parts it changes by kind (the name of
 // a mark holds its place, which the record does not keep), and how it goes: in how many fonts, or,
 // to an addon from before the fonts carried everything, in the font or in a slot.
-const send = (addons: string, changed: Record<string, unknown>, fonts: boolean): { seq: number } => {
+const send = (addons: string, changed: Record<string, unknown>, fonts: boolean, whole = false): { seq: number } => {
   const kinds = [...new Set(Object.keys(changed).map((part) => /^[a-z]*/i.exec(part)![0]))].join(' ')
   if (fonts) {
-    const sent = sendSignal(addons, changed)
+    const sent = sendSignal(addons, changed, whole)
     // Not the character's place inside a dungeon, which goes every second and a half, nor the minute's word that the app runs.
     if (kinds !== 'here' && kinds !== 'alive') record.say(`sent ${sent.seq}: ${kinds}, ${sent.bytes} bytes, in ${sent.pieces === 1 ? 'the font' : `${sent.pieces} fonts`}`)
     return sent
@@ -463,8 +469,8 @@ function createWindow(): void {
       const made = tiles.status()
       return made.state === 'ready' ? made.folder : null
     },
-    (report, seen, own, now, loaded) => {
-      const run = samples.take(report, seen, own, now, loaded), killed = bosses.take(report, now)
+    (report, seen, own, now, loaded, heard) => {
+      const run = samples.take(report, seen, own, now, loaded, heard), killed = bosses.take(report, now)
       if (!(run || killed) || !gameFolder || !sends()) return
       const build = installedBuild(gameFolder)?.version, locale = gameLocale(gameFolder)
       if (!build || !locale) return record.say('samples: not sent, the build or the language of the game is not known')
@@ -499,6 +505,10 @@ function createWindow(): void {
       } catch {
         // the way to the addon is not ready: the start send tells it
       }
+    },
+    (told, counted) => {
+      const clock = (m: number): string => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
+      record.say(`hour: the game says ${clock(told)}, ${clock(counted)} was counted: not taken until it says so again`)
     },
   )
   // How many cells of the strip a block may take, false for the whole edge: found again at each run of the app and of the
@@ -603,9 +613,10 @@ function createWindow(): void {
     }
     // The picture of an item is made the first time it is asked for; one the game has none of is no picture at all. One asked
     // before the map is ready (the Character panels, at the start) waits for it: answered missing, the page would drop it.
-    // So do the items' facts, made again at most starts and asked for once by the panels that show names (inbox issue 43).
+    // So do the items' facts, made again at most starts and asked for once by the panels that show names (inbox issue 43),
+    // and the names of the auction house's categories, asked for once with them.
     const item = /^\/(items|pictures)\/(\d+)\.png$/.exec(path)
-    if (item || path === `/${ITEMS_FILE}` || path === `/${ITEM_LINES_FILE}`) await tiles.settled()
+    if (item || path === `/${ITEMS_FILE}` || path === `/${ITEM_LINES_FILE}` || path === `/${AH_NAMES_FILE}`) await tiles.settled()
     const status = tiles.status()
     const file = status.state === 'ready' ? servedFile(status.folder, path) : null
     let bytes = file ? await readFile(file).catch(() => null) : null
@@ -613,6 +624,11 @@ function createWindow(): void {
     // The ground's own textures of the 3D view are made the same way, the first time the view asks (ground.ts).
     const ground = groundAsked(path)
     if (ground !== null && file && !bytes) bytes = (await tiles.item('ground', ground)) ? await readFile(file).catch(() => null) : null
+    // So are the NPCs (npcs.ts).
+    const npc = npcAsked(path)
+    if (npc !== null && file && !bytes) bytes = (await tiles.item('npc', npc)) ? await readFile(file).catch(() => null) : null
+    // And the player's character, by how it looks and what it wears (characters.ts): one not to be read is no model at all.
+    if (file && !bytes && characterAsked(path)) bytes = (await tiles.item('character', path)) ? await readFile(file).catch(() => null) : null
     // So are the buildings and objects of a dungeon, the first time it is opened in 3D (dungeons.ts); and its lists are
     // always asked of the one making, which knows those made before in a way since changed and makes them again
     const dungeon = dungeonAsked(path)
@@ -635,12 +651,22 @@ function createWindow(): void {
   // The route and My pins: one copy for every screen, in a file beside the settings. A screen that
   // changes one tells it here, and every screen is told. Written whole to a file of its own and
   // then put in place of the old one: a write cut short never leaves half of the pins.
+  // Each character keeps its own route and pins, by the name the sheet uses. Until a character is heard
+  // the copy is the one kept before, as it was for the whole account.
   const keptFile = join(app.getPath('userData'), 'kept.json')
-  let kept = keptFrom(null)
+  let book = keptBookFrom(null)
   try {
-    kept = keptFrom(JSON.parse(readFileSync(keptFile, 'utf8')))
+    book = keptBookFrom(JSON.parse(readFileSync(keptFile, 'utf8')))
   } catch {
     // never kept: the window hands over what it kept by itself before this was shared
+  }
+  let kept = book.kept
+  const writeKept = (): void => {
+    try {
+      writeAtomic(keptFile, JSON.stringify(keptBookOut(book)))
+    } catch {
+      // kept for this run only
+    }
   }
   const tellKept = (): void => {
     if (!win.isDestroyed()) win.webContents.send('kept', kept)
@@ -651,13 +677,23 @@ function createWindow(): void {
     const now = keep(kept, key, value)
     if (JSON.stringify(now) === JSON.stringify(kept)) return
     kept = now
-    try {
-      writeAtomic(keptFile, JSON.stringify(kept))
-    } catch {
-      // kept for this run only
-    }
+    book = keptMine({ ...book, kept })
+    writeKept()
     tellKept()
   })
+  // The character in the game, from the section "char": the sheet does not come for one whose sheet the app already holds.
+  // The same one again, as after a /reload, keeps the copy in sight. The game is told at once, or at a later look (gameBehind).
+  let tellGameKept = (): boolean => false, gameBehind = false
+  const seeCharacter = (who: string): void => {
+    if (!who || book.who === who) return
+    const first = !book.who
+    book = keptFor(book, who)
+    kept = book.kept
+    writeKept()
+    if (first) return
+    tellKept()
+    gameBehind = !tellGameKept()
+  }
   // The prices of the auction house the window shows (M18-F7): asked for by the window, which knows
   // the house, and kept beside the settings. TWINMAP_PRICES, for trials, names another address.
   // Alerts on those prices (M18-F10), checked at every new listing; a met one goes to the game too when asked (sendParts, below).
@@ -1036,11 +1072,21 @@ function createWindow(): void {
     if (typeof key !== 'string' || !Object.hasOwn(sheets, key)) return
     sheets = Object.fromEntries(Object.entries(sheets).filter(([k]) => k !== key))
     writeSheets()
+    looks.forget(key)
     tellHeld()
     if (retake === key) retake = null
     rmSync(portraitFile(key), { force: true })
     keepPortraits(Object.fromEntries(Object.entries(portraits).filter(([k]) => k !== key)))
+    if (key === book.who || !Object.hasOwn(book.by, key)) return
+    book = { ...book, by: Object.fromEntries(Object.entries(book.by).filter(([k]) => k !== key)) }
+    writeKept()
   })
+  // How the characters look, as Blizzard gave it. The window's own: no other device of the home network may have Blizzard
+  // asked. TWINMAP_LOOK, for trials, names another address.
+  const looks = startLooks(join(app.getPath('userData'), 'looks.json'), (key) => Object.hasOwn(sheets, key), (all) => void (win.isDestroyed() || win.webContents.send('looks', all)), process.env.TWINMAP_LOOK)
+  win.webContents.on('did-finish-load', () => win.webContents.send('looks', looks.all()))
+  ipcMain.handle('ask-look', (_event, key: unknown, region: unknown) => looks.ask(key, region))
+  ipcMain.handle('forget-look', (_event, key: unknown) => looks.forget(key))
   // My pins: the game draws them on its own map, so it is to have the points saved here and no
   // other. The window tells them at every change and when it loads; only what changed is sent.
   // A send the addon has not read yet when the next one leaves costs one of its slots, and it reads
@@ -1061,6 +1107,32 @@ function createWindow(): void {
       if (Object.keys(changed).length > 0) send(addons, changed, addonHearsFonts(gameFolder))
     } catch {
       // the way to the game is not there yet: they go once it is
+    }
+  }
+  // Another character: the game is to have that character's route and pins, and no pin of the one before. The addon is told
+  // everything (whole), or a pin or a route taken away here with the game closed would come back with the character; so the
+  // last command for a guide is taken away first, not to be given again. False: not told, to be tried again.
+  tellGameKept = (): boolean => {
+    if (!gameFolder) return false
+    const made = tiles.status(), route = kept.route?.sent ? kept.route : null
+    if (route && made.state !== 'ready') return false // the route needs the maps: it waits for them, rather than being taken away
+    try {
+      const addons = addonsFolder(gameFolder)
+      const pins = (kept.pins ?? []).flatMap((p) => (p.pin ? [{ ...p.pin, name: p.name }] : []))
+      marksAsked = pins
+      takenAsked = []
+      if (marksTimer) {
+        clearTimeout(marksTimer)
+        marksTimer = null
+      }
+      const have = sentParts(addons)
+      const marks = marksNews(pins, have) ?? {}
+      const maps = route && made.state === 'ready' ? (JSON.parse(readFileSync(join(made.folder, MAPS_FILE), 'utf8')) as GameMap[]) : []
+      const news = route && routeNews(route, maps, route.t ?? Date.now())
+      send(addons, { pin: false, guidecmd: false, route: news ?? false, ...marks }, addonHearsFonts(gameFolder), true)
+      return true
+    } catch {
+      return false // the way to the game is not there yet
     }
   }
   // The panels of other addons (ext.ts): told to every screen when they change, and those in sight asked of the game.
@@ -1371,6 +1443,7 @@ function createWindow(): void {
     const inbox = inboxFrom(link.snapshot().state.sections.inbox)
     if (inbox) record.note('game has', `send ${inbox.seq}, ${inbox.left} slots left${inbox.off ? `, ${inbox.off}` : ''}`)
     readyChannel()
+    if (gameBehind) gameBehind = !tellGameKept()
     void lanUrl() // the address of this computer may change while the app is open
     if (!settings.setupDone && setupComplete(setupPages(setup, tiles.status(), linkStatus(link.snapshot(), Date.now())))) {
       settings.setupDone = true
@@ -1426,10 +1499,13 @@ function createWindow(): void {
     if (gameFolder && sections.inbox !== inboxSeen) {
       inboxSeen = sections.inbox
       const inbox = inboxFrom(sections.inbox), heardNow = JSON.stringify(inbox)
-      if (inbox?.id !== undefined && heardNow !== heardLast) {
+      // One that has taken no send yet, or lost what it had saved, has no id to tell: heard all the same, or the app would go on
+      // from what an addon before it had, or stop at the first piece of a first send too big for one font. An addon from
+      // before the fonts carried everything never has one, and is told the old way.
+      if (inbox && heardNow !== heardLast && (inbox.id !== undefined || addonHearsFonts(gameFolder))) {
         heardLast = heardNow
         try {
-          hear(addonsFolder(gameFolder), { id: inbox.id, seq: inbox.seq, ...(inbox.got ? { got: inbox.got } : {}) })
+          hear(addonsFolder(gameFolder), { id: inbox.id ?? '', seq: inbox.seq, ...(inbox.got ? { got: inbox.got } : {}) })
         } catch {
           // the folder cannot be written now: at the next change
         }
@@ -1440,6 +1516,8 @@ function createWindow(): void {
       quests.show(sections.questie, sections.quests, sections.objectives)
     }
     if (sections.kills !== killsSeen) bosses.kills((killsSeen = sections.kills), now)
+    const char = sections.char as { name?: unknown } | undefined
+    if (typeof char?.name === 'string') seeCharacter(char.name)
     if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))
     lookPortrait(snapshot.state, now)
     ext.look(snapshot.state, now)
@@ -1576,6 +1654,9 @@ function createWindow(): void {
     ipcMain.removeHandler('set-far')
     ipcMain.removeHandler('set-updates')
     ipcMain.removeHandler('save-portrait')
+    ipcMain.removeHandler('ask-look')
+    ipcMain.removeHandler('forget-look')
+    looks.stop()
     for (const name of Object.keys(calls)) ipcMain.removeHandler(name)
     lan?.stop()
     if (marksTimer) clearTimeout(marksTimer)

@@ -7,19 +7,20 @@ export interface Switches {
   trees: boolean
   density: Density
   objects: boolean
+  npcs: boolean
   ground: boolean
   daynight: boolean
 }
 
 /**
  * The three steps of Quality in Settings > Graphics (M23-F34, design/ui.md section 6): each sets every switch of the 3D
- * view but the dungeons. Day and night costs nothing (M23-F20) and is on in all three. Any other mix is Custom. The app
+ * view but the dungeons and whether the NPCs move. Day and night costs nothing (M23-F20) and is on in all three. Any other mix is Custom. The app
  * starts on High with a graphics card, Low on a phone, a tablet or without a card (renderer/src/graphics.svelte.ts).
  */
 export const QUALITIES = {
-  low: { buildings: false, trees: false, objects: false, ground: false, daynight: true },
-  medium: { buildings: true, trees: false, objects: false, ground: false, daynight: true },
-  high: { buildings: true, trees: true, density: 'some', objects: true, ground: true, daynight: true },
+  low: { buildings: false, trees: false, objects: false, npcs: false, ground: false, daynight: true },
+  medium: { buildings: true, trees: false, objects: false, npcs: true, ground: false, daynight: true },
+  high: { buildings: true, trees: true, density: 'some', objects: true, npcs: true, ground: true, daynight: true },
 } as const satisfies Record<string, Partial<Switches>>
 export type Quality = keyof typeof QUALITIES
 export const QUALITY_NAMES = Object.keys(QUALITIES) as Quality[]

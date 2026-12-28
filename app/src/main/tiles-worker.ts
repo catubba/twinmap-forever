@@ -8,6 +8,7 @@ import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import { parentPort, workerData } from 'node:worker_threads'
 import { GAME_NAMES_FILE, pairNames, wingNames } from '../shared/game-names'
+import { characterAsked } from '../shared/character'
 import { DUNGEON_PINS } from '../shared/dungeon-pins'
 import { NEW_DUNGEON_PINS } from '../shared/new-dungeon-pins'
 import { NPC, openQuestie } from './questie'
@@ -40,6 +41,8 @@ import { MIDDLE_YARDS } from '../shared/inside'
 import { ICONS_MADE, writeIcons } from './icons'
 import { dungeonMaker } from './dungeons'
 import { groundMaker } from './ground'
+import { characterMaker, playerTables, type Players } from './characters'
+import { lookTables, npcMaker, type Looks } from './npcs'
 import { gamePictures, itemIcons } from './item-icons'
 import { convertParchment, parchmentFolder, parchmentSea } from './parchment'
 import startParchmentWorker from './parchment-worker?nodeWorker'
@@ -143,17 +146,27 @@ try {
   const collect = runInNewContext('gc') as () => void
   const rest = (): void => {
     clearTimeout(idle)
-    idle = setTimeout(() => making || ((client = maps = undefined), collect()), IDLE)
+    idle = setTimeout(() => making || ((client = maps = looks = players = undefined), collect()), IDLE)
   }
   // The picture of an item, or of a spell by its file, when a screen asks for one the folder does not have yet (item-icons.ts).
   // Asked while the map is being made, it is answered once the making is done.
   const table = (b: Buffer) => readTable(b, (keyName) => open().opens(keyName))
   // The ground's own textures of the 3D view, the same way (ground.ts), and the buildings and objects of a dungeon (dungeons.ts).
   let maps: Table | undefined
+  // And the NPCs (npcs.ts): what tells their looks is let go with the archive.
+  let looks: Looks | undefined, players: Players | undefined
+  const tableOf = (file: number): Table | null => { const b = open().read(file, true); return b && table(b) }, looksNow = (): Looks => (looks ??= lookTables(tableOf))
   const dungeonWorld = (map: number): number | null => dungeonWorldFile((maps ??= table(open().read(MAP_FILE, true)!)), map)
-  const makers = { items: itemIcons(open, folder), pictures: gamePictures(open, folder), ground: groundMaker(open, folder, dungeonWorld), dungeon: dungeonMaker(open, folder, table) }
+  const makers = { items: itemIcons(open, folder), pictures: gamePictures(open, folder), ground: groundMaker(open, folder, dungeonWorld), dungeon: dungeonMaker(open, folder, table), npc: npcMaker(open, folder, looksNow) }
+  const character = characterMaker(open, folder, looksNow, () => (players ??= playerTables(tableOf)))
   parentPort?.on('message', (asked: { kind?: unknown; id?: unknown }) => {
-    if ((asked.kind === 'items' || asked.kind === 'pictures' || asked.kind === 'ground' || asked.kind === 'dungeon') && typeof asked.id === 'number') {
+    // the player's character, by the path that tells it (characters.ts)
+    if (asked.kind === 'character' && typeof asked.id === 'string') {
+      const who = characterAsked(asked.id)
+      parentPort?.postMessage({ asked: `character/${asked.id}`, made: !!who && character(who) })
+      rest()
+    }
+    if ((asked.kind === 'items' || asked.kind === 'pictures' || asked.kind === 'ground' || asked.kind === 'dungeon' || asked.kind === 'npc') && typeof asked.id === 'number') {
       parentPort?.postMessage({ asked: `${asked.kind}/${asked.id}`, made: makers[asked.kind](asked.id) })
       rest()
     }

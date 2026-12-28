@@ -10,11 +10,14 @@
   import Glyph from './Glyph.svelte'
   import Logo from './Logo.svelte'
   import type { GlyphName } from './marks'
+  import Face from './Face.svelte'
+  import type { KeptLook } from '../../shared/player-look'
   import qrcode from 'qrcode-generator'
-  import { chooses, inApp } from './web'
+  import { chooses, demo, inApp } from './web'
   import { ZOOMS } from '../../shared/window'
   import { frame, layout, setMapRight } from './frame.svelte'
   import { arrow, setArrow } from './arrow.svelte'
+  import { SHOWS, type Shows } from '../../shared/character'
   import { again, setAgain } from './follow.svelte'
   import { RETURNS, type Return } from '../../shared/follow'
   import { ARROW, ARROW_SIZES } from './look'
@@ -25,7 +28,8 @@
   import { ACCENT_SWATCHES, DEFAULT_THEME, densityOf, type Density, type Look as Whole } from '../../shared/themes'
   import { showLook, showTheme, themeName, THEMES, THEME_PICTURES } from './themes'
 
-  let { setup, tiles, ext, china, onback, onfirstrun, onfeedback, onnews }: { setup: SetupStatus; tiles: TilesStatus | null; ext: ExtTold | null; china: boolean; onback: () => void; onfirstrun: () => void; onfeedback: () => void; onnews: () => void } = $props()
+  // who: the character on show, its region ("EU") where the game told it, and its look as Blizzard gave it.
+  let { setup, tiles, ext, china, who, region, look: face, onback, onfirstrun, onfeedback, onnews }: { setup: SetupStatus; tiles: TilesStatus | null; ext: ExtTold | null; china: boolean; who: string | null; region: string | null; look: KeptLook | undefined; onback: () => void; onfirstrun: () => void; onfeedback: () => void; onnews: () => void } = $props()
 
   let dialog: HTMLDialogElement
   onMount(() => dialog.showModal())
@@ -227,6 +231,15 @@
         </div>
         <label class="choice">{t('settings.arrow.size')} <select class="field size" value={arrow.size} onchange={(e) => setArrow({ size: Number(e.currentTarget.value) })}>{#each ARROW_SIZES as z (z)}<option value={z}>{num(z, { style: 'percent' })}</option>{/each}</select></label>
       </div>
+      <!-- What stands for the player up close on the 3D view (M36-F12); the site of the demo has no models of characters. -->
+      {#if !demo}
+        <div class="setting">
+          <label class="choice">{t('settings.you.label')} <select class="field size" value={arrow.shows} onchange={(e) => setArrow({ shows: e.currentTarget.value as Shows })}>{#each SHOWS as s (s)}<option value={s}>{t(`settings.you.${s}`)}</option>{/each}</select></label>
+          <p class="hint">{t('settings.you.hint')}</p>
+        </div>
+      {/if}
+      <!-- The character's face (M36-F10): on the computer alone, whose app asks for it. -->
+      {#if inApp && who}{#key who}<Face {who} {region} kept={face} />{/key}{/if}
       <!-- The icons of the quest pins (M21-F4): Twinmap's, the game's, or Questie's where Questie is installed. Twinmap and Questie are names: never translated. -->
       <div class="setting">
         <label class="choice">{t('settings.icons.label')} <select class="field size" value={packs.chosen === 'questie' && !questieHere() ? 'twinmap' : packs.chosen} onchange={(e) => setPack(e.currentTarget.value as typeof packs.chosen)}><option value="twinmap">Twinmap</option><option value="game">{t('settings.icons.game')}</option>{#if questieHere()}<option value="questie">Questie</option>{/if}</select></label>
@@ -259,6 +272,13 @@
         <p class="hint">{t('settings.graphics.treesHint')}</p>
         <label class="choice"><input type="checkbox" class="check" checked={graphics.objects} onchange={(e) => setGraphics({ objects: e.currentTarget.checked })} />{t('settings.graphics.objects')}{@render cost(COSTS.objects)}</label>
         <p class="hint">{t('settings.graphics.objectsHint')}</p>
+        <!-- The NPCs at their pins (M36-F5); the site of the demo has no models of them. -->
+        {#if !demo}
+          <label class="choice"><input type="checkbox" class="check" checked={graphics.npcs} onchange={(e) => setGraphics({ npcs: e.currentTarget.checked })} />{t('settings.graphics.npcs')}{@render cost(COSTS.npcs)}</label>
+          <p class="hint">{t('settings.graphics.npcsHint')}</p>
+          <label class="choice under"><input type="checkbox" class="check" checked={graphics.npcsMove} disabled={!graphics.npcs && arrow.shows === 'arrow'} onchange={(e) => setGraphics({ npcsMove: e.currentTarget.checked })} />{t('settings.graphics.npcsMove')}</label>
+          <p class="hint under">{t('settings.graphics.npcsMoveHint')}</p>
+        {/if}
         <label class="choice"><input type="checkbox" class="check" checked={graphics.ground} onchange={(e) => setGraphics({ ground: e.currentTarget.checked })} />{t('settings.graphics.ground')}{@render cost(COSTS.ground)}</label>
         <p class="hint">{t('settings.graphics.groundHint')}</p>
         <label class="choice"><input type="checkbox" class="check" checked={graphics.daynight} onchange={(e) => setGraphics({ daynight: e.currentTarget.checked })} />{t('settings.graphics.daynight')}</label>
@@ -667,6 +687,10 @@
     margin: 0;
     font: var(--t-small);
     color: var(--text-dim);
+  }
+  /* A switch that hangs on the one over it, in line with its words. */
+  .under {
+    margin-left: 26px;
   }
   .damaged {
     color: var(--gold);

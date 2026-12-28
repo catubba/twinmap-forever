@@ -11,6 +11,9 @@ export const COLOURS = {
   service: '#7fc8ff',
   addon: '#b48cff', // the ring of a mark of another addon (M35-F10): lavender, the colour of no pin of ours
   resource: '#d9a066',
+  book: '#8a5a2b', // the disc of a library book, and of one the character has already
+  bookHeld: '#4a453e',
+  bookTick: '#7bd65a',
   boss: '#a3201a',
   slain: '#3a3431',
   struck: '#e0352b', // the stroke over a boss slain

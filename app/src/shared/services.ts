@@ -87,6 +87,8 @@ export interface FixedPin {
   side?: string
   /** The NPC's number in QuestieDB, for a vendor or a trainer: what its panel shows. */
   npc?: number
+  /** The number of any NPC, whatever it does: how it looks and stands in the 3D view (npc-stand.ts). */
+  who?: number
   /** What a vendor sells: items by number. */
   sells?: number[]
   /** Of ore and herbs: the kind (a key of HERBS or ORES) and the skill it asks. Missing for a vein of no kind listed.
@@ -101,6 +103,8 @@ export interface FixedPin {
   trains?: string
   /** What a vendor deals in, where its title says: the name of its icon (goodsOf). Missing for the others. */
   goods?: string
+  /** A library book (library.ts), in no layer of the services: its item, and the quest that hands it in. */
+  book?: { item: number; quest: number }
 }
 
 /**
