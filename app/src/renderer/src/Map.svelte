@@ -1622,7 +1622,8 @@
     const on = graphics.daynight
     untrack(() => terrain?.showDaylight(on))
   })
-  // The hour of the game's day, for the light of the 3D view: told each time the addon sends it.
+  // The hour of the game's day, for the light of the 3D view: told each time the addon sends it. The last one stays good with the link
+  // lost: the view counts on from it, and one made anew then (LET_GO_MS) is told it too, or it would show noon.
   $effect(() => {
     const m = gameTime, at = gameTimeAt
     if (m !== null && threeD) untrack(() => terrain?.daylight.tell(m, at ?? Date.now()))
