@@ -57,10 +57,12 @@ jobs:
           ref="${INPUT_REF:-$(gh release view -R "$UPSTREAM" --json tagName --jq .tagName)}"
           # Everything written to the outputs is checked first: the values reach git, tag names and file names.
           # The version is the tag's, as their release.yml builds the Windows app with it (package.json says 0.0.0).
-          if [[ "$ref" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]]; then version="${BASH_REMATCH[1]}" publish="$PUBLISH"
-          elif [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then version="0.0.0-trial.${ref:0:7}" publish=false
+          if [[ "$ref" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]]; then version="${BASH_REMATCH[1]}" publish="$PUBLISH" commit="tags/$ref"
+            # A tag alone is not enough: what is built from one gets the key for the prices.
+            [ "$(gh release view "$ref" -R "$UPSTREAM" --json isDraft --jq .isDraft)" = false ] || { echo "::error::$ref is not a release of $UPSTREAM"; exit 1; }
+          elif [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then version="0.0.0-trial.${ref:0:7}" publish=false commit="$ref"
           else echo "::error::Not a version tag or a full commit SHA: $ref"; exit 1; fi
-          sha=$(gh api "repos/$UPSTREAM/commits/$ref" --jq .sha)
+          sha=$(gh api "repos/$UPSTREAM/commits/$commit" --jq .sha)
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No commit for $ref"; exit 1; }
           todo=true
           if ! gh api "repos/$UPSTREAM/contents/app/package.json?ref=$sha" --jq .content | base64 --decode | jq -e '.scripts["dist:mac"]' >/dev/null; then
@@ -123,8 +125,9 @@ jobs:
           done < "$RUNNER_TEMP/native.txt"
       # With the version of the tag, and with the key the Mac app asks for prices with (app/src/main/prices.ts there).
       # Their mac-app.yml builds the same tag with the same key and compares: without it here, or with another one, it
-      # refuses the app, so an empty secret stops the run before anything is published. Only what they released gets
-      # the key: a trial of a bare commit is built without, as from the source.
+      # refuses the app, so an empty secret stops the run before anything is published. So does one that is not hex
+      # digits: where the two apps differ, their public log prints the lines and hides only those. Only what they
+      # released gets the key: a trial of a bare commit is built without, as from the source.
       - name: Build Twinmap.app with the key for the prices
         working-directory: app
         env:
@@ -132,7 +135,9 @@ jobs:
           MAIN_VITE_PRICES_KEY: ${{ startsWith(needs.find.outputs.ref, 'v') && secrets.PRICES_KEY_MAC || '' }}
         run: |
           set -euo pipefail
-          if [ "$RELEASED" = true ] && [ -z "$MAIN_VITE_PRICES_KEY" ]; then echo "::error::The secret PRICES_KEY_MAC is not set"; exit 1; fi
+          if [ "$RELEASED" = true ] && ! [[ "$MAIN_VITE_PRICES_KEY" =~ ^[0-9a-fA-F]{32,}$ ]]; then
+            echo "::error::The secret PRICES_KEY_MAC is not set, or is not 32 or more hex digits"; exit 1
+          fi
           npm run dist:mac -- -c.extraMetadata.version="$VERSION"
       - name: The app and its capture helper are arm64 only
         run: |
