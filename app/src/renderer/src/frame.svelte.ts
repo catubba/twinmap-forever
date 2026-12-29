@@ -17,6 +17,7 @@ import * as built from 'dockview-core/dist/dockview-core.js'
 import { untrack } from 'svelte'
 import { extOf, type ExtWorkspace } from '../../shared/ext'
 import { t } from '../../shared/i18n'
+import { FITTED, follow, unfollow } from './fit'
 import { inApp } from './web'
 import { AUCTION, CHARACTER, MOST, NAME_MOST, layoutOf, PANELS, WORKSPACES_VERSION, type From, type Workspaces } from '../../shared/workspaces'
 
@@ -116,11 +117,12 @@ export function section(node: HTMLElement, id: string): { destroy(): void } {
   node.dataset.section = id
   if (HOMED.includes(id) && node.parentElement) homes.set(id, node.parentElement)
   if (made.length) lay()
-  return { destroy: () => sections.delete(id) }
+  return { destroy: () => (unfollow(node), sections.delete(id)) }
 }
 
 // Into the stash, at the size it had: its ResizeObservers see no change. A block of Now back into the column.
 function park(node: HTMLElement): void {
+  unfollow(node)
   const home = homes.get(node.dataset.section ?? '')
   if (home) return place(node, home)
   if (!stash || node.parentElement === stash) return
@@ -136,6 +138,12 @@ function place(node: HTMLElement, host: HTMLElement): void {
   if (node.parentElement === host) return
   node.style.width = node.style.height = ''
   host.appendChild(node)
+}
+
+// In a panel of the app's window, a panel that is drawn whole follows its size (M38); a phone's page scrolls.
+function seat(node: HTMLElement, id: string, host: HTMLElement): void {
+  place(node, host)
+  if (inApp && FITTED.includes(id)) follow(node, host)
 }
 
 const groupOf = (dock: Dock, id: string): DockviewGroupPanel | undefined => dock.panels.find((p) => p.id === id)?.group
@@ -207,7 +215,7 @@ function lay(): void {
   const nowOver = over && !frame.editing && paired(dock)
   for (const id of here) {
     const node = sections.get(id), host = hosts.get(at(space.id, id === 'now' && nowOver ? 'map' : id))
-    if (node && host) place(node, host)
+    if (node && host) seat(node, id, host)
   }
   const now = groupOf(dock, 'now')
   if (now && dock.isVisible(now) === nowOver) {
