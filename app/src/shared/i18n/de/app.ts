@@ -116,6 +116,20 @@ export default {
     nobody: 'Keines Eurer Addons liefert gerade Live-Daten.',
   },
 
+  runs: {
+    title: 'Dungeon-Protokoll',
+    since: 'seit {time}',
+    out: 'draußen seit {time}',
+    time: 'Dauer',
+    bosses: 'Bosse',
+    deaths: 'Tode',
+    looted: 'Beute',
+    bossCount: { one: '{count} Boss', other: '{count} Bosse' },
+    deathCount: { one: '{count} Tod', other: '{count} Tode' },
+    none: 'Noch kein Durchgang',
+    noneLine: 'Betretet einen Dungeon oder Schlachtzug: Jeder Durchgang wird hier festgehalten, mit Dauer, Bossen, Euren Toden und dem erbeuteten Gold.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'Aus Euren Addons',

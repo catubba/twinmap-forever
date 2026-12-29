@@ -115,6 +115,20 @@ export default {
     nobody: 'Aucun de vos addons n’a de flux pour le moment.',
   },
 
+  runs: {
+    title: 'Journal des donjons',
+    since: 'depuis {time}',
+    out: 'dehors depuis {time}',
+    time: 'Durée',
+    bosses: 'Boss',
+    deaths: 'Morts',
+    looted: 'Butin',
+    bossCount: { one: '{count} boss', many: '{count} de boss', other: '{count} boss' },
+    deathCount: { one: '{count} mort', many: '{count} de morts', other: '{count} morts' },
+    none: 'Aucun passage pour l’instant',
+    noneLine: 'Entrez dans un donjon ou un raid : chaque passage s’inscrit ici, avec sa durée, ses boss, vos morts et l’or ramassé.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'De vos addons',

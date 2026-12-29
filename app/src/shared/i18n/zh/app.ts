@@ -118,6 +118,20 @@ export default {
     nobody: '你的插件目前没有提供实时数据。',
   },
 
+  runs: {
+    title: '地下城记录',
+    since: '{time}开始',
+    out: '{time}离开',
+    time: '时间',
+    bosses: '首领',
+    deaths: '死亡',
+    looted: '拾取',
+    bossCount: { other: '{count}个首领' },
+    deathCount: { other: '死亡{count}次' },
+    none: '还没有记录',
+    noneLine: '进入地下城或团队副本后，每次的用时、击败的首领、死亡次数和拾取的金币都会记录在这里。',
+  },
+
   ext: {
     tab: '插件',
     fromAddons: '来自你的插件',
