@@ -126,6 +126,20 @@ export default {
     nobody: 'Сейчас ни у одного из ваших аддонов нет показателей.',
   },
 
+  runs: {
+    title: 'Журнал подземелий',
+    since: 'с {time}',
+    out: 'снаружи с {time}',
+    time: 'Время',
+    bosses: 'Боссы',
+    deaths: 'Смерти',
+    looted: 'Добыча',
+    bossCount: { one: '{count} босс', few: '{count} босса', many: '{count} боссов', other: '{count} босса' },
+    deathCount: { one: '{count} смерть', few: '{count} смерти', many: '{count} смертей', other: '{count} смерти' },
+    none: 'Походов пока нет',
+    noneLine: 'Войдите в подземелье или рейд: каждый поход записывается сюда, с его временем, боссами, вашими смертями и добытым золотом.',
+  },
+
   ext: {
     tab: 'Аддоны',
     fromAddons: 'От ваших аддонов',

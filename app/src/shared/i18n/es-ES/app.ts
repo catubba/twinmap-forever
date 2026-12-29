@@ -117,6 +117,20 @@ export default {
     nobody: 'Ahora ninguno de tus addons tiene datos en directo.',
   },
 
+  runs: {
+    title: 'Registro de mazmorras',
+    since: 'desde las {time}',
+    out: 'fuera desde las {time}',
+    time: 'Tiempo',
+    bosses: 'Jefes',
+    deaths: 'Muertes',
+    looted: 'Botín',
+    bossCount: { one: '{count} jefe', many: '{count} de jefes', other: '{count} jefes' },
+    deathCount: { one: '{count} muerte', many: '{count} de muertes', other: '{count} muertes' },
+    none: 'Aún no hay nada',
+    noneLine: 'Entra en una mazmorra o una banda: cada visita se anota aquí, con su duración, sus jefes, tus muertes y el oro conseguido.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'De tus addons',

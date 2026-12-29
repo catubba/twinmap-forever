@@ -183,6 +183,27 @@ export default {
     nobody: 'None of your addons has a feed now.',
   },
 
+  // The dungeon log (Runs.svelte): a panel with the runs in dungeons and raids. The names of dungeons and bosses are the game's.
+  runs: {
+    // Its title: on its tab, in Add panel, on its band. Short.
+    title: 'Dungeon log',
+    // Beside the name of the dungeon the character is in: the hour it went in. {time}: 21:14.
+    since: 'since {time}',
+    // In its place once the character is out but may still go back in: the hour it left.
+    out: 'out since {time}',
+    // Over four numbers of the run under way, side by side: very short. time: how long it has been; looted: money, in coins.
+    time: 'Time',
+    bosses: 'Bosses',
+    deaths: 'Deaths',
+    looted: 'Looted',
+    // Under the name of a run that is over, in a row: "18:26 · 5 bosses · 1 death". Bosses killed, deaths of the character.
+    bossCount: { one: '{count} boss', other: '{count} bosses' },
+    deathCount: { one: '{count} death', other: '{count} deaths' },
+    // With no run yet: a heading and a line under it.
+    none: 'No run yet',
+    noneLine: 'Go into a dungeon or a raid: each run is written here, with its time, its bosses, your deaths and the gold looted.',
+  },
+
   // The panels of other addons (Ext.svelte): what Twinmap says itself; the rest is their own words, as they send them.
   ext: {
     // The tab of the phone's page with the panels of other addons: short, read aloud and on hover where it is an icon alone.

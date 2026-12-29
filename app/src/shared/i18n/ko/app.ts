@@ -121,6 +121,20 @@ export default {
     nobody: '지금은 실시간 정보를 제공하는 애드온이 없습니다.',
   },
 
+  runs: {
+    title: '던전 기록',
+    since: '{time}부터',
+    out: '{time}부터 밖에 있음',
+    time: '시간',
+    bosses: '우두머리',
+    deaths: '죽음',
+    looted: '획득',
+    bossCount: { other: '우두머리 {count}' },
+    deathCount: { other: '죽음 {count}회' },
+    none: '아직 기록이 없습니다',
+    noneLine: '던전이나 공격대에 들어가면 진행 시간, 처치한 우두머리, 죽은 횟수, 획득한 골드가 여기에 기록됩니다.',
+  },
+
   ext: {
     tab: '애드온',
     fromAddons: '내 애드온',

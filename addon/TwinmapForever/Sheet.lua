@@ -39,6 +39,7 @@
 --           what each trainer seen teaches, all of it, learned or not: copper, level and skill it asks
 --   flights { node, ... } the flight points the character knows, by the game's number (TaxiNodes): those a flight
 --           master's map showed it has, kept from one opening to the next
+--   run, runs   the run in a dungeon or a raid under way, and those that are over (Runs.lua)
 --   travel  { bind, stone, fast } bind: where the hearthstone is bound, as GetBindLocation names it; stone: missing with
 --           no hearthstone in the bags, else the second of the server (GetServerTime) it is ready at, 0 when ready;
 --           fast: true when the character has the ability of the faster flights
@@ -745,6 +746,7 @@ local function Read(s)
   pieces.explored = Explored(now)
   pieces.library = Library(s, now)
   pieces.auctions = Auctions(s)
+  pieces.run, pieces.runs = ns.Runs()
   return pieces
 end
 
@@ -759,6 +761,7 @@ local function Saved()
   end
   return s
 end
+ns.SavedSheet = Saved -- Runs.lua keeps its log there
 
 -- A piece that changed takes the next revision.
 local function Update(s)
