@@ -49,7 +49,7 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 
 | | |
 |---|---|
-| `api.version` | A number that goes up with every addition. |
+| `api.version` | A number that goes up with every release that adds something. |
 | `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, `"workspace"`, and what later versions add. Better than comparing versions. |
 | `api.Register(id, info)` | Your addon, once. `id` is its folder's name, as the game knows it. `info` is optional: `title` (else the one of your `.toc`). |
 | `api.IsConnected()` | Whether the Twinmap app is listening now. You do not need it to use panels. |
