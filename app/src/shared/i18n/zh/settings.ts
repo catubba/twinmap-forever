@@ -130,6 +130,11 @@ export default {
     hint: '用于可接任务、可交任务和任务目标。所选图标中没有的，显示 Twinmap 的图标。',
   },
 
+  iconSize: {
+    label: '图标大小',
+    hint: '用于任务、任务目标、NPC、矿脉、草药和地图上的其他图标。首领和我的标记保持不变。',
+  },
+
   objectives: {
     label: '任务目标',
     icons: '图标',

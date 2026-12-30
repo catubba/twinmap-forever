@@ -183,6 +183,13 @@ export default {
     hint: "For quests to take, quests to hand in and objectives. Where the chosen icons have none, Twinmap's is shown.",
   },
 
+  // Under the map icons: a dropdown of percentages, how large the icons of the map are.
+  iconSize: {
+    label: 'Icon size',
+    // Under the dropdown.
+    hint: 'For quests, objectives, NPCs, ore, herbs and the other icons of the map. Bosses and My pins stay as they are.',
+  },
+
   // Under the map icons: a dropdown, the objectives of quests drawn as icons or as areas, as the game's map draws them.
   objectives: {
     label: 'Objectives',

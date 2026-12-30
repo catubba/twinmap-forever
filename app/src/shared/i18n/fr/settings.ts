@@ -129,6 +129,11 @@ export default {
     hint: 'Pour les quêtes disponibles, les quêtes à rendre et les objectifs. Quand les icônes choisies n’en ont pas, celle de Twinmap s’affiche.',
   },
 
+  iconSize: {
+    label: 'Taille des icônes',
+    hint: 'Pour les quêtes, les objectifs, les PNJ, les gisements, les herbes et les autres icônes de la carte. Les boss et Mes repères restent tels quels.',
+  },
+
   objectives: {
     label: 'Objectifs',
     icons: 'Icônes',
