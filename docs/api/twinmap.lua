@@ -43,6 +43,8 @@
 ---@class TwinmapHeading
 ---@field type "heading"
 ---@field text string
+---@field key? string|integer
+---@field fold? boolean with a key: a click on it folds the blocks down to the next heading, in the app alone
 ---@field fallback? TwinmapBlock
 
 ---@class TwinmapText
@@ -251,7 +253,7 @@ local v1 = {}
 ---@return TwinmapProvider? me
 ---@return string? why
 function v1.Register(id, info) end
----@param feature string "panel", "feed", "guide", "marks", "actions", "notices", "pick", "workspace", "select"
+---@param feature string "panel", "feed", "guide", "marks", "actions", "notices", "pick", "workspace", "select", "fold"
 ---@return boolean
 function v1.Has(feature) end
 ---@return boolean connected the app is listening now

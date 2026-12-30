@@ -50,7 +50,7 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | | |
 |---|---|
 | `api.version` | A number that goes up with every release that adds something. |
-| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, `"workspace"`, `"select"`, and what later versions add. Better than comparing versions. |
+| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, `"workspace"`, `"select"`, `"fold"`, and what later versions add. Better than comparing versions. |
 | `api.Register(id, info)` | Your addon, once. `id` is its folder's name, as the game knows it. `info` is optional: `title` (else the one of your `.toc`). |
 | `api.IsConnected()` | Whether the Twinmap app is listening now. You do not need it to use panels. |
 | `api.On("link", fn)` | Calls `fn(connected)` when that changes. Gives back a function that stops it. |
@@ -299,7 +299,7 @@ A block is a table with a `type`. In bold what must be there. `false` is the sam
 
 | `type` | Fields |
 |---|---|
-| `heading` | **`text`** |
+| `heading` | **`text`**, `key`, `fold` |
 | `text` | **`text`**, `tone`. It may have line breaks. |
 | `stats` | **`items`**: up to 12 of { **`label`**, **`value`**, `note`, `tone` } |
 | `progress` | **`what`**: a value, **`progress`**: as in a row of a list, `note`, `tone` |
@@ -308,6 +308,7 @@ A block is a table with a `type`. In bold what must be there. `false` is the sam
 | `actions` | **`items`**: { **`key`**, **`label`**, `check`, `on` }, up to 12 in a panel, `pick` and `row`. Only in a panel with `act`: [Buttons and boxes](#buttons-and-boxes). |
 
 - `title` of a list or a table: a heading above it, with how many rows it has. The player can fold it.
+- `fold` of a heading: `true`, with a `key`, and a click on the heading folds all the blocks down to the next heading, of any kind; another click opens them. It happens in the app alone, which remembers it. A heading without `fold` ends the group. What is folded is still sent, so folding does not make a panel lighter. An older Twinmap shows it all open.
 - `empty`: what to say when it has no rows.
 - `select`: `true` when the player can select a row, for the buttons under it: [Rows to select](#rows-to-select).
 - `cells`: a list of values (below), in the order of the columns. A cell missing or wrong is left empty.
