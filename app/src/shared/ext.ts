@@ -160,7 +160,8 @@ export interface ExtAction {
   on?: true
 }
 export type Block =
-  | { type: 'heading'; text: string }
+  /** fold: a click on it folds the blocks down to the next heading (unfolded); it is known by its key. */
+  | { type: 'heading'; text: string; key?: string; fold?: true }
   | { type: 'text'; text: string; tone?: Tone }
   | { type: 'stats'; items: Stat[]; of?: number }
   | { type: 'progress'; what: Value; progress: Progress; note?: string; tone?: Tone }
@@ -282,7 +283,7 @@ const cells: Read<Value[]> = (v) => (Array.isArray(v) ? v.slice(0, LIMITS.column
 const value: Read<Value> = (v) => valueOf(v)
 
 const BLOCKS: Record<Block['type'], Fields> = {
-  heading: { 'text!': label },
+  heading: { 'text!': label, key, fold: yes },
   text: { 'text!': said(LIMITS.text, true), tone },
   stats: { 'items!': listOf(LIMITS.stats, { 'label!': label, 'value!': value, note: label, tone }), of: whole },
   progress: { 'what!': value, 'progress!': progress, note, tone },
@@ -294,6 +295,16 @@ const BLOCKS: Record<Block['type'], Fields> = {
 /** The list or the table with this key, when its rows are there to select. */
 export const selectable = (blocks: readonly Block[], of: string): ListBlock | TableBlock | undefined =>
   blocks.find((b): b is ListBlock | TableBlock => (b.type === 'list' || b.type === 'table') && b.key === of && b.select === true)
+
+/** The blocks in sight: those under a heading that folds, down to the next heading, only while it is not folded. */
+export function unfolded(blocks: readonly Block[], folded: (key: string) => boolean): Block[] {
+  let shut = false
+  return blocks.filter((b) => {
+    if (b.type !== 'heading') return !shut
+    shut = b.fold === true && b.key !== undefined && folded(b.key)
+    return true
+  })
+}
 
 /** A panel as it may be shown: what holds of it, and what is to be said of the rest. */
 export function shownOf(panel: ExtPanel): ExtShown {

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addonOf, extAsks, extKeptOf, extOf, feedOf, hasFeeds, isBroker, isMarks, keptPanels, layoutId, marksOf, NAMED, noticesOf, offersOf, panelsIn, shownOf, withMessage, type ExtPanel, type ExtTold } from './ext'
+import { addonOf, extAsks, extKeptOf, extOf, feedOf, hasFeeds, isBroker, isMarks, keptPanels, layoutId, marksOf, NAMED, noticesOf, offersOf, panelsIn, shownOf, unfolded, withMessage, type ExtPanel, type ExtTold } from './ext'
 import { PANELS } from './workspaces'
 import { createGame } from './game'
 import type { Block } from './strip'
@@ -230,6 +230,25 @@ test('rows to select: only a true select, and buttons for a row only with the li
   expect(shown([{ type: 'list', key: 'l', select: 1, rows }, { type: 'actions', row: 'l', items }, { type: 'actions', items: [{ key: 'b', label: 'B' }] }])).toEqual([{ type: 'list', key: 'l', rows: list.rows }, { type: 'actions', items: [{ key: 'b', label: 'B' }] }])
   const table = { type: 'table', key: 't', select: true, columns: [{ title: 'Zone' }], rows: [{ key: 'x', cells: ['Felwood'] }] }
   expect(shown([table, { type: 'actions', row: 't', items }])).toEqual([table, { type: 'actions', row: 't', items }])
+})
+
+test('a heading that folds takes the blocks down to the next heading out of sight, and nothing else', () => {
+  const { blocks } = shownOf({ rev: 1, at: 0, blocks: [
+    { type: 'text', text: 'Top' },
+    { type: 'heading', key: 'a', text: 'A', fold: true },
+    { type: 'text', text: 'In A' },
+    { type: 'list', key: 'l', rows: [] },
+    { type: 'heading', key: 5, text: 'B', fold: true },
+    { type: 'text', text: 'In B' },
+    { type: 'heading', text: 'C', fold: 'yes' },
+    { type: 'text', text: 'In C' },
+  ] })
+  expect(blocks[4]).toEqual({ type: 'heading', key: '5', text: 'B', fold: true })
+  expect(blocks[6]).toEqual({ type: 'heading', text: 'C' })
+  const seen = (...shut: string[]): string[] => unfolded(blocks, (key) => shut.includes(key)).map((b) => ('text' in b ? b.text : b.type))
+  expect(seen()).toHaveLength(8)
+  expect(seen('a')).toEqual(['Top', 'A', 'B', 'In B', 'C', 'In C'])
+  expect(seen('a', '5')).toEqual(['Top', 'A', 'B', 'C', 'In C'])
 })
 
 test('the notices: three of an addon at most, each once, the text as a text', () => {

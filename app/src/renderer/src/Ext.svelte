@@ -24,7 +24,7 @@
   // for every addon, in the player's theme and language. All of it was checked before it came here (shared/ext.ts), and
   // each text is put in as a text. The band says whose it is; a line under it says when the data is old and why, one at the
   // foot what is left out; with nothing to draw, why. Times are counted here, on the computer's clock.
-  import { addonOf, selectable, type Block, type ExtAction, type ExtPlace, type ExtTold, type ListBlock, type ListRow, type Progress, type TableBlock, type TableRow, type Value } from '../../shared/ext'
+  import { addonOf, selectable, unfolded, type Block, type ExtAction, type ExtPlace, type ExtTold, type ListBlock, type ListRow, type Progress, type TableBlock, type TableRow, type Value } from '../../shared/ext'
   import type { Position } from '../../shared/game'
   import type { Point } from '../../shared/geo'
   import { distance, num, t } from '../../shared/i18n'
@@ -116,7 +116,7 @@
   const parts = $derived.by(() => {
     const out: Block[][] = []
     const listed = (b: Block | undefined): boolean => b?.type === 'list' || b?.type === 'table'
-    for (const b of shown?.blocks ?? []) {
+    for (const b of unfolded(shown?.blocks ?? [], (key) => !!folded[`${id}/${key}`])) {
       if (listed(b) && listed(out.at(-1)?.[0])) out.at(-1)!.push(b)
       else out.push([b])
     }
@@ -263,7 +263,10 @@
 {/snippet}
 
 {#snippet block(b: Block)}
-  {#if b.type === 'heading'}
+  {#if b.type === 'heading' && b.fold && b.key !== undefined}
+    {@const what = `${id}/${b.key}`}
+    <h3 class="heading folds"><button aria-expanded={!folded[what]} onclick={() => fold(what)}><span>{b.text}</span><Glyph name={folded[what] ? 'plus' : 'minus'} size={14} /></button></h3>
+  {:else if b.type === 'heading'}
     <h3 class="heading">{b.text}</h3>
   {:else if b.type === 'text'}
     <p class="text {toned(b.tone)}">{b.text}</p>
@@ -489,6 +492,31 @@
     color: var(--gold);
     overflow-wrap: anywhere;
   }
+  .heading.folds {
+    padding: 0;
+    border-bottom: 1px solid var(--glint-14);
+  }
+  .heading.folds button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 16px 4px;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .heading.folds span {
+    flex: 1;
+    min-width: 0;
+  }
+  .heading.folds :global(svg) {
+    flex: none;
+    color: var(--text-dim);
+  }
   .lt {
     margin: 0;
     border-bottom: 1px solid var(--glint-14);
@@ -518,6 +546,7 @@
     color: var(--text-dim);
   }
   .lt button:focus-visible,
+  .heading.folds button:focus-visible,
   .whole:focus-visible,
   .xr:focus-visible {
     outline-offset: -2px;
@@ -1030,7 +1059,8 @@
   /* Under a finger. */
   @media (pointer: coarse) {
     .xr,
-    .lt button {
+    .lt button,
+    .heading.folds button {
       min-height: 44px;
     }
     .acts .btn,
