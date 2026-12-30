@@ -53,9 +53,10 @@ const RANK = { none: 0, corrupt: 1, protocol: 2, block: 3 } as const
 
 /**
  * Decodes one row of pixels, 4 bytes per pixel in the order blue, green, red, unused, as
- * readRow gives it. What lies past the end of the block is never read.
+ * readRow gives it. What lies past the end of the block is never read. plain: only as the addon draws it, with no look for
+ * what a filter did to it.
  */
-export function decodeRow(row: Uint8Array): Reading {
+export function decodeRow(row: Uint8Array, plain = false): Reading {
   const cells = row.length >> 2
   const capacity = Math.floor((cells * 3) / 8)
   if (capacity < HEADER + 2) return { kind: 'none' }
@@ -72,7 +73,8 @@ export function decodeRow(row: Uint8Array): Reading {
   }
   let best: Reading = { kind: 'none' }
   const apart = (Math.max(...hi) - Math.min(...lo)) * APART
-  for (const [line, within] of [...LINES.map((line) => [line, Infinity] as const), ...LINES.map((line) => [line, apart] as const)]) {
+  const ways = [...LINES.map((line) => [line, Infinity] as const), ...LINES.map((line) => [line, apart] as const)]
+  for (const [line, within] of plain ? ways.slice(0, 1) : ways) {
     const reading = decodeAt(row, capacity, [0, 1, 2].map((c) => lo[c]! + (hi[c]! - lo[c]!) * line), within)
     if (reading.kind === 'block') return reading
     if (RANK[reading.kind] > RANK[best.kind]) best = reading
@@ -194,6 +196,8 @@ const MAC_HEIGHTS = [3384, 2880, 2520, 2304, 2240, 2234, 2100, 1964, 1920, 1912,
 const WIDTHS = [3840, 3440, 3200, 2880, 2560, 2048, 1920, 1768, 1680, 1600, 1440, 1400, 1366, 1360, 1280, 1152, 1024, 800]
 const HEIGHTS = [2160, 1600, 1440, 1200, 1080, 1050, 1024, 992, 960, 900, 864, 800, 768, 720, 600]
 const LENGTHS = [...new Set([...WIDTHS, ...HEIGHTS, ...MAC, ...MAC_HEIGHTS])].sort((a, b) => b - a)
+// A game in a window, or at a size of its own, may be of any other width: after those every one is tried, down to this.
+const NARROWEST = 600
 
 // The pixel of a row stretched to wide pixels that holds most of cell i of a row the game drew cells wide.
 const pixelOf = (i: number, cells: number, wide: number): number => Math.min(wide - 1, Math.round(((i + 0.5) * wide) / cells - 0.5))
@@ -221,7 +225,7 @@ const MAGIC = [6, 1, 6, 1, 5].map((v) => [(v >> 2) & 1, (v >> 1) & 1, v & 1])
 function mayStart(row: Uint8Array, cells: number): boolean {
   const wide = row.length >> 2
   let drawn = true, negative = true
-  for (let c = 0; c < 3; c++) {
+  for (let c = 0; c < 3 && (drawn || negative); c++) {
     let onLo = 255, onHi = 0, offLo = 255, offHi = 0
     for (let i = 0; i < MAGIC.length; i++) {
       const value = row[pixelOf(i, cells, wide) * 4 + 2 - c]!
@@ -234,11 +238,29 @@ function mayStart(row: Uint8Array, cells: number): boolean {
   return drawn || negative
 }
 
+// Every width under wide, in spans whose first cells fall on the same pixels: mayStart says the same for a whole span, so a
+// row with no strip costs a few dozen looks and not thousands. Kept for the last length of row.
+let spans: { wide: number; list: [most: number, least: number][] } = { wide: 0, list: [] }
+function spansOf(wide: number): [most: number, least: number][] {
+  if (spans.wide === wide) return spans.list
+  const list: [number, number][] = []
+  let before = ''
+  for (let cells = wide - 1; cells >= NARROWEST; cells--) {
+    const picks = MAGIC.map((_, i) => pixelOf(i, cells, wide)).join()
+    if (picks === before) list[list.length - 1]![1] = cells
+    else list.push([cells, cells])
+    before = picks
+  }
+  spans = { wide, list }
+  return list
+}
+
 /**
  * Decodes a row that may be a stretched strip. drew: how wide the game drew the last strip read,
  * tried first. Gives the reading, and how wide the game drew when a block was read. Only a whole
  * block, with its checksum, tells the width: at a width close to the true one the first bytes
- * still read. What is no block at any width is what the row reads as it is.
+ * still read. What is no block at any width is what the row reads as it is. A row that starts as a strip at the width
+ * known and holds no block was caught halfway through a redraw, or is covered in part: no other width is tried.
  */
 export function readStrip(row: Uint8Array, drew?: number): { reading: Reading; drew?: number } {
   const wide = row.length >> 2
@@ -248,6 +270,15 @@ export function readStrip(row: Uint8Array, drew?: number): { reading: Reading; d
     if (cells > wide || cells < 1 || (i > 0 && cells === first)) continue
     const reading = cells === wide ? (asIs ??= decodeRow(row)) : mayStart(row, cells) ? decodeRow(unstretched(row, cells)) : null
     if (reading?.kind === 'block') return { reading, drew: cells }
+    if (drew && i === 0 && reading?.kind === 'corrupt') return { reading: asIs ?? decodeRow(row) }
+  }
+  // ponytail: a strip of an odd width that a filter changed too is not found; try every way of decodeRow here if one turns up.
+  for (const [most, least] of spansOf(wide)) {
+    if (!mayStart(row, most)) continue
+    for (let cells = most; cells >= least; cells--) {
+      const reading = decodeRow(unstretched(row, cells), true)
+      if (reading.kind === 'block') return { reading, drew: cells }
+    }
   }
   return { reading: asIs ?? decodeRow(row) }
 }

@@ -290,6 +290,19 @@ test('a strip drawn at the size of a MacBook panel reads on the bigger picture m
   }
 })
 
+test('a strip drawn at a width of no list reads, and tells that width near enough for the minimap', () => {
+  const s = strips.session[0]!, usual = decodeRow(pixels(s))
+  for (const [cells, wide] of [[1933, 2940], [2511, 2936], [2101, 5120], [2900, 2940]] as const) {
+    const row = new Uint8Array(cells * 4).fill(25)
+    row.set(pixels(s, 50, 0))
+    const read = readStrip(stretched(row, wide))
+    expect(read.reading, `${cells} on ${wide}`).toEqual(usual)
+    expect(Math.abs(read.drew! - cells) / cells, `${cells} on ${wide}`).toBeLessThan(0.002)
+    expect(readStrip(stretched(row, wide), read.drew).reading, 'the width kept').toEqual(usual)
+    expect(readStrip(stretched(row, wide), 1234).reading, 'another width known, from before').toEqual(usual)
+  }
+})
+
 test('a stretched strip in negative still reads; an even row and one of a scene are no strip at any width', () => {
   const row = pixels(strips.session[0]!, 101, 0), negative = row.map((v, i) => (i % 4 === 3 ? 0 : 101 - v))
   const read = readStrip(stretched(negative, 2560))
