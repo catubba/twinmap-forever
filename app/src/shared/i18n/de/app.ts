@@ -130,6 +130,19 @@ export default {
     noneLine: 'Betretet einen Dungeon oder Schlachtzug: Jeder Durchgang wird hier festgehalten, mit Dauer, Bossen, Euren Toden und dem erbeuteten Gold.',
   },
 
+  group: {
+    title: 'Gruppe',
+    raid: 'Schlachtzug',
+    sub: 'Gruppe {n}',
+    dead: 'Tot',
+    ghost: 'Geist',
+    offline: 'Offline',
+    show: '{name} auf der Karte zeigen',
+    none: 'Ihr seid allein unterwegs',
+    noneLine: 'In einer Gruppe oder einem Schlachtzug erscheinen hier Eure Begleiter.',
+    noGame: 'Eure Begleiter erscheinen hier, sobald das Spiel verbunden ist.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'Aus Euren Addons',

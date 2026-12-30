@@ -68,6 +68,7 @@ const TITLES: Record<string, () => string> = {
   web: () => t('app.top.web'),
   feeds: () => t('app.feeds.title'),
   runs: () => t('app.runs.title'),
+  group: () => t('app.group.title'),
 }
 // The titles of the panels of other addons, as each addon gives its own; of one not told since the app started, the title
 // its tab had when the layout was kept.
@@ -160,8 +161,8 @@ function paired(dock: Dock): boolean {
 // Panels offered only with something to show (M14: the Guide, with a guide addon in the game): while not, out of Add
 // panel and out of every workspace, those kept included.
 // Nor are the feeds of other addons (M35) a panel outside the app's window: on a phone they are in the section of the addons,
-// and the demo of the site has none. The dungeon log (M38-F6) is the app's window's alone too.
-const off = new Set<string>(inApp ? [] : ['feeds', 'runs'])
+// and the demo of the site has none. The dungeon log and the group (M38) are the app's window's alone too.
+const off = new Set<string>(inApp ? [] : ['feeds', 'runs', 'group'])
 
 /** A panel offered or not: taken out of every workspace when not; back in Add panel, and in its home, when it is. */
 export function offer(id: string, on: boolean): void {

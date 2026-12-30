@@ -132,6 +132,19 @@ export default {
     noneLine: '进入地下城或团队副本后，每次的用时、击败的首领、死亡次数和拾取的金币都会记录在这里。',
   },
 
+  group: {
+    title: '小队',
+    raid: '团队',
+    sub: '第{n}小队',
+    dead: '死亡',
+    ghost: '灵魂',
+    offline: '离线',
+    show: '在地图上显示{name}',
+    none: '你现在独自一人',
+    noneLine: '加入小队或团队后，队友会显示在这里。',
+    noGame: '游戏连接后，队友会显示在这里。',
+  },
+
   ext: {
     tab: '插件',
     fromAddons: '来自你的插件',
