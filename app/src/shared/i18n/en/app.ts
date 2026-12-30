@@ -204,6 +204,25 @@ export default {
     noneLine: 'Go into a dungeon or a raid: each run is written here, with its time, its bosses, your deaths and the gold looted.',
   },
 
+  // The panel of the group (Group.svelte): the companions of a party or a raid. Names, zones and dungeons are the game's.
+  group: {
+    // Its title, on its tab, in Add panel, on its band; in a raid the band says the other. Short.
+    title: 'Group',
+    raid: 'Raid',
+    // Over the companions of one of the eight groups of a raid. {n}: 1 to 8.
+    sub: 'Group {n}',
+    // Beside a companion: dead, a ghost on the way to the body, not connected. One word, short.
+    dead: 'Dead',
+    ghost: 'Ghost',
+    offline: 'Offline',
+    // On hover over a companion: a click does it.
+    show: 'Show {name} on the map',
+    // With no companion: a heading, and a line under it with the game connected, or without it.
+    none: 'You are on your own',
+    noneLine: 'In a party or a raid your companions show here.',
+    noGame: 'Your companions show here once the game is connected.',
+  },
+
   // The panels of other addons (Ext.svelte): what Twinmap says itself; the rest is their own words, as they send them.
   ext: {
     // The tab of the phone's page with the panels of other addons: short, read aloud and on hover where it is an icon alone.

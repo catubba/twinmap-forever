@@ -135,6 +135,19 @@ export default {
     noneLine: '던전이나 공격대에 들어가면 진행 시간, 처치한 우두머리, 죽은 횟수, 획득한 골드가 여기에 기록됩니다.',
   },
 
+  group: {
+    title: '파티',
+    raid: '공격대',
+    sub: '{n}파티',
+    dead: '죽음',
+    ghost: '유령',
+    offline: '오프라인',
+    show: '지도에서 {name} 보기',
+    none: '혼자 플레이 중입니다',
+    noneLine: '파티나 공격대에 들어가면 동료가 여기에 표시됩니다.',
+    noGame: '게임이 연결되면 동료가 여기에 표시됩니다.',
+  },
+
   ext: {
     tab: '애드온',
     fromAddons: '내 애드온',

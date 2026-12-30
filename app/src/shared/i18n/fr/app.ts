@@ -129,6 +129,19 @@ export default {
     noneLine: 'Entrez dans un donjon ou un raid : chaque passage s’inscrit ici, avec sa durée, ses boss, vos morts et l’or ramassé.',
   },
 
+  group: {
+    title: 'Groupe',
+    raid: 'Raid',
+    sub: 'Groupe {n}',
+    dead: 'Mort',
+    ghost: 'Fantôme',
+    offline: 'Hors ligne',
+    show: 'Montrer {name} sur la carte',
+    none: 'Vous jouez en solo',
+    noneLine: 'Dans un groupe ou un raid, vos compagnons s’affichent ici.',
+    noGame: 'Vos compagnons s’affichent ici dès que le jeu est connecté.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'De vos addons',

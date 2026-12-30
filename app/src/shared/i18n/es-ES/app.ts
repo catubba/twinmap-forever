@@ -131,6 +131,19 @@ export default {
     noneLine: 'Entra en una mazmorra o una banda: cada visita se anota aquí, con su duración, sus jefes, tus muertes y el oro conseguido.',
   },
 
+  group: {
+    title: 'Grupo',
+    raid: 'Banda',
+    sub: 'Grupo {n}',
+    dead: 'Muerto',
+    ghost: 'Fantasma',
+    offline: 'Desconectado',
+    show: 'Mostrar a {name} en el mapa',
+    none: 'Vas por tu cuenta',
+    noneLine: 'En un grupo o una banda, tus compañeros aparecen aquí.',
+    noGame: 'Tus compañeros aparecen aquí en cuanto el juego esté conectado.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'De tus addons',
