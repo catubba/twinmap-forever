@@ -55,6 +55,7 @@ import { channelInstalled, hear, installChannel, removeSlots, send as sendSignal
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
 import { npcAsked } from './npcs'
+import { startShips } from './ships'
 import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
@@ -1508,6 +1509,7 @@ function createWindow(): void {
     sentKey = ''
   })
   // What main reads of the sections, each when it is another object (game.ts keeps a section sent again the same).
+  const ships = startShips(join(app.getPath('userData'), 'ships.json'), (line) => record.note('ship', line))
   let inboxSeen: unknown, heardLast = '', killsSeen: unknown, sheetSeen: unknown, questsSeen: unknown[] = []
   const show = setInterval(() => {
     const snapshot = link.snapshot(), sections = snapshot.state.sections, now = Date.now()
@@ -1535,6 +1537,8 @@ function createWindow(): void {
     const char = sections.char as { name?: unknown } | undefined
     if (typeof char?.name === 'string') seeCharacter(char.name)
     if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))
+    const made = tiles.status()
+    if (snapshot.state.ahead !== undefined && made.state === 'ready') ships.look(sections.pos, (now + snapshot.state.ahead) / 1000, made.folder)
     lookPortrait(snapshot.state, now)
     ext.look(snapshot.state, now)
     if (lan !== lanSeen) {
@@ -1549,7 +1553,7 @@ function createWindow(): void {
     const key = linkKey(snapshot), shown = (taken && key !== sentKey) || now - sentAt > HEARTBEAT
     const toLan = !!lan && now - lanAt >= 100 && (key !== lanKey || now - lanAt > HEARTBEAT)
     if (!shown && !toLan) return
-    const told = forWindow(snapshot)
+    const told = { ...forWindow(snapshot), rides: ships.rides() }
     if (shown) {
       taken = false
       sentAt = now

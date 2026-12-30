@@ -1,6 +1,7 @@
 // What the main process tells the window about its link with the game, a few times a second.
 import type { GameState } from './game'
 import { t } from './i18n'
+import type { Rides } from './timetable'
 
 export interface LinkSnapshot {
   /** Present only on macOS while Screen Recording permission is missing. */
@@ -22,6 +23,8 @@ export interface LinkSnapshot {
   filtered?: true
   /** The player pressed Pause: the strip is not read, and the addon was asked to stop drawing it. */
   paused?: boolean
+  /** What the character's own rides said of the ships (timetable.ts). */
+  rides?: Rides
   /** When the pause was last taken back (ms since 1970): the addon takes a few seconds to draw again. */
   resumedAt?: number
 }
