@@ -12,6 +12,8 @@ import type { GameMap } from '../shared/maps'
 import { burnt } from '../shared/hdr'
 import { startLooks } from './looks'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
+import type { Character } from '../shared/game'
+import { restOf, restsFrom, type Rests } from '../shared/rested'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
 import { ITEM_LINES_FILE } from '../shared/item-stats'
 import { AH_NAMES_FILE } from '../shared/ah'
@@ -835,6 +837,7 @@ function createWindow(): void {
     lan.tell('quests', questsNow)
     lan.tell('kept', kept)
     lan.tell('sheets', sheets)
+    lan.tell('rests', rests)
     lan.tell('portraits', portraitsTold())
     lan.tell('prices', prices.told())
     lan.tell('alerts', alerts.all())
@@ -920,6 +923,36 @@ function createWindow(): void {
     lan?.tell('sheets', sheets)
   }
   win.webContents.on('did-finish-load', tellSheets)
+  // The rested experience of each character (shared/rested.ts), as it was when last in game: a small file of its own, written
+  // at every char section, not the sheets with it.
+  const restsFile = join(app.getPath('userData'), 'rested.json')
+  let rests: Rests = {}
+  try {
+    rests = restsFrom(JSON.parse(readFileSync(restsFile, 'utf8')))
+  } catch {
+    // none told yet
+  }
+  const tellRests = (): void => {
+    if (!win.isDestroyed()) win.webContents.send('rests', rests)
+    lan?.tell('rests', rests)
+  }
+  win.webContents.on('did-finish-load', tellRests)
+  const keepRests = (to: Rests): void => {
+    rests = to
+    try {
+      writeAtomic(restsFile, JSON.stringify(rests))
+    } catch {
+      // kept for this run only
+    }
+    tellRests()
+  }
+  let restSeen: unknown
+  const takeRest = (char: Partial<Character> & { name: string }): void => {
+    if (char === restSeen) return
+    restSeen = char
+    const { [char.name]: had, ...others } = rests, rest = restOf(char, Date.now())
+    if (rest || had) keepRests(rest ? { ...others, [char.name]: rest } : others)
+  }
   // The names of items for an auction undercut, in the game's language, from the facts made beside the map.
   const itemName = (item: number): string => {
     const made = tiles.status()
@@ -1097,6 +1130,7 @@ function createWindow(): void {
     if (typeof key !== 'string' || !Object.hasOwn(sheets, key)) return
     sheets = Object.fromEntries(Object.entries(sheets).filter(([k]) => k !== key))
     writeSheets()
+    keepRests(Object.fromEntries(Object.entries(rests).filter(([k]) => k !== key)))
     looks.forget(key)
     tellHeld()
     if (retake === key) retake = null
@@ -1543,7 +1577,10 @@ function createWindow(): void {
     }
     if (sections.kills !== killsSeen) bosses.kills((killsSeen = sections.kills), now)
     const char = sections.char as { name?: unknown } | undefined
-    if (typeof char?.name === 'string') seeCharacter(char.name)
+    if (typeof char?.name === 'string') {
+      seeCharacter(char.name)
+      takeRest(char as { name: string })
+    }
     if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))
     lookPortrait(snapshot.state, now)
     ext.look(snapshot.state, now)

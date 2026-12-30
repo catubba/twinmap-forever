@@ -92,6 +92,7 @@ else if (!inApp) {
     onKept: on('kept'),
     keep: call('keep', undefined),
     onSheets: on('sheets'),
+    onRests: on('rests'),
     forgetSheet: call('forget-sheet', undefined),
     onLooks: () => {}, // Blizzard is asked on the computer
     askLook: () => Promise.resolve('noAnswer'),

@@ -322,6 +322,7 @@ window.twinmap = {
   extAct: () => toGame().then((r) => ({ ...r, t: 0 })),
   extChoose: nothing,
   onSheets: on('sheets'),
+  onRests: nothing,
   forgetSheet: nothing,
   onLooks: () => {}, // the face comes from the app alone
   askLook: () => Promise.resolve(null),
