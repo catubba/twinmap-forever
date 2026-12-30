@@ -59,7 +59,7 @@ import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
 import { startExt } from './ext'
-import { hasFeeds, panelsIn } from '../shared/ext'
+import { hasFeeds, hasPanel, panelsIn } from '../shared/ext'
 import { updateFirst, updatesItself } from './update'
 import startWalkWorker from './walk-worker?nodeWorker'
 import { navFolder } from './nav'
@@ -890,6 +890,20 @@ function createWindow(): void {
     }
   })
   let setup = lookSetup()
+  // The addon reads the friends and sends them only while a workspace has their panel (M38-F4, the part "friends"): told when
+  // that changes, and at every start (readyChannel).
+  const wantsFriends = (): boolean => hasPanel(settings.workspaces, 'friends')
+  let friendsTold = wantsFriends()
+  const tellFriends = (): void => {
+    if (wantsFriends() === friendsTold) return
+    friendsTold = wantsFriends()
+    if (!gameFolder || !channel) return
+    try {
+      send(addonsFolder(gameFolder), { friends: friendsTold }, addonHearsFonts(gameFolder))
+    } catch {
+      // the way to the game is not there: it is told at the next start
+    }
+  }
   let extOpen = panelsIn(settings.workspaces), feedsOpen = hasFeeds(settings.workspaces) // the panels of other addons in the workspaces, and that of their feeds
   // The way back to the game: once the addon is there, the bank of font names and the slots go next
   // to it, by themselves and once. Where that fails (a folder that cannot be written) the map works all the same.
@@ -1200,7 +1214,7 @@ function createWindow(): void {
     channel = installChannel(addons, !fonts)
       // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay. So are the panels of
       // other addons it had open.
-      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false, cells: blockCells } : {}) }, addonHearsFonts(gameFolder!)))
+      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), friends: wantsFriends(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false, cells: blockCells } : {}) }, addonHearsFonts(gameFolder!)))
       .then(() => (ext.again(), (extWay = true)))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
       // A font that something else had open just then (the game, an antivirus): all of it again at the next look, or the panels
@@ -1365,6 +1379,7 @@ function createWindow(): void {
     extOpen = panelsIn(spaces)
     feedsOpen = hasFeeds(spaces)
     writeSettings(settingsFile, settings)
+    tellFriends()
   })
   ipcMain.handle('news-seen', () => {
     settings.seenVersion = app.getVersion()

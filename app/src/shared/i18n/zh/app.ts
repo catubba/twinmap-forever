@@ -145,6 +145,15 @@ export default {
     noGame: '游戏连接后，队友会显示在这里。',
   },
 
+  friends: {
+    title: '好友',
+    away: '离开',
+    busy: '忙碌',
+    none: '没有好友在线',
+    noneLine: '游戏好友和战网好友在玩Forever时会显示在这里。',
+    asking: '游戏连接且脱离战斗后，好友会显示在这里。',
+  },
+
   ext: {
     tab: '插件',
     fromAddons: '来自你的插件',

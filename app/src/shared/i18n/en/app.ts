@@ -223,6 +223,19 @@ export default {
     noGame: 'Your companions show here once the game is connected.',
   },
 
+  // The panel of the friends (Friends.svelte): those online in Forever now. Names of characters and zones are the game's.
+  friends: {
+    // Its title, on its tab, in Add panel, on its band. Short.
+    title: 'Friends',
+    // Beside a friend, as the game marks them (AFK, DND). One word, short.
+    away: 'Away',
+    busy: 'Busy',
+    // With none online: a heading and a line under it. asking: before the game has told, or with the game not connected.
+    none: 'No friend is online',
+    noneLine: 'Friends of the game and of Battle.net show here while they play Forever.',
+    asking: 'Your friends show here once the game is connected and out of a fight.',
+  },
+
   // The panels of other addons (Ext.svelte): what Twinmap says itself; the rest is their own words, as they send them.
   ext: {
     // The tab of the phone's page with the panels of other addons: short, read aloud and on hover where it is an icon alone.
