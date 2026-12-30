@@ -72,6 +72,13 @@ export default {
     newSpace: 'New workspace',
     // The same button once there are as many workspaces as there can be. {most}: that number.
     spacesMost: 'At most {most} workspaces',
+    // With workspaces suggested by the player's addons, that button opens a list: first a new one with the map alone in it,
+    // then those of the addons (under app.ext.fromAddons), each with the addon, its own words and the names of its panels.
+    emptySpace: 'Empty workspace',
+    // A line in place of emptySpace once there are as many as there can be. {most}: that number.
+    spacesMostAdd: 'At most {most} workspaces: delete one to add another',
+    // In place of the names of its panels, when the player has that workspace already: a click opens it.
+    spaceAdded: 'Added: click to open it',
     // The name of a workspace the player made, until they give it one.
     unnamed: 'Workspace',
     // The field a tab at the top becomes on a double click, to rename its workspace: read aloud.
@@ -231,6 +238,14 @@ export default {
     actGone: 'It is no longer in the panel.',
     actProtected: 'The game allows that only from its own buttons.',
     actNoAnswer: 'No answer from the game.',
+    // Buttons for the row the player selects in a list of the panel: the line above them, before and after one is selected.
+    // {name}: what the row is about (a character, an item, a zone), as the panel shows it. One line, about 250 px.
+    rowFirst: 'Select a row first',
+    rowFor: 'For {name}',
+    // In place of {label} in actDone and actNotDone, for a button of a row: "Ysolde, Bags: done."
+    rowAct: '{name}, {label}',
+    // On the distance and arrow of a row to select: the tooltip.
+    toPlace: 'Show {name} on the map',
   },
 
   // In a phone's browser, while the app on the computer is still being set up (App.svelte).

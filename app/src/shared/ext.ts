@@ -65,8 +65,9 @@ export function withMessage(held: Record<string, ExtPanel>, message: unknown, no
 const ASK_AGAIN = 20_000
 
 /** The part "ext" of the way to the game: the panels open, the addons the player turned off, by folder (their guides are
- * not followed), and the maps in sight, for the marks of other addons. */
-export type ExtAsk = { open: Record<string, number>; off?: string[]; maps?: number[] }
+ * not followed), and the maps in sight, for the marks of other addons. row: this app says which row a button is for; to an
+ * app that does not, the addon sends no such buttons. */
+export type ExtAsk = { open: Record<string, number>; row?: true; off?: string[]; maps?: number[] }
 
 /**
  * The part "ext": which panels are open, each with a number that goes up when it is to come whole, the addons turned off
@@ -83,7 +84,7 @@ export function extAsks(): (open: readonly string[], held: Record<string, ExtPan
       else (ask[id] = ++last), askedAt.set(id, now)
     }
     const sight = maps.slice(0, LIMITS.maps)
-    const part: ExtAsk = { open: ask, ...(off.length && { off: [...off].sort() }), ...(sight.length && { maps: sight }) }
+    const part: ExtAsk = { open: ask, ...(open.length && { row: true as const }), ...(off.length && { off: [...off].sort() }), ...(sight.length && { maps: sight }) }
     if (JSON.stringify(part) === told) return null
     sent = ask
     told = JSON.stringify(part)
@@ -148,8 +149,9 @@ export interface Stat {
   note?: string
   tone?: Tone
 }
-export type ListBlock = { type: 'list'; key: string; title?: string; empty?: string; rows: ListRow[]; of?: number }
-export type TableBlock = { type: 'table'; key: string; title?: string; empty?: string; columns: { title: string }[]; rows: TableRow[]; of?: number; ofColumns?: number }
+/** select: the player selects one of its rows, in the window alone; the game hears of it with a button for that row. */
+export type ListBlock = { type: 'list'; key: string; title?: string; empty?: string; select?: true; rows: ListRow[]; of?: number }
+export type TableBlock = { type: 'table'; key: string; title?: string; empty?: string; select?: true; columns: { title: string }[]; rows: TableRow[]; of?: number; ofColumns?: number }
 /** A button, or a box when check; on: the box is ticked, the button lit. A click goes back to the addon (extClicks). */
 export interface ExtAction {
   key: string
@@ -158,14 +160,15 @@ export interface ExtAction {
   on?: true
 }
 export type Block =
-  | { type: 'heading'; text: string }
+  /** fold: a click on it folds the blocks down to the next heading (unfolded); it is known by its key. */
+  | { type: 'heading'; text: string; key?: string; fold?: true }
   | { type: 'text'; text: string; tone?: Tone }
   | { type: 'stats'; items: Stat[]; of?: number }
   | { type: 'progress'; what: Value; progress: Progress; note?: string; tone?: Tone }
   | ListBlock
   | TableBlock
-  /** pick: its buttons are one choice, drawn joined, the one with on picked. */
-  | { type: 'actions'; pick?: true; items: ExtAction[] }
+  /** pick: its buttons are one choice, drawn joined, the one with on picked. row: its buttons are for the row selected in the list or table with this key. */
+  | { type: 'actions'; pick?: true; row?: string; items: ExtAction[] }
 
 /** One line of live data, with no value while its addon has none to give. lines: what there is when the player asks for more, some with something at the right. */
 export interface Feed {
@@ -203,7 +206,7 @@ export interface ExtShown {
   marks?: ExtMark[]
 }
 
-const LIMITS = { actions: 12, notices: 3, notice: 100, blocks: 30, rows: 200, columns: 8, stats: 12, label: 60, note: 200, text: 600, key: 40, addons: 60, panels: 8, feeds: 60, guides: 4, lines: 30, said: 40, marks: 500, maps: 12, sets: 8 }
+const LIMITS = { actions: 12, notices: 3, notice: 100, blocks: 30, rows: 200, columns: 8, stats: 12, label: 60, note: 200, text: 600, key: 40, addons: 60, panels: 8, feeds: 60, guides: 4, lines: 30, said: 40, marks: 500, maps: 12, sets: 8, workspaces: 3, side: 4, stack: 4, placed: 12 }
 
 type Read<T> = (v: unknown) => T | undefined
 const num: Read<number> = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -280,13 +283,27 @@ const cells: Read<Value[]> = (v) => (Array.isArray(v) ? v.slice(0, LIMITS.column
 const value: Read<Value> = (v) => valueOf(v)
 
 const BLOCKS: Record<Block['type'], Fields> = {
-  heading: { 'text!': label },
+  heading: { 'text!': label, key, fold: yes },
   text: { 'text!': said(LIMITS.text, true), tone },
   stats: { 'items!': listOf(LIMITS.stats, { 'label!': label, 'value!': value, note: label, tone }), of: whole },
   progress: { 'what!': value, 'progress!': progress, note, tone },
-  list: { 'key!': key, title: label, empty: note, 'rows!': listOf(LIMITS.rows, { 'key!': key, 'what!': value, count: num, value, note, progress, tone, done: yes, place: placeOf, group: label }), of: whole },
-  table: { 'key!': key, title: label, empty: note, 'columns!': listOf(LIMITS.columns, { 'title!': label }), 'rows!': listOf(LIMITS.rows, { 'key!': key, 'cells!': cells, tone }), of: whole, ofColumns: whole },
-  actions: { pick: yes, 'items!': listOf(LIMITS.actions, { 'key!': key, 'label!': label, check: yes, on: yes }) },
+  list: { 'key!': key, title: label, empty: note, select: yes, 'rows!': listOf(LIMITS.rows, { 'key!': key, 'what!': value, count: num, value, note, progress, tone, done: yes, place: placeOf, group: label }), of: whole },
+  table: { 'key!': key, title: label, empty: note, select: yes, 'columns!': listOf(LIMITS.columns, { 'title!': label }), 'rows!': listOf(LIMITS.rows, { 'key!': key, 'cells!': cells, tone }), of: whole, ofColumns: whole },
+  actions: { pick: yes, row: key, 'items!': listOf(LIMITS.actions, { 'key!': key, 'label!': label, check: yes, on: yes }) },
+}
+
+/** The list or the table with this key, when its rows are there to select. */
+export const selectable = (blocks: readonly Block[], of: string): ListBlock | TableBlock | undefined =>
+  blocks.find((b): b is ListBlock | TableBlock => (b.type === 'list' || b.type === 'table') && b.key === of && b.select === true)
+
+/** The blocks in sight: those under a heading that folds, down to the next heading, only while it is not folded. */
+export function unfolded(blocks: readonly Block[], folded: (key: string) => boolean): Block[] {
+  let shut = false
+  return blocks.filter((b) => {
+    if (b.type !== 'heading') return !shut
+    shut = b.fold === true && b.key !== undefined && folded(b.key)
+    return true
+  })
 }
 
 /** A panel as it may be shown: what holds of it, and what is to be said of the rest. */
@@ -322,7 +339,9 @@ export function shownOf(panel: ExtPanel): ExtShown {
     if (block.type === 'table') cut(block.ofColumns, block.columns.length, parts)
     if (block.type === 'stats') cut(block.of, block.items.length, parts)
   }
-  return { at: panel.at, blocks, ...(missing && { missing }), ...(rows.of ? { cut: { what: 'rows', ...rows } } : parts.of ? { cut: { what: 'parts', ...parts } } : {}) }
+  // Buttons for a row of a list that is not there to select from have nothing to be for.
+  const shown = blocks.filter((b) => b.type !== 'actions' || b.row === undefined || selectable(blocks, b.row))
+  return { at: panel.at, blocks: shown, ...(missing && { missing }), ...(rows.of ? { cut: { what: 'rows', ...rows } } : parts.of ? { cut: { what: 'parts', ...parts } } : {}) }
 }
 
 /** A feed as it may be shown: its block, and the lines of the one after it. */
@@ -373,6 +392,17 @@ export interface ExtOffer {
   /** Of a set of marks: the file of its picture in the game. */
   icon?: number
 }
+/** Where the panels of a workspace go: its columns from left to right, each its cells from top to bottom, each the panels
+ * there, one behind the other, by their ids in a layout. width, height: percents, of those that say them. */
+export type Columns = { width?: number; cells: { height?: number; panels: string[] }[] }[]
+/** A workspace an addon suggests: the player adds it, and then it is theirs. id: "Folder:workspace:key". */
+export interface ExtWorkspace {
+  id: string
+  title: string
+  about?: string
+  off?: string | true
+  columns: Columns
+}
 export interface ExtAddon {
   id: string
   title: string
@@ -382,10 +412,12 @@ export interface ExtAddon {
   guides?: ExtOffer[]
   /** Sets of marks for the map, when it has any. Not kept between runs: an addon not running has nothing to draw. */
   marks?: ExtOffer[]
+  /** The workspaces it suggests, when it does. Not kept between runs either. */
+  workspaces?: ExtWorkspace[]
 }
 
 /** The id of a panel of another addon, as the lane has it. (A feed's has a part more.) */
-const PANEL = /^[^:/\\<>"|?*]{1,80}:[a-z0-9_-]{1,32}$/, FEED = /^[^:/\\<>"|?*]{1,80}:feed:[a-z0-9_-]{1,32}$/, GUIDE = /^[^:/\\<>"|?*]{1,80}:guide:[a-z0-9_-]{1,32}$/, MARKS = /^[^:/\\<>"|?*]{1,80}:marks:[a-z0-9_-]{1,32}$/
+const PANEL = /^[^:/\\<>"|?*]{1,80}:[a-z0-9_-]{1,32}$/, FEED = /^[^:/\\<>"|?*]{1,80}:feed:[a-z0-9_-]{1,32}$/, GUIDE = /^[^:/\\<>"|?*]{1,80}:guide:[a-z0-9_-]{1,32}$/, MARKS = /^[^:/\\<>"|?*]{1,80}:marks:[a-z0-9_-]{1,32}$/, WORKSPACE = /^[^:/\\<>"|?*]{1,80}:workspace:[a-z0-9_-]{1,32}$/
 export const isFeed = (id: string): boolean => FEED.test(id)
 export const isMarks = (id: string): boolean => MARKS.test(id)
 /** Whether a feed was found in LibDataBroker (the addon's Broker.lua), from an addon that may know nothing of Twinmap: it is
@@ -396,6 +428,31 @@ const IN_LAYOUT = 'ext:'
 export const layoutId = (id: string): string => IN_LAYOUT + id
 /** The panel of another addon a panel of a workspace is, or null when it is one of Twinmap's own. */
 export const extOf = (panel: string): string | null => (panel.startsWith(IN_LAYOUT) && PANEL.test(panel.slice(IN_LAYOUT.length)) ? panel.slice(IN_LAYOUT.length) : null)
+export const isWorkspace = (id: string): boolean => WORKSPACE.test(id)
+
+/** Twinmap's own panels an addon may put in a workspace, by the names of the API (docs/api.md), which never change, each with its id in a layout. */
+export const NAMED: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(['map', 'now', 'next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping', 'guide', 'character', 'bags', 'bank', 'inventory', 'professions', 'spellbook', 'talents', 'feeds'].map((id) => [id, id])),
+  auction: 'search',
+}
+/** Columns with the panels that are to be there, each once and by the id idOf gives it; cells and columns left with none go. */
+export function columnsOf(v: unknown, idOf: (panel: string) => string | undefined): Columns {
+  const seen = new Set<string>(), share: Read<number> = (x) => (percent(x) && x > 0 ? x : undefined)
+  return list(v).slice(0, LIMITS.side).flatMap((c): Columns => {
+    if (!table(c)) return []
+    const width = share(c.width), cells = list(c.cells).slice(0, LIMITS.stack).flatMap((k): Columns[number]['cells'] => {
+      if (!table(k)) return []
+      const height = share(k.height), panels = list(k.panels).flatMap((p) => {
+        const id = typeof p === 'string' ? idOf(p) : undefined
+        if (!id || seen.has(id) || seen.size >= LIMITS.placed) return []
+        seen.add(id)
+        return [id]
+      })
+      return panels.length ? [{ ...(height && { height }), panels }] : []
+    })
+    return cells.length ? [{ ...(width && { width }), cells }] : []
+  })
+}
 /** The folder of the addon a panel or a feed is of. */
 export const addonOf = (id: string): string => id.slice(0, id.indexOf(':'))
 
@@ -412,8 +469,19 @@ export function offersOf(section: unknown): ExtAddon[] | null {
       const held = fieldsOf(p, { 'title!': label, about: note, empty: note, off: (v) => yes(v) ?? note(v), err: note, ...(kind === 'marks' && { 'icon!': whole }) })
       return held ? [{ id: p.id, ...held } as ExtOffer] : []
     }).slice(0, most)
-    const guides = offered('guide', GUIDE, LIMITS.guides), marks = offered('marks', MARKS, LIMITS.sets)
-    return [{ id, title: label(a.title) ?? id, panels: offered('panel', PANEL, LIMITS.panels), feeds: offered('feed', FEED, LIMITS.feeds), ...(guides.length && { guides }), ...(marks.length && { marks }) }]
+    const guides = offered('guide', GUIDE, LIMITS.guides), marks = offered('marks', MARKS, LIMITS.sets), panels = offered('panel', PANEL, LIMITS.panels)
+    // The panels of a workspace: Twinmap's by their names, and "my:" and the key of one this addon offers.
+    const idIn = (name: string): string | undefined => {
+      if (Object.hasOwn(NAMED, name)) return NAMED[name]
+      const own = `${id}:${name.slice(3)}`
+      return name.startsWith('my:') && panels.some((p) => p.id === own) ? layoutId(own) : undefined
+    }
+    const workspaces = offered('workspace', WORKSPACE, LIMITS.workspaces).flatMap(({ id: w, title, about, off }): ExtWorkspace[] => {
+      const said = list(a.all).find((p) => table(p) && p.id === w) as Record<string, unknown>
+      const columns = columnsOf(list(said.cols).map((c) => table(c) && { width: c.w, cells: list(c.cells).map((k) => table(k) && { height: k.h, panels: k.p }) }), idIn)
+      return columns.length ? [{ id: w, title, ...(about && { about }), ...(off && { off }), columns }] : []
+    })
+    return [{ id, title: label(a.title) ?? id, panels, feeds: offered('feed', FEED, LIMITS.feeds), ...(guides.length && { guides }), ...(marks.length && { marks }), ...(workspaces.length && { workspaces }) }]
   })
 }
 
@@ -475,12 +543,13 @@ export function keptPanels(before: ExtTold | null, next: ExtTold): ExtTold {
 // ---------------------------------------------------------------------------------------------------------------------
 // Buttons and boxes of the panels, and the notices of the addons in Attention.
 
-/** A click on a button or a box of a panel: t a number new for each, id the panel, k the key, on the new state of a box. */
+/** A click on a button or a box of a panel: t a number new for each, id the panel, k the key, on the new state of a box, r the key of the row a button is for. */
 export interface ExtClick {
   t: number
   id: string
   k: string
   on?: boolean
+  r?: string
 }
 /** A click is sent again with the ones after it for this long: the game reads every 5 seconds, and two clicks within one read both come. */
 const CLICKS_KEPT = 60_000

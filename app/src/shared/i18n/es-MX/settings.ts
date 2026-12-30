@@ -79,6 +79,13 @@ export default {
     hint: 'Con «Seguir» activado, cuando mueves el mapa y luego dejas de tocarlo. Con «Seguir» desactivado, el mapa se queda donde lo pongas.',
   },
 
+  roads: {
+    label: 'Recorridos a pie',
+    balanced: 'Equilibrados',
+    prefer: 'Preferir caminos',
+    hint: 'Con «Preferir caminos» siguen más los caminos, aunque sean un poco más largos. Las distancias a pie también lo toman en cuenta.',
+  },
+
   arrow: {
     title: 'Flecha',
     colour: 'Color',
@@ -127,6 +134,11 @@ export default {
     label: 'Íconos del mapa',
     game: 'Juego',
     hint: 'Para misiones disponibles, misiones para entregar y objetivos. Donde los íconos elegidos no tienen uno, se muestra el de Twinmap.',
+  },
+
+  iconSize: {
+    label: 'Tamaño de los íconos',
+    hint: 'Para misiones, objetivos, PNJ, minerales, hierbas y los demás íconos del mapa. Los jefes y Mis marcadores se quedan como están.',
   },
 
   objectives: {
@@ -280,12 +292,14 @@ export default {
     message: 'Tu mensaje',
     email: 'Tu correo, si quieres una respuesta',
     withLog: 'Adjuntar el registro',
+    lost: 'Se perdió la conexión con el juego. El registro dice por qué, así que se adjunta: desmarca la casilla si no quieres enviarlo. Con tu correo podremos ayudarte.',
+    fell: 'Algo en Twinmap se detuvo de forma inesperada. El registro puede decir por qué, así que se adjunta: desmarca la casilla si no quieres enviarlo. Con tu correo podremos ayudarte.',
     send: 'Enviar',
     sending: 'Enviando',
     github: 'Abrir reporte en GitHub',
     letter: 'Escribir un correo',
     sent: 'Enviado. Gracias.',
-    carries: 'Enviar hace llegar tu mensaje al desarrollador de Twinmap: el texto que escribiste, los detalles que se muestran aquí, y tu correo y el registro solo si los adjuntas. No se envía nada hasta que presiones Enviar.',
+    delivers: 'Enviar hace llegar tu mensaje al desarrollador de Twinmap: el texto que escribiste, los detalles que se muestran aquí, tu correo si lo agregas y el registro si su casilla está marcada. No se envía nada hasta que presiones Enviar.',
     privacy: 'Privacidad',
     // The address goes after a colon, not after "a".
     noGithub: '¿No tienes cuenta de GitHub? Escríbenos en inglés o en italiano: {email}',

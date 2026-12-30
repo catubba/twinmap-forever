@@ -79,6 +79,13 @@ export default {
     hint: 'Quand « Suivre » est activé et que vous déplacez la carte, puis n’y touchez plus. Quand « Suivre » est désactivé, la carte reste où vous l’avez mise.',
   },
 
+  roads: {
+    label: 'Chemins à pied',
+    balanced: 'Équilibrés',
+    prefer: 'Préférer les routes',
+    hint: 'Avec « Préférer les routes », ils suivent davantage les routes, même s’ils sont un peu plus longs. Les distances à pied en tiennent compte aussi.',
+  },
+
   arrow: {
     title: 'Flèche',
     colour: 'Couleur',
@@ -127,6 +134,11 @@ export default {
     label: 'Icônes de la carte',
     game: 'Jeu',
     hint: 'Pour les quêtes disponibles, les quêtes à rendre et les objectifs. Quand les icônes choisies n’en ont pas, celle de Twinmap s’affiche.',
+  },
+
+  iconSize: {
+    label: 'Taille des icônes',
+    hint: 'Pour les quêtes, les objectifs, les PNJ, les gisements, les herbes et les autres icônes de la carte. Les boss et Mes repères restent tels quels.',
   },
 
   objectives: {
@@ -282,12 +294,14 @@ export default {
     message: 'Votre message',
     email: 'Votre e-mail, si vous voulez une réponse',
     withLog: 'Joindre le journal',
+    lost: 'La connexion au jeu est perdue. Le journal dit pourquoi, il est donc joint : décochez la case pour ne pas l’envoyer. Avec votre e-mail, nous pourrons vous aider.',
+    fell: 'Quelque chose dans Twinmap s’est arrêté de façon inattendue. Le journal dit peut-être pourquoi, il est donc joint : décochez la case pour ne pas l’envoyer. Avec votre e-mail, nous pourrons vous aider.',
     send: 'Envoyer',
     sending: 'Envoi',
     github: 'Ouvrir un ticket sur GitHub',
     letter: 'Écrire un e-mail',
     sent: 'Envoyé. Merci.',
-    carries: 'Le bouton Envoyer transmet votre message au développeur de Twinmap : le texte que vous avez écrit, les détails affichés ici, et votre e-mail et le journal seulement si vous les ajoutez. Rien n’est envoyé tant que vous n’avez pas cliqué sur Envoyer.',
+    delivers: 'Le bouton Envoyer transmet votre message au développeur de Twinmap : le texte que vous avez écrit, les détails affichés ici, votre e-mail si vous l’ajoutez, et le journal si sa case est cochée. Rien n’est envoyé tant que vous n’avez pas cliqué sur Envoyer.',
     privacy: 'Confidentialité',
     // The address goes after a colon, not after "à".
     noGithub: 'Pas de compte GitHub ? Écrivez en anglais ou en italien : {email}',

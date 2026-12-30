@@ -79,6 +79,13 @@ export default {
     hint: 'Wenn „Folgen“ an ist und Ihr die Karte verschiebt und dann in Ruhe lasst. Ist „Folgen“ aus, bleibt die Karte, wo Ihr sie hingeschoben habt.',
   },
 
+  roads: {
+    label: 'Wege zu Fuß',
+    balanced: 'Ausgewogen',
+    prefer: 'Straßen bevorzugen',
+    hint: 'Mit „Straßen bevorzugen“ bleiben sie mehr auf den Straßen, auch wenn der Weg etwas länger ist. Die Entfernungen zu Fuß richten sich ebenfalls danach.',
+  },
+
   arrow: {
     title: 'Pfeil',
     colour: 'Farbe',
@@ -127,6 +134,11 @@ export default {
     label: 'Kartensymbole',
     game: 'Spiel',
     hint: 'Für verfügbare Quests, Quests zum Abgeben und Questziele. Wo die gewählten Symbole keines haben, erscheint das von Twinmap.',
+  },
+
+  iconSize: {
+    label: 'Symbolgröße',
+    hint: 'Für Quests, Questziele, NSC, Erze, Kräuter und die übrigen Symbole der Karte. Bosse und Meine Markierungen bleiben, wie sie sind.',
   },
 
   objectives: {
@@ -287,12 +299,14 @@ export default {
     message: 'Eure Nachricht',
     email: 'Eure E-Mail, falls Ihr eine Antwort möchtet',
     withLog: 'Protokoll anhängen',
+    lost: 'Die Verbindung zum Spiel ist getrennt. Das Protokoll sagt, warum, und wird deshalb angehängt: Entfernt das Häkchen, um es wegzulassen. Mit Eurer E-Mail können wir Euch helfen.',
+    fell: 'Etwas in Twinmap wurde unerwartet beendet. Das Protokoll sagt vielleicht, warum, und wird deshalb angehängt: Entfernt das Häkchen, um es wegzulassen. Mit Eurer E-Mail können wir Euch helfen.',
     send: 'Senden',
     sending: 'Wird gesendet',
     github: 'Issue auf GitHub eröffnen',
     letter: 'E-Mail schreiben',
     sent: 'Gesendet. Vielen Dank.',
-    carries: 'Mit Senden geht Eure Nachricht an den Entwickler von Twinmap: der Text, den Ihr geschrieben habt, die hier gezeigten Details sowie Eure E-Mail und das Protokoll nur, wenn Ihr sie hinzufügt. Nichts wird gesendet, bevor Ihr auf Senden klickt.',
+    delivers: 'Mit Senden geht Eure Nachricht an den Entwickler von Twinmap: der Text, den Ihr geschrieben habt, die hier gezeigten Details, Eure E-Mail, wenn Ihr sie angebt, und das Protokoll, wenn sein Kästchen angehakt ist. Nichts wird gesendet, bevor Ihr auf Senden klickt.',
     privacy: 'Datenschutz',
     // The address goes after a colon, not after "an".
     noGithub: 'Kein GitHub-Account? Schreibt uns auf Englisch oder Italienisch: {email}',

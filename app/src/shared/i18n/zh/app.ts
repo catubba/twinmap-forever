@@ -42,6 +42,9 @@ export default {
     hintSpaces: '顶部：拖动工作区可调整顺序，双击可重命名。',
     newSpace: '新建工作区',
     spacesMost: '最多 {most} 个工作区',
+    emptySpace: '空工作区',
+    spacesMostAdd: '最多 {most} 个工作区：删除一个才能再添加',
+    spaceAdded: '已添加：点击打开',
     unnamed: '工作区',
     rename: '工作区名称',
     deleteSpace: '删除工作区',
@@ -151,6 +154,10 @@ export default {
     actGone: '面板中已没有此项。',
     actProtected: '游戏只允许通过其自身的按钮执行此操作。',
     actNoAnswer: '游戏没有回应。',
+    rowFirst: '请先选择一行',
+    rowFor: '已选择：{name}',
+    rowAct: '{name}，{label}',
+    toPlace: '在地图上显示：{name}',
   },
 
   elsewhere: {

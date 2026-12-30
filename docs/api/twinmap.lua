@@ -43,6 +43,8 @@
 ---@class TwinmapHeading
 ---@field type "heading"
 ---@field text string
+---@field key? string|integer
+---@field fold? boolean with a key: a click on it folds the blocks down to the next heading, in the app alone
 ---@field fallback? TwinmapBlock
 
 ---@class TwinmapText
@@ -70,6 +72,7 @@
 ---@field rows TwinmapRow[]
 ---@field title? string
 ---@field empty? string
+---@field select? boolean the player can select a row, in the app alone
 ---@field fallback? TwinmapBlock
 
 ---@class TwinmapTable
@@ -79,12 +82,14 @@
 ---@field rows { key: string|integer, cells: TwinmapValue[], tone?: TwinmapTone }[]
 ---@field title? string
 ---@field empty? string
+---@field select? boolean the player can select a row, in the app alone
 ---@field fallback? TwinmapBlock
 
 ---@class TwinmapActions buttons and boxes; only in a panel with act
 ---@field type "actions"
 ---@field items { key: string|integer, label: string, check?: boolean, on?: boolean }[] up to 12 in a panel; check: a box, on: ticked, or the button lit
 ---@field pick? boolean its buttons are one choice, drawn joined
+---@field row? string|integer the key of a list or a table with select: its buttons are for the row selected there
 ---@field fallback? TwinmapBlock
 
 ---@alias TwinmapBlock TwinmapHeading|TwinmapText|TwinmapStats|TwinmapBar|TwinmapList|TwinmapTable|TwinmapActions
@@ -109,7 +114,7 @@ function Surface:Remove() end
 ---@field build fun(...): TwinmapBlock[]|nil a new table every time. {}: nothing to show. nil: leave what is there.
 ---@field about? string one sentence for Add panel
 ---@field empty? string
----@field act? fun(key: string, on: boolean|nil): false|nil, string|nil a click of the player on a button or a box: once, never in a fight. false and why: not done.
+---@field act? fun(key: string, on: boolean|nil, row: string|nil): false|nil, string|nil a click of the player on a button or a box: once, never in a fight. row: the key of the row its block is for, as a text. false and why: not done.
 
 ---@class TwinmapFeedDef
 ---@field title string
@@ -176,6 +181,29 @@ function Guide:Changed(what) end
 ---@field build fun(map: integer, ...): TwinmapMark[]|nil called for each zone in sight, by its uiMapID: a new table every time. nil or {}: none there.
 ---@field about? string one sentence, on the layer in Filters
 
+---@alias TwinmapPanelName "map"|"now"|"next"|"attention"|"pins"|"quests"|"nearby"|"experience"|"shopping"|"guide"|"character"|"bags"|"bank"|"inventory"|"professions"|"spellbook"|"talents"|"auction"|"feeds"|string Twinmap's own, or "my:" and the key of a panel of yours
+
+---@class TwinmapCell: { [integer]: TwinmapPanelName } panels in one place, as tabs, the first in front
+---@field height? number percent of the column
+
+---@class TwinmapColumn: { [integer]: TwinmapPanelName|TwinmapCell } cells from top to bottom
+---@field width? number percent of the window
+
+---@class TwinmapWorkspaceDef
+---@field title string the name of the workspace: its first 32 characters
+---@field columns TwinmapColumn[] from left to right, 4 at most
+---@field about? string one sentence for the list
+
+---@class TwinmapWorkspace
+local Workspace = {}
+---@param title string
+function Workspace:SetTitle(title) end
+---false: not suggested to this character.
+---@param on boolean
+---@param why? string
+function Workspace:SetAvailable(on, why) end
+function Workspace:Remove() end
+
 ---@class TwinmapNotice
 ---@field text string 100 characters at most
 ---@field tone? TwinmapTone
@@ -203,6 +231,12 @@ function Provider:Guide(key, def) end
 ---@return TwinmapSurface? marks
 ---@return string? why
 function Provider:Marks(key, def) end
+---A workspace the player can add with a click, and which is theirs from then on.
+---@param key string
+---@param def TwinmapWorkspaceDef
+---@return TwinmapWorkspace? workspace
+---@return string? why
+function Provider:Workspace(key, def) end
 ---A line in the app's Attention, put up or changed; with no def, taken away. 3 at once, 6 new or changed in a minute.
 ---@param key string small letters, digits, - and _, 32 at most
 ---@param def? TwinmapNotice
@@ -246,7 +280,7 @@ local v1 = {}
 ---@return TwinmapProvider? me
 ---@return string? why
 function v1.Register(id, info) end
----@param feature string "panel", "feed", "guide", "marks", "actions", "notices", "pick", "route"
+---@param feature string "panel", "feed", "guide", "marks", "actions", "notices", "pick", "workspace", "select", "fold", "route"
 ---@return boolean
 function v1.Has(feature) end
 ---@return boolean connected the app is listening now

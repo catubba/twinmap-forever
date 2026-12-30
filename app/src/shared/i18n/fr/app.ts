@@ -42,6 +42,9 @@ export default {
     hintSpaces: 'En haut : faites glisser un espace de travail pour le déplacer, double-cliquez dessus pour le renommer.',
     newSpace: 'Nouvel espace de travail',
     spacesMost: '{most} espaces de travail au maximum',
+    emptySpace: 'Espace de travail vide',
+    spacesMostAdd: '{most} espaces de travail au maximum : supprimez-en un pour en ajouter un autre',
+    spaceAdded: 'Ajouté : cliquez pour l’ouvrir',
     unnamed: 'Espace de travail',
     rename: 'Nom de l’espace de travail',
     deleteSpace: 'Supprimer l’espace de travail',
@@ -148,6 +151,10 @@ export default {
     actGone: 'Ce n’est plus dans le panneau.',
     actProtected: 'Le jeu ne le permet que depuis ses propres boutons.',
     actNoAnswer: 'Pas de réponse du jeu.',
+    rowFirst: 'Sélectionnez d’abord une ligne',
+    rowFor: 'Pour {name}',
+    rowAct: '{name}, {label}',
+    toPlace: 'Afficher {name} sur la carte',
   },
 
   elsewhere: {

@@ -49,8 +49,8 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 
 | | |
 |---|---|
-| `api.version` | A number that goes up with every addition. |
-| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, `"route"`, and what later versions add. Better than comparing versions. |
+| `api.version` | A number that goes up with every release that adds something. |
+| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, `"workspace"`, `"select"`, `"fold"`, `"route"`, and what later versions add. Better than comparing versions. |
 | `api.Register(id, info)` | Your addon, once. `id` is its folder's name, as the game knows it. `info` is optional: `title` (else the one of your `.toc`). |
 | `api.IsConnected()` | Whether the Twinmap app is listening now. You do not need it to use panels. |
 | `api.On("link", fn)` | Calls `fn(connected)` when that changes. Gives back a function that stops it. |
@@ -58,6 +58,7 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | `me:Feed(key, def)` | One line of live data. |
 | `me:Guide(key, def)` | A guide in Twinmap's Guide panel: the steps of a profession, a route, a quest line. |
 | `me:Marks(key, def)` | Marks on Twinmap's map. |
+| `me:Workspace(key, def)` | A workspace the player can add with a click. |
 | `me:Notice(key, def)` | A line in the app's Attention. `me:Notice(key)` takes it away. |
 | `me:Route(def)` | Twinmap's route: the stops Next stop and the map walk. `me:Route()` or `me:ClearRoute()` takes yours away. |
 | `me:RouteNext(n)` | The stop to walk to, counted from 1. |
@@ -168,6 +169,37 @@ local chests = me:Marks("chests", {
 
 A mark is drawn with its picture in a lavender ring, with your addon's name beside its name; the player has the way there, Send to game, Add to route and Save, as for Twinmap's own. Close marks are drawn as one with how many. The first time, a set goes whole, about 40 bytes a mark: 500 take some ten seconds to come. Then only the marks that changed.
 
+### A workspace
+
+```lua
+if api.Has("workspace") then
+  me:Workspace("questing", {
+    title = "Questing",
+    about = "The planner and the guide beside the map",
+    columns = {
+      { "map", width = 65 },
+      { { "next", height = 25 }, { "my:planner", "guide" } },
+    },
+  })
+end
+```
+
+A workspace is a tab of the app with its own panels. You suggest one, with your panels and Twinmap's; the player finds it in Edit layout, under the + beside the workspaces, and adds it with a click. It is always a new workspace, and from then on it is the player's: a later version of your addon does not change it.
+
+| In `def` | |
+|---|---|
+| `title` | Must be there. The name of the workspace: its first 32 characters. |
+| `columns` | Must be there. The columns, from left to right. |
+| `about` | One sentence for the list. |
+
+A column is a list of cells, from top to bottom. A cell is a panel, or a list of panels: tabs in one place, the first in front. `width` of a column and `height` of a cell are percents; those without share what is left.
+
+- Your own panels are `"my:"` and their key: `"my:planner"` is `me:Panel("planner", ...)`.
+- Twinmap's are `map`, `now`, `next`, `attention`, `pins`, `quests`, `nearby`, `experience`, `shopping`, `guide`, `character`, `bags`, `bank`, `inventory`, `professions`, `spellbook`, `talents`, `auction` and `feeds`. `guide` is left out while the player has no guide.
+- Each panel once. One that does not exist is left out, and `/twinmap api` says so.
+
+`SetTitle`, `SetAvailable` and `Remove` as for a panel. One not available is not suggested.
+
 ### Buttons and boxes
 
 ```lua
@@ -204,12 +236,45 @@ An `actions` block is a row of buttons and, under them, boxes. A click of the pl
 
 When the buttons of a block are one choice, give the block `pick = true`: they are drawn joined, as the 2D and 3D of Twinmap's map. Give `on` to the one picked. A click lights the new one at once and `act` gets its key; a click on the one already picked sends nothing. An older Twinmap shows plain buttons: `api.Has("pick")` tells.
 
+For buttons about one row of a list, give the list `select = true` and the block `row`: [Rows to select](#rows-to-select).
+
 - `act` runs once for each click, at a frame of its own, and never during a fight: a click in a fight waits for its end, a minute at most, and is then not done. A `/reload` never runs a click twice.
 - The game reads what the app sends every 5 seconds (1.5 in a dungeon), so a click takes up to that long. The button says so, and cannot be pressed again until it has an answer.
 - Give back nothing when it went, or `false` and a short sentence when it did not: the player reads it under the button, as "New session: not done. My Farm says: Nothing to count yet".
 - After `act` the panel is built again by itself, so a box shows its new state: give `on` from your own data.
 - `act` is not called from a click in the game. What the game keeps for the player's own clicks (casting, using an item, targeting, buying, crafting) is blocked by the game, and the player is told that the game allows it only from its own buttons. Buttons are for your own data: start a session, clear a list, change what the panel shows.
 - A panel with no `act` shows no buttons, and `/twinmap api` says so.
+
+### Rows to select
+
+```lua
+local panel = me:Panel("alts", {
+  title = "Alt manager",
+  build = function()
+    return {
+      { type = "list", key = "alts", title = "Characters", rows = Characters(), select = true },
+      { type = "actions", row = "alts", items = {
+        { key = "bags", label = "Bags" },
+        { key = "bank", label = "Bank" },
+      } },
+    }
+  end,
+  act = function(key, on, row)
+    Show(key, row) -- "bags", "Ysolde"
+  end,
+})
+```
+
+With `select = true` the player selects one row of a list or a table with a click. It happens in the app alone, at once: nothing goes to the game, and your addon is not told.
+
+With `row`, the key of that list or table, the buttons of an `actions` block are for the row selected. They cannot be pressed until there is one, and a line above them says which it is. `act` gets the key of the row as its third argument.
+
+- **`row` is a text**, also when you gave a number as the key: `tonumber(row)`.
+- `act` is never called without a row, nor with one that is no longer in the panel.
+- Nothing is selected at first. Each screen has a selection of its own, kept while your panel changes and until the app is closed.
+- Such a block has buttons only: a box is left out, and so is `pick`. Put the others in a block of their own.
+- In a list to select from, a click on a row with a `place` selects it; its distance and arrow open the map.
+- Ask `api.Has("select")` first: an older Twinmap addon shows the buttons and calls `act` with no row. When it is the app that is older, the buttons are left out, or your `fallback` is shown.
 
 ### Notices
 
@@ -278,16 +343,18 @@ A block is a table with a `type`. In bold what must be there. `false` is the sam
 
 | `type` | Fields |
 |---|---|
-| `heading` | **`text`** |
+| `heading` | **`text`**, `key`, `fold` |
 | `text` | **`text`**, `tone`. It may have line breaks. |
 | `stats` | **`items`**: up to 12 of { **`label`**, **`value`**, `note`, `tone` } |
 | `progress` | **`what`**: a value, **`progress`**: as in a row of a list, `note`, `tone` |
-| `list` | **`key`**, **`rows`** (below), `title`, `empty` |
-| `table` | **`key`**, **`columns`**: up to 8 of { **`title`** }, **`rows`**: { **`key`**, **`cells`**, `tone` }, `title`, `empty` |
-| `actions` | **`items`**: { **`key`**, **`label`**, `check`, `on` }, up to 12 in a panel, and `pick`. Only in a panel with `act`: [Buttons and boxes](#buttons-and-boxes). |
+| `list` | **`key`**, **`rows`** (below), `title`, `empty`, `select` |
+| `table` | **`key`**, **`columns`**: up to 8 of { **`title`** }, **`rows`**: { **`key`**, **`cells`**, `tone` }, `title`, `empty`, `select` |
+| `actions` | **`items`**: { **`key`**, **`label`**, `check`, `on` }, up to 12 in a panel, `pick` and `row`. Only in a panel with `act`: [Buttons and boxes](#buttons-and-boxes). |
 
 - `title` of a list or a table: a heading above it, with how many rows it has. The player can fold it.
+- `fold` of a heading: `true`, with a `key`, and a click on the heading folds all the blocks down to the next heading, of any kind; another click opens them. It happens in the app alone, which remembers it. A heading without `fold` ends the group. What is folded is still sent, so folding does not make a panel lighter. An older Twinmap shows it all open.
 - `empty`: what to say when it has no rows.
+- `select`: `true` when the player can select a row, for the buttons under it: [Rows to select](#rows-to-select).
 - `cells`: a list of values (below), in the order of the columns. A cell missing or wrong is left empty.
 - Lists and tables have a `key`: yours to choose, a text or a number, 40 characters at most, different for each block of a panel, the same every time you build. So do their rows, different for each row of a block.
 
@@ -331,7 +398,8 @@ Texts are plain. The game's colour codes, textures and links are taken out (the 
 | | |
 |---|---|
 | A panel | 30 blocks, 200 rows a list or table, 12 buttons and boxes, 24 KB |
-| An addon | 8 panels, 8 feeds, 4 guides, 8 sets of marks |
+| An addon | 8 panels, 8 feeds, 4 guides, 8 sets of marks, 3 workspaces |
+| A workspace | 4 columns, 4 cells a column, 12 panels |
 | Marks | 500 a map, 48 KB a set |
 | Notices | 3 of an addon at once, 6 new or changed in a minute, 100 characters |
 | A route | 30 stops, 60 characters a title |
@@ -359,7 +427,7 @@ Over a limit the panel is cut and says so, it does not disappear.
 
 - No advertising, no asking for donations, nothing the player has to pay for: the game's rules for addons say so.
 - Panels show. They never act for the player on their own: a guide's commands and a panel's `act` run only after a click of the player, and never call protected functions: the game blocks them.
-- Say what is true: a title that begins with "Twinmap", in your `.toc` or given to `Register`, `Panel`, `Feed` or `Guide`, is refused. Your addon's name is shown beside every panel and guide of yours.
+- Say what is true: a title that begins with "Twinmap", in your `.toc` or given to `Register`, `Panel`, `Feed`, `Guide` or `Workspace`, is refused. Your addon's name is shown beside every panel and guide of yours.
 - What you send stays on the player's devices. Twinmap never sends it to us or to anyone.
 
 ## More

@@ -12,6 +12,8 @@ import type { GameMap } from '../shared/maps'
 import { burnt } from '../shared/hdr'
 import { startLooks } from './looks'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
+import type { Character } from '../shared/game'
+import { restOf, restsFrom, type Rests } from '../shared/rested'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
 import { ITEM_LINES_FILE } from '../shared/item-stats'
 import { AH_NAMES_FILE } from '../shared/ah'
@@ -39,6 +41,7 @@ import { savedStrip, sendLog, startGameLog, type Ask } from './gamelog'
 import { startScans } from './scans'
 import { describe, fault, pageError, startHealth } from './health'
 import { startLog } from './log'
+import { startRun } from './run'
 import { questieStamp } from './questie'
 import type { Answer, Asked, Placed, Drops, Sources } from './questie-worker'
 import startQuestieWorker from './questie-worker?nodeWorker'
@@ -245,8 +248,8 @@ function startQuests(
 }
 
 // The ways on foot: found on a thread of its own, each asking answered under its number.
-function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promise<WalkPath>; far: (ask: FarAsk) => Promise<Far>; track: (ask: TrackAsk) => Promise<Floors>; plan: (work: PlanWork) => Promise<PlanLeg[] | null>; stop: () => void } {
-  const worker = startWalkWorker({ workerData: { gameFolder, shipped: navFolder() } })
+function startWalks(gameFolder: string | null, roads: boolean): { find: (ask: WalkAsk) => Promise<WalkPath>; far: (ask: FarAsk) => Promise<Far>; track: (ask: TrackAsk) => Promise<Floors>; plan: (work: PlanWork) => Promise<PlanLeg[] | null>; stop: () => void } {
+  const worker = startWalkWorker({ workerData: { gameFolder, shipped: navFolder(), roads } })
   const asked = numbered<(path: WalkPath | Far | Floors | PlanLeg[]) => void>()
   worker.on('message', (told: { id: number; path: WalkPath | Far | Floors | PlanLeg[] }) => asked.take(told.id)?.(told.path))
   // The thread gone: no line on the map, distances as the crow flies; the rest of the app goes on.
@@ -276,6 +279,18 @@ function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promis
 const record = startLog(join(app.getPath('userData'), 'twinmap.log'))
 // What falls over in the main process goes in the record, and in the reports of the app's health (health.ts).
 process.on('uncaughtExceptionMonitor', (e, origin) => fault(`${origin}: ${describe(e)}`))
+const run = startRun(join(app.getPath('userData'), 'run.json'), app.getVersion())
+const lastRun = run.fell && `last run: Twinmap ${run.fell} ended without closing`
+// What fell over in this run or as the one before ended, the latest, for Feedback to say (feedbackDetails); null while nothing did.
+let fell = lastRun
+app.on('quit', run.close)
+// Chromium's own processes, the one that draws (GPU) first of all: when it falls over too often the whole app ends with it.
+// The page has its own word (render-process-gone, in createWindow).
+app.on('child-process-gone', (_event, gone) => {
+  const line = `process gone: ${gone.name || gone.type} (${gone.reason}, code ${gone.exitCode})`
+  if (gone.reason === 'clean-exit') return record.say(line)
+  fault((fell = line))
+})
 // A console with nowhere to go (a launcher that started the app and has gone, its pipe closed) is nothing the app did:
 // what anything writes there is lost, and its failure is not an error the app stops on.
 for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {})
@@ -428,10 +443,12 @@ function createWindow(): void {
     const line = `window: page gone (${gone.reason}, code ${gone.exitCode})`
     if (gone.reason === 'clean-exit') return record.say(line)
     const wait = Math.max(0, reloadedAt + 60_000 - Date.now())
+    fell = line
     fault(`${line}, loaded again${wait ? ' after a minute' : ''}`)
     reloadedAt = Date.now() + wait
     setTimeout(() => win.isDestroyed() || win.webContents.reload(), wait)
   })
+  win.on('session-end', run.close) // Windows closes: the app is ended with no word more
   win.webContents.on('unresponsive', () => fault('window: page not answering'))
   // An error the page did not catch, as its console tells it; not the pictures it could not find, which are many and expected.
   win.webContents.on('console-message', (e) => {
@@ -569,7 +586,8 @@ function createWindow(): void {
     record.say,
     process.env.TWINMAP_SAMPLES?.replace(/sample$/, 'errors'),
   )
-  let walks = startWalks(gameFolder)
+  if (lastRun) fault(lastRun) // here, where the reports have begun
+  let walks = startWalks(gameFolder, settings.roads === true)
   // Another game folder, picked or found after the start: what reads the game's files starts again on it.
   // When the game last wrote its build or its keys, as what reads its files last started on them (keys.ts).
   let gameReadAt = gameFolder ? gameWrittenAt(gameFolder) : 0
@@ -586,7 +604,7 @@ function createWindow(): void {
     tiles = startTiles(gameFolder)
     readQuestie()
     walks.stop()
-    walks = startWalks(gameFolder)
+    walks = startWalks(gameFolder, settings.roads === true)
   }
   // A file of the map, for the window and for a phone on the home network alike.
   // The pictures of the characters (shared/portrait.ts): a PNG each beside the settings, named by the letters of the character's name.
@@ -795,7 +813,7 @@ function createWindow(): void {
   // turns it on in the settings. The same page, the same map files, and what a page may ask for above.
   let lan: Lan | null = null
   let lanWord: SetupStatus['lan'] = null
-  const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), ...(tiles.damaged() ? { damaged: tiles.damaged() } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}), ...(settings.web ? { web: settings.web } : {}) })
+  const lookSetup = (): SetupStatus => ({ ...setupStatus(gameFolder, settings, app.getVersion()), ...(process.platform === 'darwin' ? { mac: true, ...(!captureAllowed() ? { screenRecording: false } : {}) } : {}), ...(tiles.damaged() ? { damaged: tiles.damaged() } : {}), ...(fell ? { fell } : {}), lan: lanWord, zoom: settings.zoom ?? 1, gpu: { chosen: settings.noGpu !== true, running: GPU }, lang: langNow(), langs: planned(), gameLang: gameLang(), askLang, newsSince: newsSinceOf(settings, app.getVersion()), ...(settings.workspaces ? { workspaces: settings.workspaces } : {}), ...(settings.web ? { web: settings.web } : {}) })
   const lanUrl = async (): Promise<void> => {
     if (!lan) return
     const address = await homeAddress()
@@ -819,6 +837,7 @@ function createWindow(): void {
     lan.tell('quests', questsNow)
     lan.tell('kept', kept)
     lan.tell('sheets', sheets)
+    lan.tell('rests', rests)
     lan.tell('portraits', portraitsTold())
     lan.tell('prices', prices.told())
     lan.tell('alerts', alerts.all())
@@ -842,6 +861,15 @@ function createWindow(): void {
     } catch {
       // the way to the game is not there: it is told at the next start
     }
+  })
+  // How much the ways on foot keep to the roads: the thread that finds them starts again, and every page then loads again (App.svelte).
+  ipcMain.handle('set-roads', (_event, on: unknown) => {
+    if ((settings.roads === true) === (on === true)) return
+    settings.roads = on === true
+    writeSettings(settingsFile, settings)
+    walks.stop()
+    walks = startWalks(gameFolder, settings.roads)
+    setup = lookSetup()
   })
   // The look for a newer version (update.ts reads the file at each look): off from the next look, on from the next start.
   ipcMain.handle('set-updates', (_event, on: unknown) => {
@@ -895,6 +923,36 @@ function createWindow(): void {
     lan?.tell('sheets', sheets)
   }
   win.webContents.on('did-finish-load', tellSheets)
+  // The rested experience of each character (shared/rested.ts), as it was when last in game: a small file of its own, written
+  // at every char section, not the sheets with it.
+  const restsFile = join(app.getPath('userData'), 'rested.json')
+  let rests: Rests = {}
+  try {
+    rests = restsFrom(JSON.parse(readFileSync(restsFile, 'utf8')))
+  } catch {
+    // none told yet
+  }
+  const tellRests = (): void => {
+    if (!win.isDestroyed()) win.webContents.send('rests', rests)
+    lan?.tell('rests', rests)
+  }
+  win.webContents.on('did-finish-load', tellRests)
+  const keepRests = (to: Rests): void => {
+    rests = to
+    try {
+      writeAtomic(restsFile, JSON.stringify(rests))
+    } catch {
+      // kept for this run only
+    }
+    tellRests()
+  }
+  let restSeen: unknown
+  const takeRest = (char: Partial<Character> & { name: string }): void => {
+    if (char === restSeen) return
+    restSeen = char
+    const { [char.name]: had, ...others } = rests, rest = restOf(char, Date.now())
+    if (rest || had) keepRests(rest ? { ...others, [char.name]: rest } : others)
+  }
   // The names of items for an auction undercut, in the game's language, from the facts made beside the map.
   const itemName = (item: number): string => {
     const made = tiles.status()
@@ -1072,6 +1130,7 @@ function createWindow(): void {
     if (typeof key !== 'string' || !Object.hasOwn(sheets, key)) return
     sheets = Object.fromEntries(Object.entries(sheets).filter(([k]) => k !== key))
     writeSheets()
+    keepRests(Object.fromEntries(Object.entries(rests).filter(([k]) => k !== key)))
     looks.forget(key)
     tellHeld()
     if (retake === key) retake = null
@@ -1184,6 +1243,7 @@ function createWindow(): void {
     channel = installChannel(addons, !fonts)
       // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay. So are the panels of
       // other addons it had open.
+      .then((made) => made && record.say('font names: made, or linked again'))
       .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false, cells: blockCells } : {}) }, addonHearsFonts(gameFolder!)))
       .then(() => (ext.again(), (extWay = true)))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
@@ -1499,10 +1559,13 @@ function createWindow(): void {
     if (gameFolder && sections.inbox !== inboxSeen) {
       inboxSeen = sections.inbox
       const inbox = inboxFrom(sections.inbox), heardNow = JSON.stringify(inbox)
-      if (inbox?.id !== undefined && heardNow !== heardLast) {
+      // One that has taken no send yet, or lost what it had saved, has no id to tell: heard all the same, or the app would go on
+      // from what an addon before it had, or stop at the first piece of a first send too big for one font. An addon from
+      // before the fonts carried everything never has one, and is told the old way.
+      if (inbox && heardNow !== heardLast && (inbox.id !== undefined || addonHearsFonts(gameFolder))) {
         heardLast = heardNow
         try {
-          hear(addonsFolder(gameFolder), { id: inbox.id, seq: inbox.seq, ...(inbox.got ? { got: inbox.got } : {}) })
+          hear(addonsFolder(gameFolder), { id: inbox.id ?? '', seq: inbox.seq, ...(inbox.got ? { got: inbox.got } : {}) })
         } catch {
           // the folder cannot be written now: at the next change
         }
@@ -1514,7 +1577,10 @@ function createWindow(): void {
     }
     if (sections.kills !== killsSeen) bosses.kills((killsSeen = sections.kills), now)
     const char = sections.char as { name?: unknown } | undefined
-    if (typeof char?.name === 'string') seeCharacter(char.name)
+    if (typeof char?.name === 'string') {
+      seeCharacter(char.name)
+      takeRest(char as { name: string })
+    }
     if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))
     lookPortrait(snapshot.state, now)
     ext.look(snapshot.state, now)
@@ -1650,6 +1716,7 @@ function createWindow(): void {
     ipcMain.removeHandler('set-share-auction')
     ipcMain.removeHandler('set-far')
     ipcMain.removeHandler('set-updates')
+    ipcMain.removeHandler('set-roads')
     ipcMain.removeHandler('save-portrait')
     ipcMain.removeHandler('ask-look')
     ipcMain.removeHandler('forget-look')

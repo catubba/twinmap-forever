@@ -118,8 +118,12 @@ jobs:
             mkdir -p "$path" && tar -xzf "$RUNNER_TEMP/$tgz" -C "$path" --strip-components=1
             echo "$name@$version for arm64"
           done < "$RUNNER_TEMP/native.txt"
+      # With the key the Mac app asks for prices with (app/src/main/prices.ts), one of its own that the fork has too:
+      # a key on one side alone makes the two apps differ, and the check below refuses the fork's.
       - name: Build Twinmap.app from the tag, as the fork does
         working-directory: app
+        env:
+          MAIN_VITE_PRICES_KEY: ${{ secrets.PRICES_KEY_MAC }}
         run: npm run dist:mac -- -c.extraMetadata.version="$VERSION"
       - name: Fetch the signed app from the fork
         run: |
@@ -165,9 +169,10 @@ jobs:
           done
           if ! diff -r --brief "$RUNNER_TEMP/asar-ours" "$RUNNER_TEMP/asar-theirs" > "$RUNNER_TEMP/asar.diff"; then
             cat "$RUNNER_TEMP/asar.diff"
-            # What differs in a text file, to see why.
+            # What differs in a text file, to see why. The key for the prices is in there, and GitHub hides ours from
+            # the log but not another one the fork may have: every long run of hex digits is hidden, before the cut.
             grep -o '^Files [^ ]* and' "$RUNNER_TEMP/asar.diff" | sed 's/^Files //; s/ and$//' | grep -E '\.(js|json|mjs|cjs|content)$' | while read -r file; do
-              diff -u "$file" "${file/asar-ours/asar-theirs}" | cut -c1-300 | head -60 || true
+              diff -u "$file" "${file/asar-ours/asar-theirs}" | perl -pe 's/[0-9a-f]{32,}/<hidden>/gi' | cut -c1-300 | head -60 || true
             done
             echo "::error::app.asar of the fork holds other files than the one built here from $TAG"; exit 1
           fi

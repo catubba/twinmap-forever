@@ -43,6 +43,9 @@ export default {
     hintSpaces: 'Arriba: arrastra un espacio de trabajo para moverlo, haz doble clic en él para cambiarle el nombre.',
     newSpace: 'Nuevo espacio de trabajo',
     spacesMost: 'Como máximo {most} espacios de trabajo',
+    emptySpace: 'Espacio de trabajo vacío',
+    spacesMostAdd: 'Como máximo {most} espacios de trabajo: elimina uno para agregar otro',
+    spaceAdded: 'Agregado: haz clic para abrirlo',
     unnamed: 'Espacio de trabajo',
     rename: 'Nombre del espacio de trabajo',
     deleteSpace: 'Eliminar espacio de trabajo',
@@ -150,6 +153,10 @@ export default {
     actGone: 'Ya no está en el panel.',
     actProtected: 'El juego solo lo permite desde sus propios botones.',
     actNoAnswer: 'El juego no respondió.',
+    rowFirst: 'Selecciona primero una fila',
+    rowFor: 'Para {name}',
+    rowAct: '{name}, {label}',
+    toPlace: 'Mostrar {name} en el mapa',
   },
 
   elsewhere: {

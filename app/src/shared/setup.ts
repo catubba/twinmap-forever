@@ -35,10 +35,14 @@ export interface SetupStatus {
   far?: boolean
   /** False when the player turned off the look for a newer version; missing while it is on. */
   updates?: boolean
+  /** True when the player has the ways on foot keep to the roads more; missing while not. A page loads again when it changes. */
+  roads?: boolean
   /** The size of the whole app window the player picked, 1 being as made. A phone's browser has its own. */
   zoom?: number
   /** How many files of the game are damaged on this PC, the 3D view made without what they are for; missing while none is. */
   damaged?: number
+  /** What of the app fell over, in this run or as the one before ended, the latest, in English for the developer; missing while nothing did. */
+  fell?: string
   /** Hardware acceleration: as the player chose it, and as this run of the app has it (the choice counts from the next start). */
   gpu?: { chosen: boolean; running: boolean }
   /** The map on the home network: the address a phone opens, or why it cannot be had. Absent or null while it is off. */
