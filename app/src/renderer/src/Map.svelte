@@ -61,6 +61,7 @@
   import { gatherLoop, LOOP_MINUTES, loopSpeed } from '../../shared/gather-loop'
   import type { GuideMark, GuidePlace, GuideTarget } from '../../shared/guide'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
+  import { nextCall, timeText, type Rides } from '../../shared/timetable'
   import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
   import { ahead as restOf } from '../../shared/walk'
   import { TRAINER_KINDS, trainsFor } from '../../shared/trainers'
@@ -83,7 +84,8 @@
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
   // character: the model of the one in game (characterOf, shared/character.ts), null when how it looks is not known.
   // library: which library books the character shown has, and which it has handed in (shared/library.ts).
-  let { character = null, explored, library, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onloop, onunroute, onnpc, onboss, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { character?: string | null; explored?: Record<string, string[]>; library?: Library; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onloop?: (stops: Stop[]) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onboss?: (boss: Boss | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
+  // serverAhead: how many milliseconds the server's clock is ahead of this one, missing while the addon has not told it; rides: what the character's own rides said of the ships.
+  let { character = null, serverAhead, rides, explored, library, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onloop, onunroute, onnpc, onboss, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { serverAhead?: number; rides?: Rides; character?: string | null; explored?: Record<string, string[]>; library?: Library; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onloop?: (stops: Stop[]) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onboss?: (boss: Boss | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -174,7 +176,7 @@
   const toggled = (list: string[], one: string, on: boolean): string[] => (on ? [...new Set([...list, one])] : list.filter((x) => x !== one))
   // The point the player clicked, with its label: in map units, and where that is in the map's box now.
   // pin: the same point as the game names it, a zone map and a place on it; none where no zone is.
-  let labelled = $state<{ units: Point; continent: Continent; title: string; where: string; spot: Point; box: Size; pin: { m: number; x: number; y: number } | null; plain?: boolean; notes?: string[]; dungeons?: { id: number; name: string; raid: boolean }[]; wing?: string; item?: number; npc?: FixedPin; wowhead?: Wowhead; from?: string; file?: number } | null>(null)
+  let labelled = $state<{ units: Point; continent: Continent; title: string; where: string; spot: Point; box: Size; pin: { m: number; x: number; y: number } | null; plain?: boolean; notes?: string[]; dungeons?: { id: number; name: string; raid: boolean }[]; wing?: string; item?: number; npc?: FixedPin; wowhead?: Wowhead; from?: string; file?: number; dock?: string } | null>(null)
   // A vendor or a trainer labelled: its panel opens at the top of the side panel (NpcPanel.svelte).
   // A trainer inside a dungeon clicked or found (dungeon-trainers.ts): its panel opens as for a pin of the world map, with no label.
   let insideNpc = $state<FixedPin | null>(null)
@@ -823,12 +825,15 @@
     ship: '<path d="M1.4 11.6h12.2l1.4-2h3.6l-1.6 5.6c-.2.9-1 1.5-1.9 1.5H5.2c-.8 0-1.5-.5-1.8-1.2z"/><path d="M8.4 1.6h1v10h-1z"/><path d="M5.6 2.8h6.2c-.4 1-.4 2.1 0 3.1H5.6c.4-1 .4-2.1 0-3.1zM4.4 6.6h8.6c-.5 1.4-.5 2.9 0 4.2H4.4c.5-1.3.5-2.8 0-4.2z"/><path d="M9.4 1.6l2.4.8-2.4.8z"/>',
     zeppelin: '<ellipse cx="9" cy="7.4" rx="7.6" ry="4.4"/><path d="M15.2 5l3.6-2.6v10L15.2 9.8z"/><path d="M6 13.6h5.8l-.9 2.6H6.9z"/><path d="M7 11.4l-.6 2.4h1l.4-2.2zM10.8 11.4l.6 2.4h-1l-.4-2.2z"/>',
   }
-  function dockIcon(kind: 'ship' | 'zeppelin', name: string, words: string): L.DivIcon {
+  /** leaves: when it does, after where it goes. */
+  function dockIcon(kind: 'ship' | 'zeppelin', name: string, words: string, leaves: HTMLElement): L.DivIcon {
     const mark = document.createElement('div')
     mark.className = `dock ${kind}`
     mark.innerHTML = `<svg viewBox="0 0 20 20" width="16" height="16" fill="#fff">${DOCK_GLYPHS[kind]}</svg>`
     const label = document.createElement('b')
-    label.append(Object.assign(document.createElement('span'), { textContent: name }), Object.assign(document.createElement('small'), { textContent: words }))
+    const small = document.createElement('small')
+    small.append(`${words} `, leaves)
+    label.append(Object.assign(document.createElement('span'), { textContent: name }), small)
     mark.append(label)
     return L.divIcon({ className: 'door', iconSize: [24, 24], html: mark })
   }
@@ -2299,8 +2304,40 @@
     (door.maps ?? []).flatMap((id, i) => (interiors?.maps.some((m) => m.id === id) ? [{ id, name: door.names[i] ?? door.names[0]!, raid: door.raid === true }] : []))
   // Which door it is, for a dungeon with several (Back entrance); else Entrance.
   const doorName = (door: Travel['doors'][number]): string => (door.entrance ? t(`map.pins.doors.${door.entrance}`) : t('map.pins.entrance'))
+  // When the ship or zeppelin of a dock is there (shared/timetable.ts), by the way of the vessel and which of its stops:
+  // "Arrives in ~1:12, leaves in ~2:12". ~ while no ride of the character's has said so. Short: when it leaves, beside its name.
+  function callText(dock: string, short = false): string {
+    const [path, stop] = dock.split(':').map(Number) as [number, number], call = serverAhead === undefined ? null : nextCall(path, stop, (Date.now() + serverAhead) / 1000, rides)
+    if (!call) return ''
+    const leaves = timeText(call.leaves, call.sure)
+    return short ? leaves : call.docked ? t('map.pins.callDocked', { leaves }) : t('map.pins.callArrives', { arrives: timeText(call.arrives, call.sure), leaves })
+  }
+  // The texts that count, put right each second where they are: in the pins and in their tooltips, which are on the page only
+  // while open (dockCalls), and in the copies the 3D view makes of both.
+  let dockCalls: HTMLElement[] = []
+  function countdown(tag: 'span' | 'div', dock: string, short = false): HTMLElement {
+    const el = Object.assign(document.createElement(tag), { className: 'call', textContent: callText(dock, short) })
+    el.dataset[short ? 'leaves' : 'call'] = dock
+    dockCalls.push(el)
+    return el
+  }
+  let second = $state(0) // for the label of a dock
+  $effect(() => {
+    if (serverAhead === undefined || !layers.vessels || inside) return
+    const tick = (): void => {
+      second++
+      for (const el of new Set([...dockCalls, ...document.querySelectorAll<HTMLElement>('.call')])) {
+        const text = el.dataset.leaves ? callText(el.dataset.leaves, true) : callText(el.dataset.call ?? '')
+        if (el.textContent !== text) el.textContent = text
+      }
+    }
+    untrack(tick)
+    const timer = setInterval(tick, 1000)
+    return () => clearInterval(timer)
+  })
   $effect(() => {
     for (const group of Object.values(travelLayers)) group.clearLayers()
+    dockCalls = []
     for (const door of travel.doors) {
       if (door.continent !== continent) continue
       L.marker(at(door), { keyboard: false, zIndexOffset: 200, icon: doorIcon(door.raid === true) })
@@ -2329,9 +2366,10 @@
       if (!serves(vessel, side)) return
       vessel.stops.forEach((stop, i) => {
         if (stop.continent !== continent) return
-        const words = wordsOf(vessel, i)
-        L.marker(at(stop), { keyboard: false, zIndexOffset: 150, icon: dockIcon(vessel.kind, stop.name, words) })
-          .bindTooltip(`${stop.name}: ${words}`, { direction: 'top', offset: [0, -13], className: 'tip' })
+        const words = wordsOf(vessel, i), dock = `${vessel.path}:${i}`, tip = document.createElement('span')
+        untrack(() => tip.append(`${stop.name}: ${words}`, countdown('div', dock)))
+        L.marker(at(stop), { keyboard: false, zIndexOffset: 150, icon: untrack(() => dockIcon(vessel.kind, stop.name, words, countdown('span', dock, true))) })
+          .bindTooltip(tip, { direction: 'top', offset: [0, -13], className: 'tip' })
           .on('click', () => openDock(v, i))
           .addTo(travelLayers.vessels)
       })
@@ -2380,6 +2418,7 @@
   $effect(() => {
     if (!labelled) shownVessel = null
   })
+  const labelledCall = $derived(labelled?.dock ? (void second, callText(labelled.dock)) : '')
   /** "Ship to Southshore, Auberdine": from stop i, to every other stop of the vessel. */
   function wordsOf(vessel: NonNullable<Travel['vessels']>[number], i: number): string {
     return t(vessel.kind === 'ship' ? 'map.pins.shipTo' : 'map.pins.zeppelinTo', { place: vessel.stops.filter((_, j) => j !== i).map((s) => s.name).join(', ') })
@@ -2392,6 +2431,7 @@
     if (stop.continent !== continent || inside) show(stop.continent, false)
     if (!map.getBounds().contains(at(stop))) map.setView(at(stop), Math.max(map.getZoom(), 4), { animate: false })
     labelPin({ x: stop.x, y: stop.y }, stop.name, [wordsOf(vessel, i)])
+    if (labelled) labelled.dock = `${vessel.path}:${i}`
     shownVessel = v
   }
   $effect(() => {
@@ -2534,6 +2574,7 @@
       speed: pos?.speed || RUN,
       ...(flights && { flights: [...flights] }),
       fast,
+      ...(serverAhead !== undefined && { clock: { at: (Date.now() + serverAhead) / 1000, rides: rides ?? {} } }),
       // The stone: ready at a second of the server's clock, which is the world's.
       ...(inn && stone !== undefined && { hearth: { at: [inn.continent, ...worldOfUnits(inn)], name: inn.name, ready: stone ? Math.max(0, stone - Date.now() / 1000) : 0 } }),
     }
@@ -2981,7 +3022,7 @@
       item={labelled.item}
       file={labelled.file}
       from={labelled.from}
-      notes={labelled.notes}
+      notes={labelledCall ? [...(labelled.notes ?? []), labelledCall] : labelled.notes}
       where={labelled.where}
       {way}
       spot={labelled.spot}
@@ -3712,6 +3753,9 @@
     display: block;
     font: 500 11.5px/14px var(--font);
     color: var(--map-label-small);
+  }
+  .map :global(.call) {
+    font-variant-numeric: tabular-nums;
   }
   .map:global(.docks-named) :global(.dock b) {
     display: block;
