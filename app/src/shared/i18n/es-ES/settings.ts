@@ -129,6 +129,11 @@ export default {
     hint: 'Para misiones disponibles, misiones por entregar y objetivos. Donde los iconos elegidos no tienen uno, se muestra el de Twinmap.',
   },
 
+  iconSize: {
+    label: 'Tamaño de los iconos',
+    hint: 'Para misiones, objetivos, PNJ, minerales, hierbas y los demás iconos del mapa. Los jefes y Mis marcas se quedan como están.',
+  },
+
   objectives: {
     label: 'Objetivos',
     icons: 'Iconos',

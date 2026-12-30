@@ -129,6 +129,11 @@ export default {
     hint: 'Für verfügbare Quests, Quests zum Abgeben und Questziele. Wo die gewählten Symbole keines haben, erscheint das von Twinmap.',
   },
 
+  iconSize: {
+    label: 'Symbolgröße',
+    hint: 'Für Quests, Questziele, NSC, Erze, Kräuter und die übrigen Symbole der Karte. Bosse und Meine Markierungen bleiben, wie sie sind.',
+  },
+
   objectives: {
     label: 'Questziele',
     icons: 'Symbole',
