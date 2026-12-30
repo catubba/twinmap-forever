@@ -35,7 +35,7 @@ local FAST, SLOWEST = 5, 60 -- milliseconds a second a build may take: one that 
 local STEP = 20             -- rows read in one frame
 local TOLD = 20             -- different problems kept of one build
 
-local FEATURES = { panel = true, feed = true, guide = true, marks = true, actions = true, notices = true, pick = true, workspace = true, select = true }
+local FEATURES = { panel = true, feed = true, guide = true, marks = true, actions = true, notices = true, pick = true, workspace = true, select = true, fold = true }
 local v1 = { version = 3 } -- no v1.experimental: there is nothing on trial
 
 ---------------------------------------------------------------------------
@@ -310,7 +310,8 @@ end
 local ROW = Shape("key!", Key, "what!", AnyValue, "count", Finite, "value", AnyValue, "note", Note, "progress", Progress,
   "tone", Tone, "done", Yes, "place", Place, "group", Label)
 local TYPES = {
-  heading = Shape("text!", Label),
+  -- fold: a click on it folds the blocks down to the next heading, in the app alone, which knows it by its key.
+  heading = Shape("text!", Label, "key", Key, "fold", Yes),
   text = Shape("text!", Said(TEXT, true), "tone", Tone),
   stats = Shape("items!", Tables("items", ITEMS, Shape("label!", Label, "value!", AnyValue, "note", Label, "tone", Tone))),
   progress = Shape("what!", AnyValue, "progress!", Progress, "note", Note, "tone", Tone),
@@ -560,6 +561,10 @@ local function ReadBlocks(blocks, canAct)
           end
           held.items = items
         end
+      end
+      if held and held.fold and not held.key then
+        Say(c, "a heading that folds needs a key, fold left out")
+        held.fold = nil
       end
       if held and held.key and keys[held.key] then
         Say(c, 'the key "' .. held.key .. '" is there twice')

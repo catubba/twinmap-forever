@@ -350,6 +350,18 @@ test('buttons for a row that cannot be are left out and said: no such list, a bo
   for (const said of [/buttons for a row of "plain", left out: no list or table has that key and select/, /row is not right/, /pick is not for the buttons of a row/, /the box "d" is left out/]) assert.match(report, said);
 });
 
+test('a heading that folds goes with its key; without one it stays a heading, and it is said', async () => {
+  const addon = await load(`p = me:Panel("farm", { title = "Farm", build = function() return {
+    { type = "heading", key = "now", text = "Now", fold = true }, { type = "text", text = "One" }, { type = "heading", text = "Past", fold = true },
+  } end })`);
+  addon.lua('(...).receivers.ext({ open = { ["A:farm"] = 1 } })');
+  addon.run(8);
+  const { shownOf } = await ext;
+  assert.deepEqual(shownOf(addon.app.look().held['A:farm']).blocks, [{ type: 'heading', key: 'now', text: 'Now', fold: true }, { type: 'text', text: 'One' }, { type: 'heading', text: 'Past' }]);
+  assert.match(addon.report(), /a heading that folds needs a key/);
+  assert.equal(addon.lua('return tostring(api.Has("fold"))'), 'true');
+});
+
 test('a panel with buttons clicked over and over, and notices changing: the position is no later than with none', async () => {
   const late = (addon, every) => {
     addon.lua(`local ns = ...; local tick = ns.Lane.Tick; ns.Lane.Tick = function(...) ${every} return tick(...) end`);
