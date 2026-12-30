@@ -79,6 +79,13 @@ export default {
     hint: 'Con «Seguir» activado, cuando mueves el mapa y luego dejas de tocarlo. Con «Seguir» desactivado, el mapa se queda donde lo pongas.',
   },
 
+  roads: {
+    label: 'Recorridos a pie',
+    balanced: 'Equilibrados',
+    prefer: 'Preferir caminos',
+    hint: 'Con «Preferir caminos» siguen más los caminos, aunque sean un poco más largos. Las distancias a pie también lo toman en cuenta.',
+  },
+
   arrow: {
     title: 'Flecha',
     colour: 'Color',

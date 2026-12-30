@@ -222,6 +222,13 @@
         <label class="choice">{t('settings.again.label')} <select class="field size" value={again.after} onchange={(e) => setAgain(Number(e.currentTarget.value) as Return)}>{#each RETURNS as s (s)}<option value={s}>{t(`settings.again.after${s}`)}</option>{/each}</select></label>
         <p class="hint">{t('settings.again.hint')}</p>
       </div>
+      <!-- How much the ways on foot keep to the roads: found by the computer, for a phone too, and chosen there. -->
+      {#if inApp}
+        <div class="setting">
+          <label class="choice">{t('settings.roads.label')} <select class="field size" value={setup.roads ? 'prefer' : 'balanced'} onchange={(e) => window.twinmap.setRoads(e.currentTarget.value === 'prefer')}><option value="balanced">{t('settings.roads.balanced')}</option><option value="prefer">{t('settings.roads.prefer')}</option></select></label>
+          <p class="hint">{t('settings.roads.hint')}</p>
+        </div>
+      {/if}
       <!-- The character's arrow, on the 2D map and on the 3D view: any colour, and a size of the one first drawn. -->
       <div class="setting">
         <h3 class="sub">{t('settings.arrow.title')}</h3>

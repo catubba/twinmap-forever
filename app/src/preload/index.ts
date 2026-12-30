@@ -159,6 +159,7 @@ contextBridge.exposeInMainWorld('twinmap', {
   setShareAuction: (on: boolean): Promise<void> => ipcRenderer.invoke('set-share-auction', on),
   setFar: (on: boolean): Promise<void> => ipcRenderer.invoke('set-far', on),
   setUpdates: (on: boolean): Promise<void> => ipcRenderer.invoke('set-updates', on),
+  setRoads: (on: boolean): Promise<void> => ipcRenderer.invoke('set-roads', on),
   // The Pause button: stops reading the game and asks the addon to stop drawing its strip, until Resume.
   setPause: (on: boolean): Promise<void> => ipcRenderer.invoke('set-pause', on),
   // NPCs, quests and items whose name answers what was typed.

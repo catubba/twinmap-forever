@@ -375,6 +375,7 @@ window.twinmap = {
   setParticipate: nothing,
   setShareAuction: nothing,
   setUpdates: nothing,
+  setRoads: nothing,
   setPause: nothing,
   // The place inside dungeons from the flight masters (Settings, Game and addons): a choice kept here, with no game to read.
   setFar: (on: boolean) => {
