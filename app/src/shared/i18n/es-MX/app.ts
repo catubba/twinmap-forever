@@ -144,6 +144,15 @@ export default {
     noGame: 'Tus compañeros aparecen aquí en cuanto el juego esté conectado.',
   },
 
+  friends: {
+    title: 'Amigos',
+    away: 'Ausente',
+    busy: 'Ocupado',
+    none: 'Ningún amigo conectado',
+    noneLine: 'Los amigos del juego y de Battle.net aparecen aquí mientras juegan Forever.',
+    asking: 'Tus amigos aparecen aquí en cuanto el juego esté conectado y no estés en combate.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'De tus addons',

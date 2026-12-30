@@ -29,6 +29,7 @@ Portrait.lua
 Questie.lua
 Quests.lua
 Group.lua
+Friends.lua
 Bosses.lua
 Death.lua
 Runs.lua

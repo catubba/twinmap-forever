@@ -142,6 +142,15 @@ export default {
     noGame: 'Vos compagnons s’affichent ici dès que le jeu est connecté.',
   },
 
+  friends: {
+    title: 'Amis',
+    away: 'Absent',
+    busy: 'Occupé',
+    none: 'Aucun ami en ligne',
+    noneLine: 'Vos amis du jeu et de Battle.net s’affichent ici quand ils jouent à Forever.',
+    asking: 'Vos amis s’affichent ici dès que le jeu est connecté et que vous êtes hors combat.',
+  },
+
   ext: {
     tab: 'Addons',
     fromAddons: 'De vos addons',

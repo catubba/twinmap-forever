@@ -148,6 +148,15 @@ export default {
     noGame: '게임이 연결되면 동료가 여기에 표시됩니다.',
   },
 
+  friends: {
+    title: '친구',
+    away: '자리 비움',
+    busy: '다른 용무 중',
+    none: '접속 중인 친구가 없습니다',
+    noneLine: '게임 친구와 Battle.net 친구가 Forever를 플레이하는 동안 여기에 표시됩니다.',
+    asking: '게임이 연결되고 전투 중이 아니면 친구가 여기에 표시됩니다.',
+  },
+
   ext: {
     tab: '애드온',
     fromAddons: '내 애드온',

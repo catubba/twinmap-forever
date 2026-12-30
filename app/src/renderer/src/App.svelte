@@ -38,6 +38,7 @@
   import Logo from './Logo.svelte'
   import Map from './Map.svelte'
   import { drop, gone, opened, screen } from './motion'
+  import Friends from './Friends.svelte'
   import Group from './Group.svelte'
   import Runs from './Runs.svelte'
   import Settings from './Settings.svelte'
@@ -840,6 +841,7 @@
     <div class="sec" use:section={panel}>{#if ext}<Stops id="ext" title={titleOf(panel)}>{@render other(extOf(panel)!, frame.ext.seen.includes(panel))}</Stops>{/if}</div>
   {/each}
   <div class="sec" use:section={'group'}><Stops id="group"><Group group={withMates(group, link?.state.sections.mates)} {pos} {live} ready={mapReady} onpick={(to) => (reach('map'), mapView?.goTo(to))} /></Stops></div>
+  <div class="sec" use:section={'friends'}><Stops id="friends"><Friends section={live ? link?.state.sections.friends : undefined} {live} /></Stops></div>
   <div class="sec" use:section={'runs'}><Stops id="runs"><Runs {sheets} {shown} {now} /></Stops></div>
   <div class="sec" use:section={'talents'}><Stops id="talents"><Talents {sheets} {shown} ready={mapReady} /></Stops></div>
   <div class="sec" use:section={'search'}><Stops id="search"><Auction {house} {china} shares={setup?.shareAuction} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></Stops></div>
