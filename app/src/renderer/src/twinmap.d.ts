@@ -22,6 +22,7 @@ declare global {
       onKept: (listener: (kept: import('../../shared/kept').Kept) => void) => void
       keep: (key: import('../../shared/kept').KeptKey, value: unknown) => Promise<void>
       onSheets: (listener: (sheets: import('../../shared/sheet').Sheets) => void) => void
+      onRests: (listener: (rests: import('../../shared/rested').Rests) => void) => void
       forgetSheet: (key: string) => Promise<void>
       onLooks: (listener: (looks: import('../../shared/player-look').KeptLooks) => void) => void
       askLook: (key: string, region: string) => Promise<import('../../shared/player-look').LookFailure | null>

@@ -11,6 +11,7 @@ import type { KeptLooks, LookFailure } from '../shared/player-look'
 import type { FeedbackSent, FeedbackWay } from '../shared/feedback'
 import type { Kept, KeptKey } from '../shared/kept'
 import type { PortraitsTold } from '../shared/portrait'
+import type { Rests } from '../shared/rested'
 import type { Sheets } from '../shared/sheet'
 import type { ItemSources, Tips } from '../shared/tips'
 import type { BossDrops } from '../shared/loot'
@@ -51,6 +52,10 @@ contextBridge.exposeInMainWorld('twinmap', {
     ipcRenderer.on('sheets', (_event, sheets: Sheets) => listener(sheets))
   },
   // Takes a character off the list.
+  // The rested experience of each, for the picker: told at load and at every change.
+  onRests: (listener: (rests: Rests) => void) => {
+    ipcRenderer.on('rests', (_event, rests: Rests) => listener(rests))
+  },
   forgetSheet: (key: string): Promise<void> => ipcRenderer.invoke('forget-sheet', key),
   // The looks of the characters as Blizzard gave them: told as they change; one asked for, once the player said yes, which
   // gives back what went wrong, or null; one thrown away.
