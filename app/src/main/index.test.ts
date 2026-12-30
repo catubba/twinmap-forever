@@ -191,6 +191,15 @@ test('the game found after the app started: the ways on foot are found again wit
   expect(h.workers.tiles.map((w) => w.workerData.gameFolder)).toEqual([h.game])
 })
 
+test('roads preferred in Settings: the ways on foot are found again with it, once, and what was asked is answered', async () => {
+  await start()
+  const floors = ask('walk-track', { continent: 0, at: { x: 0.5, y: 0.5 } }) as Promise<unknown>
+  await ask('set-roads', true)
+  await ask('set-roads', true)
+  expect(h.workers.walks.map((w) => [(w.workerData as { roads?: boolean }).roads, w.terminated])).toEqual([[false, true], [true, false]])
+  expect(await settled(floors)).toBeNull()
+})
+
 test('workers stopped for another game folder: what was asked of them is answered all the same (M20)', async () => {
   await start()
   const tilesFolder = join(h.dir, 'tiles')

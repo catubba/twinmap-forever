@@ -188,8 +188,9 @@
     if (to === 'layers') void tick().then(() => mapView?.openLayers())
   }
   window.twinmap.onSetup((told) => {
-    // Another language chosen (here or on the computer): the page loads again, every text in it.
-    if (told.lang && told.lang !== langNow()) {
+    // Another language chosen (here or on the computer): the page loads again, every text in it. So it does when the ways
+    // on foot take to the roads or leave them: every line and distance is asked again.
+    if ((told.lang && told.lang !== langNow()) || (setup && !!told.roads !== !!setup.roads)) {
       sessionStorage.setItem('view', onSetup ? 'setup' : onSettings ? 'settings' : '')
       location.reload()
       return

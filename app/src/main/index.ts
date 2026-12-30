@@ -246,8 +246,8 @@ function startQuests(
 }
 
 // The ways on foot: found on a thread of its own, each asking answered under its number.
-function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promise<WalkPath>; far: (ask: FarAsk) => Promise<Far>; track: (ask: TrackAsk) => Promise<Floors>; plan: (work: PlanWork) => Promise<PlanLeg[] | null>; stop: () => void } {
-  const worker = startWalkWorker({ workerData: { gameFolder, shipped: navFolder() } })
+function startWalks(gameFolder: string | null, roads: boolean): { find: (ask: WalkAsk) => Promise<WalkPath>; far: (ask: FarAsk) => Promise<Far>; track: (ask: TrackAsk) => Promise<Floors>; plan: (work: PlanWork) => Promise<PlanLeg[] | null>; stop: () => void } {
+  const worker = startWalkWorker({ workerData: { gameFolder, shipped: navFolder(), roads } })
   const asked = numbered<(path: WalkPath | Far | Floors | PlanLeg[]) => void>()
   worker.on('message', (told: { id: number; path: WalkPath | Far | Floors | PlanLeg[] }) => asked.take(told.id)?.(told.path))
   // The thread gone: no line on the map, distances as the crow flies; the rest of the app goes on.
@@ -585,7 +585,7 @@ function createWindow(): void {
     process.env.TWINMAP_SAMPLES?.replace(/sample$/, 'errors'),
   )
   if (lastRun) fault(lastRun) // here, where the reports have begun
-  let walks = startWalks(gameFolder)
+  let walks = startWalks(gameFolder, settings.roads === true)
   // Another game folder, picked or found after the start: what reads the game's files starts again on it.
   // When the game last wrote its build or its keys, as what reads its files last started on them (keys.ts).
   let gameReadAt = gameFolder ? gameWrittenAt(gameFolder) : 0
@@ -602,7 +602,7 @@ function createWindow(): void {
     tiles = startTiles(gameFolder)
     readQuestie()
     walks.stop()
-    walks = startWalks(gameFolder)
+    walks = startWalks(gameFolder, settings.roads === true)
   }
   // A file of the map, for the window and for a phone on the home network alike.
   // The pictures of the characters (shared/portrait.ts): a PNG each beside the settings, named by the letters of the character's name.
@@ -858,6 +858,15 @@ function createWindow(): void {
     } catch {
       // the way to the game is not there: it is told at the next start
     }
+  })
+  // How much the ways on foot keep to the roads: the thread that finds them starts again, and every page then loads again (App.svelte).
+  ipcMain.handle('set-roads', (_event, on: unknown) => {
+    if ((settings.roads === true) === (on === true)) return
+    settings.roads = on === true
+    writeSettings(settingsFile, settings)
+    walks.stop()
+    walks = startWalks(gameFolder, settings.roads)
+    setup = lookSetup()
   })
   // The look for a newer version (update.ts reads the file at each look): off from the next look, on from the next start.
   ipcMain.handle('set-updates', (_event, on: unknown) => {
@@ -1670,6 +1679,7 @@ function createWindow(): void {
     ipcMain.removeHandler('set-share-auction')
     ipcMain.removeHandler('set-far')
     ipcMain.removeHandler('set-updates')
+    ipcMain.removeHandler('set-roads')
     ipcMain.removeHandler('save-portrait')
     ipcMain.removeHandler('ask-look')
     ipcMain.removeHandler('forget-look')

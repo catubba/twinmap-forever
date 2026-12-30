@@ -79,6 +79,13 @@ export default {
     hint: 'Quand « Suivre » est activé et que vous déplacez la carte, puis n’y touchez plus. Quand « Suivre » est désactivé, la carte reste où vous l’avez mise.',
   },
 
+  roads: {
+    label: 'Chemins à pied',
+    balanced: 'Équilibrés',
+    prefer: 'Préférer les routes',
+    hint: 'Avec « Préférer les routes », ils suivent davantage les routes, même s’ils sont un peu plus longs. Les distances à pied en tiennent compte aussi.',
+  },
+
   arrow: {
     title: 'Flèche',
     colour: 'Couleur',
