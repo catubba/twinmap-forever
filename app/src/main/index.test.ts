@@ -258,7 +258,7 @@ test('the panels of other addons in sight are asked of the game, once it has hea
   await until(() => h.sent.some((s) => 'sync' in s))
   expect(h.sent.find((s) => 'sync' in s)).toMatchObject({ ext: false })
   await vi.advanceTimersByTimeAsync(1000)
-  expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 } } }])
+  expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 }, row: true } }])
 })
 
 test('a font held by another program as the app starts: the start send goes at a later look, and the panels are asked for', async () => {
@@ -274,7 +274,7 @@ test('a font held by another program as the app starts: the start send goes at a
   h.held = false
   await vi.advanceTimersByTimeAsync(5000)
   expect(h.sent.filter((s) => 'sync' in s)).toHaveLength(1)
-  expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 } } }])
+  expect(h.sent.filter((s) => s.ext)).toEqual([{ ext: { open: { 'MyFarm:session': 1 }, row: true } }])
 })
 
 test('an addon that has taken no send is heard too, with no id; one from before the fonts carried everything is not', async () => {
