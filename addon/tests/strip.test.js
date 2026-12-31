@@ -184,7 +184,7 @@ test('when the window changes size the strip follows at once: new width, new pix
   assert.equal(addon.lua('return 768 / TwinmapForeverStrip.scale'), '720.0');
 });
 
-test('on a Mac the strip goes three pixels in from its edge, past the line macOS draws over the first; elsewhere one', () => {
+test('on a Mac the strip goes two pixels in from its edge, past the line macOS draws over the first; elsewhere one', () => {
   const sizes = (addon) => addon.lua('return TwinmapForeverStrip.w .. "x" .. TwinmapForeverStrip.h .. " " .. CELL_W .. "x" .. CELL_H');
   // Notes the size of the strip and of the last cell sized.
   const enter = (mac, side) => {
@@ -205,12 +205,12 @@ test('on a Mac the strip goes three pixels in from its edge, past the line macOS
     return addon;
   };
   assert.equal(sizes(enter(false, 'TOP')), '1920x1 1x1');
-  assert.equal(sizes(enter(true, 'TOP')), '1920x3 1x3');
+  assert.equal(sizes(enter(true, 'TOP')), '1920x2 1x2');
   const moved = enter(true, 'LEFT');
-  assert.equal(sizes(moved), '3x1080 3x1');
+  assert.equal(sizes(moved), '2x1080 2x1');
   moved.lua('local ns = ...; ns.db.position = "BOTTOM"');
   moved.run(10);
-  assert.equal(sizes(moved), '1920x3 1x3', 'the cells turn with the strip');
+  assert.equal(sizes(moved), '1920x2 1x2', 'the cells turn with the strip');
 });
 
 test('a strip with one wrong cell is refused', () => {

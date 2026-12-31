@@ -16,9 +16,10 @@ local _, ns = ...
 -- Tuning knobs.
 local CELL = 1        -- physical pixels per cell
 -- How many pixels the strip goes in from the edge. On a Mac, with the game in a window, macOS draws a black line over the first
--- row of the game, under the title bar: there the strip is thick enough to show past it. The app looks for it row by row there,
--- but along the top only: at the other edges it reads the outermost line, which macOS covers too.
-local THICK = ns.Try(IsMacClient) and 3 or 1
+-- row of the game, under the title bar; and full screen at a size under the screen's own it blends each row of the game with the
+-- next. Of two rows one always shows whole. The app looks for them row by
+-- row along the top only: at the other edges it reads the outermost line, which macOS covers too.
+local THICK = ns.Try(IsMacClient) and 2 or 1
 local RESERVED = 40   -- bytes of a block that are not section data: header, checksum, record
 local REFRESH = 30    -- resend an unchanged section this often: nothing acks and a block can be missed. An app opened after the game asks for everything itself (Inbox.lua)
 local START_DELAY = 5 -- seconds after entering the world
