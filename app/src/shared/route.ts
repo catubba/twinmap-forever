@@ -29,6 +29,10 @@ export interface Route {
   again?: true
   /** The addon that set this route, by its folder name. Missing: the player made it. */
   owner?: string
+  /** An addon replaced a route the player had sent: the app's own window is to send this one to the game. */
+  resend?: true
+  /** An addon cleared a route the player had sent. For a moment the same addon's next route replaces it in the game. */
+  cleared?: { owner: string; at: number }
 }
 
 export const MAX_STOPS = 30
@@ -57,7 +61,10 @@ export function routeFrom(saved: string | null): Route {
     const next = number(read.next) ? Math.max(0, Math.min(Math.floor(read.next), stops.length - +loop)) : 0
     const sent = read.sent === true && number(read.t)
     const owner = typeof read.owner === 'string' && /^[^:/\\<>"|?*]{1,80}$/.test(read.owner) ? read.owner : undefined
-    return stops.length ? { stops, next, sent, ...(sent ? { t: read.t } : {}), ...(loop && { loop }), ...(loop && !sent && read.again === true && { again: true }), ...(owner && !loop && { owner }) } : noRoute()
+    const cleared = read.cleared
+    if (!stops.length && cleared && typeof cleared === 'object' && typeof cleared.owner === 'string' && number(cleared.at))
+      return { stops: [], next: 0, sent: false, cleared: { owner: cleared.owner, at: cleared.at } }
+    return stops.length ? { stops, next, sent, ...(sent ? { t: read.t } : {}), ...(loop && { loop }), ...(loop && !sent && read.again === true && { again: true }), ...(owner && !loop && { owner }), ...(owner && !loop && !sent && read.resend === true && { resend: true as const }) } : noRoute()
   } catch {
     return noRoute()
   }
