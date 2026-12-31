@@ -173,3 +173,14 @@ export function keepShown(sameGoal: boolean, stale: boolean, modesDiffer: boolea
   if (!sameGoal || stale || !modesDiffer) return false
   return left - seconds < Math.min(saves, part * left)
 }
+
+/**
+ * No plan, or a plan that could not be worked out, asked for `key`: what is shown is taken away when it leads to another
+ * goal, or when the character has left it. With nothing shown, the game is still told once that there is no journey.
+ */
+export function dropShownOnFailure(shownKey: string | null, key: string, stale: boolean): boolean {
+  return shownKey !== key || stale
+}
+
+/** The character has just landed from a flight master's flight: the journey is planned again from the ground, even if it stands still. */
+export const landedFromTaxi = (wasTaxi: boolean, taxi: boolean): boolean => wasTaxi && !taxi

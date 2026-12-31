@@ -62,7 +62,7 @@
   import type { GuideMark, GuidePlace, GuideTarget } from '../../shared/guide'
   import { legsOn, type Journey, type WayLeg } from '../../shared/journey'
   import { journeyOf, type PlanAsk, type PlanLeg } from '../../shared/plan'
-  import { holdOnTaxi, keepShown, linesOfPlan, planStale, type LegLine } from '../../shared/single-route'
+  import { dropShownOnFailure, holdOnTaxi, keepShown, landedFromTaxi, linesOfPlan, planStale, type LegLine } from '../../shared/single-route'
   import { ahead as restOf } from '../../shared/walk'
   import { TRAINER_KINDS, trainsFor } from '../../shared/trainers'
   import { className } from '../../shared/characters'
@@ -2526,7 +2526,7 @@
     void planTick
     const goal = planGoal, here = me, key = goalKey(goal)
     if (!goal || !here) {
-      if (!goal) (shownPlan = null), (planned = null), sendTrip(null)
+      if (!goal) (shownPlan = null), (planned = null), (plannedKey = ''), sendTrip(null)
       return
     }
     if (planning || (plannedKey === key && Date.now() - plannedAt < PLAN_EVERY)) return
@@ -2559,7 +2559,7 @@
         return
       }
       const stale = shownStale()
-      if (!legs) return void ((shownPlan?.key !== key || stale) && ((shownPlan = null), (planned = null), sendTrip(null)))
+      if (!legs) return void (dropShownOnFailure(shownPlan?.key ?? null, key, stale) && ((shownPlan = null), (planned = null), sendTrip(null)))
       const seconds = legs.reduce((sum, leg) => sum + leg.seconds, 0), modes = legs.map((leg) => `${leg.mode} ${leg.name}`).join()
       const left = shownPlan?.key === key ? shownPlan.seconds - (Date.now() - shownPlan.at) / 1000 : Infinity
       if (keepShown(shownPlan?.key === key, stale, shownPlan?.modes !== modes, left, seconds, SAVES, SAVES_PART)) return
@@ -2570,9 +2570,18 @@
       // The plan could not be worked out: try again later, and do not keep a journey the character has left.
       planning = false
       planTick++
+      if (key !== goalKey(untrack(() => planGoal))) return // asked for a goal that is gone
       if (holdOnTaxi(planned !== null, shownPlan?.key === key, untrack(() => pos?.taxi) === true, askedOnTaxi)) return
-      if (shownStale()) (shownPlan = null), (planned = null), sendTrip(null)
+      if (dropShownOnFailure(shownPlan?.key ?? null, key, shownStale())) (shownPlan = null), (planned = null), sendTrip(null)
     })
+  })
+  // Landed from a flight master's flight: a plan answered in the air was kept, and standing still nothing asks again.
+  // So the journey is planned again from the ground now, even when the character does not move.
+  let wasTaxi = false
+  $effect(() => {
+    const taxi = pos?.taxi === true
+    if (landedFromTaxi(wasTaxi, taxi)) (plannedAt = 0), planTick++
+    wasTaxi = taxi
   })
   const guide = $derived(journey ?? planned)
 
