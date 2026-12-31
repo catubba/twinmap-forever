@@ -86,6 +86,9 @@ declare global {
       sendUnfollow: () => Promise<{ seq: number } | { error: string }>
       sendRoute: (route: RouteNews | false) => Promise<{ seq: number } | { error: string }>
       sendTrip: (legs: import('../../shared/plan').PlanLeg[] | false) => Promise<void>
+      // The player sent the route, or a point, to the game: every screen is told to plan afresh.
+      refreshRoutes?: (sent: import('../../shared/refresh-route').RefreshNotice) => Promise<void>
+      onRefresh?: (listener: (sent: import('../../shared/refresh-route').RefreshNotice) => void) => void
       sendStep: (step: { t: number; at: number }) => Promise<{ seq: number } | { error: string }>
       sendGuide: (ask: import('../../shared/guide').GuideAsk) => Promise<{ seq: number } | { error: string }>
     }
