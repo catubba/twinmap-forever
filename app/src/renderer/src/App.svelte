@@ -11,7 +11,7 @@
   import { tilesHelp, tilesLine, type TilesStatus } from '../../shared/tiles-status'
   import { onMount, tick, untrack } from 'svelte'
   import { fade, fly } from 'svelte/transition'
-  import type { LogQuest, QuestPin } from '../../shared/quests'
+  import { pinsOfGame, type GameArea, type LogQuest, type QuestPin } from '../../shared/quests'
   import type { FixedPin } from '../../shared/services'
   import { addStop, advance, followed, gameRouteFrom, moveStop, noRoute, removeStop, routeFrom, type Route } from '../../shared/route'
   import { addonRoutesFrom, askedFrom, hearAddons } from '../../shared/addon-route'
@@ -64,6 +64,7 @@
   import type { PortraitsTold } from '../../shared/portrait'
   import { libraryOf } from '../../shared/library'
   import { exploredOf, type Sheets } from '../../shared/sheet'
+  import { objectives } from './packs.svelte'
   import { characterOf } from '../../shared/character'
   import { goingOf } from '../../shared/player-moves'
   import { around, langNow, num, t } from '../../shared/i18n'
@@ -100,8 +101,10 @@
   let readoutWidth = $state(0)
   // The quests of the log, with a pin or without.
   let log = $state.raw<LogQuest[]>([])
+  let gameAreas = $state.raw<GameArea[]>([]) // where the game's own map puts the quests
   window.twinmap.onQuests((status) => {
     quests = status.pins
+    gameAreas = status.areas ?? []
     if (status.log || status.questie === null) log = status.log ?? [] // QuestieDB gone: its quests go too
     if (status.fixed) fixed = status.fixed
   })
@@ -113,6 +116,8 @@
   }
   // The maps of the game: an addon's stops come as a map and a percent of it, and need these to be placed.
   let maps = $state.raw<GameMap[]>([])
+  // The objectives of the list lie where the map draws them: with the game's areas, at the game's own places.
+  const listQuests = $derived(objectives.look === 'game' ? pinsOfGame(quests, gameAreas, maps) : quests)
   $effect(() => {
     if (!mapReady || maps.length) return
     void fetch(`${TILES}/maps.json`)
@@ -730,7 +735,7 @@
 <div class="stash" inert bind:this={stashBox}>
   <div class="mapbox" style:--readout="{readoutWidth}px" use:section={'map'}>
     {#if mapReady}
-      <Stops id="map"><Map {character} explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} {library} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={minutesFrom(link?.state.sections.time)} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {log} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onloop={(stops) => setRoute({ stops, next: 0, sent: false, loop: true })} onunroute={unstop} onnpc={(pin) => (npc = pin)} onboss={(b) => (boss = b)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
+      <Stops id="map"><Map {character} explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} {library} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={minutesFrom(link?.state.sections.time)} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {log} {gameAreas} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onloop={(stops) => setRoute({ stops, next: 0, sent: false, loop: true })} onunroute={unstop} onnpc={(pin) => (npc = pin)} onboss={(b) => (boss = b)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
     {:else if tiles}
       <div class="making" class:failed={tiles.state === 'failed' || tiles.state === 'no-game'}>
         <p>{tilesLine(tiles)}</p>
@@ -803,7 +808,7 @@
     </div></div>
     <Now
       {pos}
-      {quests}
+      quests={listQuests}
     {log}
       noQuestieDb={!!setup?.gameFolder && !setup.questie}
       {fixed}

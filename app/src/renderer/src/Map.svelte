@@ -39,7 +39,7 @@
   import { addFix, BEHIND, paceAt, PERIOD, TURN, turnAt, whereAt, type Fix, type Turn } from '../../shared/glide'
   import { boxOf, buildingsAt, killedIn, MIDDLE_YARDS, nameOfBoss, partAt, partsOf, piecesIn, RARE_BOSSES, roomPixels, ofDungeon, levelShown, openAir, roomsShown, wayShown, yardsInside, type Box, type InteriorMap, type Interiors, type Piece, type UnderRoom, type Yards } from '../../shared/inside'
   import type { Continent, GameMap } from '../../shared/maps'
-  import { objectiveAreas, objectiveGroups, questXp, xpDrop, type LogQuest, type QuestPin, type QuestReward } from '../../shared/quests'
+  import { objectiveAreas, objectiveGroups, questXp, xpDrop, type GameArea, type LogQuest, type ObjectiveArea, type QuestPin, type QuestReward } from '../../shared/quests'
   import type { Wowhead } from '../../shared/wowhead'
   import { openWowhead } from './wowhead.svelte'
   import { visitor } from './own-character.svelte'
@@ -84,7 +84,7 @@
   // explored: the pieces of each zone's map the character shown has explored (shared/sheet.ts), none to show all explored.
   // character: the model of the one in game (characterOf, shared/character.ts), null when how it looks is not known.
   // library: which library books the character shown has, and which it has handed in (shared/library.ts).
-  let { character = null, explored, library, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], log = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onloop, onunroute, onnpc, onboss, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { character?: string | null; explored?: Record<string, string[]>; library?: Library; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; log?: LogQuest[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onloop?: (stops: Stop[]) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onboss?: (boss: Boss | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
+  let { character = null, explored, library, flights, bind, stone, fast = false, shortestPath = false, planned = $bindable(null), pos, group = [], at: readAt, insideReady, quests = [], log = [], gameAreas = [], fixed = [], side, live = false, inbox = null, removed = [], set = [], gameFollows = null, journey = null, route = noRoute(), guidePlaces = [], guideTarget = null, marked = [], onroute, onloop, onunroute, onnpc, onboss, onsettings, kills, battleground, death = null, parchment, gameTime = null, gameTimeAt, skills, who = '', cls, xpLevel, level, back = $bindable(null), looking = $bindable(null), noted = false, ext = null, onmarks }: { character?: string | null; explored?: Record<string, string[]>; library?: Library; flights?: number[]; bind?: string; stone?: number; fast?: boolean; shortestPath?: boolean; planned?: Journey | null; noted?: boolean; parchment?: Record<string, number[]>; gameTime?: number | null; gameTimeAt?: number; kills?: unknown; battleground?: unknown; skills?: unknown; who?: string; cls?: string; xpLevel?: number | null; level?: number; death?: Death | null; back?: (DeathPlace & { name: string; door: boolean }) | null; looking?: { zone: string; where: string } | null; journey?: Journey | null; guidePlaces?: GuideMark[]; guideTarget?: (GuideTarget & { source: string }) | null; pos: Position | undefined; at: number | undefined; insideReady: boolean; quests?: QuestPin[]; log?: LogQuest[]; gameAreas?: GameArea[]; fixed?: FixedPin[]; side?: string; live?: boolean; inbox?: Inbox | null; removed?: string[]; set?: GameMark[]; gameFollows?: Pin | null; route?: Route; marked?: number[]; onroute?: (stop: Stop) => void; onloop?: (stops: Stop[]) => void; onunroute?: (index: number) => void; onnpc?: (pin: FixedPin | null) => void; onboss?: (boss: Boss | null) => void; onsettings?: (category: string) => void; group?: Companion[]; ext?: ExtTold | null; onmarks?: (ids: string[], maps: number[]) => void } = $props()
 
   const TOP_ZOOM = 7 // the detail of the game itself: the picture of a block is four tiles
   const PARCHMENT_ZOOM = 5 // the detail of the game's map (main/parchment.ts): about 4 yards a pixel
@@ -1851,10 +1851,23 @@
   const QUEST_PINS = { available: ['quest', 'available', 500], turnin: ['turnin', 'turnin', 1000], objective: ['objective', 'objectives', 0] } as const
   const DIM = 0.25 // the opacity of a pin that is not of the quest in front
   // The objectives' areas, when they are drawn as areas: traced again only when the quests or the continent change.
-  const areas = $derived.by(() => {
-    if (objectives.look !== 'areas') return []
-    const zones = zonesByArea(maps, continent)
-    return objectiveAreas(quests.flatMap((p) => (p.type === 'objective' && zones.get(p.area)?.rect ? [{ p, ...unitsOfPlace(zones.get(p.area)!.rect!, p.x, p.y) }] : [])), AREA_REACH, AREA_CELL)
+  // As the game's own: what the addon tells of the game's map, a quest of a place alone as a round area there; the quests it does not tell (another continent, an older addon) round Questie's places, as Areas has them.
+  const told = $derived(objectives.look === 'game' ? gameAreas.flatMap((a) => {
+    const zone = maps.find((m) => m.id === a.map)
+    return zone?.rect ? [{ ...a, zone, rect: zone.rect }] : []
+  }) : [])
+  /** The pin of a quest the game marks with a place alone, with what it gives where another pin of it has that, and how far it is. */
+  const spotPin = (a: GameArea & { zone: GameMap }): QuestPin => {
+    const like = quests.find((p) => p.type === 'objective' && p.quests.includes(a.quest)), far = like?.objectives?.[a.quest]
+    return { type: 'objective', area: a.zone.area, x: a.x, y: a.y, name: a.quest, quests: [a.quest], ...(like?.rewards && { rewards: like.rewards }), ...(far && { objectives: { [a.quest]: far } }) }
+  }
+  const areas = $derived.by((): ObjectiveArea[] => {
+    if (objectives.look === 'icons') return []
+    const zones = zonesByArea(maps, continent), own = new Set(told.map((a) => a.quest))
+    const game = told.filter((a) => a.rings.length && a.zone.continent === continent).map((a) => ({ quest: a.quest, rings: a.rings.map((ring) => ring.map((p) => unitsOfPlace(a.rect, p.x, p.y))) }))
+    const left = quests.flatMap((p) => (p.type === 'objective' && p.quests.some((q) => !own.has(q)) ? [{ ...p, quests: p.quests.filter((q) => !own.has(q)) }] : []))
+    const spots = told.filter((a) => !a.rings.length && a.zone.continent === continent).map((a) => ({ p: spotPin(a), ...unitsOfPlace(a.rect, a.x, a.y) }))
+    return [...game, ...objectiveAreas(spots, AREA_REACH, AREA_CELL), ...objectiveAreas(left.flatMap((p) => (zones.get(p.area)?.rect ? [{ p, ...unitsOfPlace(zones.get(p.area)!.rect!, p.x, p.y) }] : [])), AREA_REACH, AREA_CELL)]
   })
   let front = $state<string | null>(null) // the quest picked, or pointed at, in the Now column: its pins in front of the rest
   $effect(() => {
@@ -1916,7 +1929,7 @@
     }
     // The objectives are many: those near each other that ask for the same thing are one pin, drawn by what they ask for,
     // with the number of quests it is for when more than one. A click on it goes nearer, where they part; on one alone, its label.
-    if (objectives.look === 'areas') {
+    if (objectives.look !== 'icons') {
       // Areas in the style of the game's map: the quest in front over the rest, which are dim. Its name on the area.
       for (const a of [...areas].sort((a, b) => Number(lit([a.quest])) - Number(lit([b.quest])))) {
         const on = lit([a.quest]) === 1, reward = rewardLine(placed.find((q) => q.p.rewards?.[a.quest])?.p.rewards?.[a.quest])
@@ -1927,9 +1940,11 @@
         // Each quest its own colour, in the order of the quests (no two alike up to eight). With a quest in front its area is drawn strong and the rest faint; with none, all alike, the rim thin where they overlap.
         const strong = on && front !== null
         const colour = COLOURS.areas[areas.indexOf(a) % COLOURS.areas.length]!
-        L.polygon(a.rings.map((ring) => ring.map((p) => at(p))), { color: colour, weight: strong ? 2.5 : 1, opacity: strong ? 0.95 : on ? 0.8 : 0.15, fillColor: colour, fillOpacity: strong ? 0.4 : on ? 0.2 : 0.06 })
+        const spot = told.find((g) => g.quest === a.quest && !g.rings.length && g.zone.continent === continent)
+        const drawn = L.polygon(a.rings.map((ring) => ring.map((p) => at(p))), { color: colour, weight: strong ? 2.5 : 1, opacity: strong ? 0.95 : on ? 0.8 : 0.15, fillColor: colour, fillOpacity: strong ? 0.4 : on ? 0.2 : 0.06, bubblingMouseEvents: !spot })
           .bindTooltip(tip, { sticky: true, direction: 'top', className: 'tip' })
           .addTo(questLayers.objectives)
+        if (spot) drawn.on('click', () => label(spotPin(spot), spot.zone)) // a place alone has the label of its pin
       }
       return
     }

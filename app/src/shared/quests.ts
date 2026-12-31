@@ -1,6 +1,7 @@
 // The quests on the map: the icons the addon tells of Questie, and the pins the app makes of them
 // with the names of the player's own QuestieDB.
 import { gathered } from './geo'
+import type { GameMap } from './maps'
 import type { FixedPin } from './services'
 import type { Wowhead } from './wowhead'
 
@@ -90,12 +91,12 @@ export function objectiveGroups<T extends { x: number; y: number; p: QuestPin }>
 
 type Spot = { x: number; y: number }
 /** Where a quest's objectives are, as the game's map draws an area: rings of points (an area may be in pieces, and have holes). */
-interface ObjectiveArea {
+export interface ObjectiveArea {
   quest: string
   rings: Spot[][]
 }
 /**
- * The objectives as areas (M21-F5); the game's own are the server's and never told to an addon. For each quest, all
+ * The objectives as areas (M21-F5); the game's own are drawn from what the addon traces (areasFrom). For each quest, all
  * the ground within reach of one of its places, traced on a grid of cells (marching squares): places near each other
  * make one area that follows them, a place alone a round one.
  */
@@ -209,6 +210,47 @@ export interface LogQuest {
   objectives?: QuestObjective[]
 }
 
+/** A quest where the game's own map puts it: its icon's place and the rings of its area, in percent of the map. No rings: a place alone. */
+export interface GameArea<Quest = string> {
+  quest: Quest
+  /** The game's map, by its id. */
+  map: number
+  x: number
+  y: number
+  rings: Spot[][]
+}
+
+/** The addon's section of the game's own areas, checked: { q: [[quest, map, x, y, [x, y, x, y...], ...]] }, places in hundredths of a percent. */
+export function areasFrom(section: unknown): GameArea<number>[] {
+  const rows = typeof section === 'object' && section ? (section as Record<string, unknown>).q : null
+  const place = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 10000
+  return (Array.isArray(rows) ? rows : []).flatMap((row: unknown): GameArea<number>[] => {
+    if (!Array.isArray(row)) return []
+    const [quest, map, x, y, ...told] = row as unknown[]
+    if (!Number.isInteger(quest) || !Number.isInteger(map) || !place(x) || !place(y)) return []
+    const rings = told.flatMap((flat): Spot[][] => {
+      if (!Array.isArray(flat) || flat.length < 6 || flat.length % 2 || !flat.every(place)) return []
+      return [Array.from({ length: flat.length / 2 }, (_, i) => ({ x: flat[2 * i]! / 100, y: flat[2 * i + 1]! / 100 }))]
+    })
+    return [{ quest: quest as number, map: map as number, x: x / 100, y: y / 100, rings }]
+  })
+}
+
+/** The pins with the objectives of each quest the game tells of at the game's own place, one a quest, in place of Questie's: for the list to lead where the map draws it. */
+export function pinsOfGame(pins: QuestPin[], areas: GameArea[], maps: GameMap[]): QuestPin[] {
+  const told = areas.flatMap((a) => {
+    const zone = maps.find((m) => m.id === a.map && m.level === 'zone' && m.rect && m.area)
+    return zone ? [{ ...a, area: zone.area }] : []
+  })
+  const own = new Set(told.map((a) => a.quest))
+  const left = pins.flatMap((p) => {
+    if (p.type !== 'objective') return [p]
+    const quests = p.quests.filter((q) => !own.has(q))
+    return quests.length === p.quests.length ? [p] : quests.length ? [{ ...p, quests }] : []
+  })
+  return [...left, ...told.map((a): QuestPin => ({ type: 'objective', area: a.area, x: a.x, y: a.y, name: a.quest, quests: [a.quest] }))]
+}
+
 /** What the main process tells the window: whether the player has Questie's data, the pins and the log. */
 export interface QuestsStatus {
   /** QuestieDB's version, or null when the player has none. */
@@ -216,6 +258,8 @@ export interface QuestsStatus {
   pins: QuestPin[]
   /** Every quest of the log, with or without a pin: told with the pins, once the game has spoken. */
   log?: LogQuest[]
+  /** Where the game's own map puts the quests still to do, by name: told with the pins, by an addon that traces them. */
+  areas?: GameArea[]
   /** Services, ore and herbs: told once, when the QuestieDB is opened, since they do not change. */
   fixed?: FixedPin[]
 }

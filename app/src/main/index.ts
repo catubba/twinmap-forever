@@ -19,7 +19,7 @@ import { ITEM_LINES_FILE } from '../shared/item-stats'
 import { AH_NAMES_FILE } from '../shared/ah'
 import { ITEMS_FILE, type ItemFacts } from '../shared/items'
 import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
-import { headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
+import { areasFrom, headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
 import { askable, tipsFrom, type ItemSources, type Tips } from '../shared/tips'
 import type { BossDrops } from '../shared/loot'
@@ -192,7 +192,7 @@ function numbered<E>(): { add: (waiting: E) => number; take: (id: number) => E |
 function startQuests(
   gameFolder: string | null,
   tell: (status: QuestsStatus) => void,
-): { show: (section: unknown, log?: unknown, objectives?: unknown) => void; search: (typed: string) => Promise<Found[]>; sources: (item: number) => Promise<ItemSources>; drops: (npc: number, items: number[]) => Promise<BossDrops>; placed: (asks: Ask[], maps: string | null) => Promise<boolean[]>; stop: () => void } {
+): { show: (section: unknown, log?: unknown, objectives?: unknown, areas?: unknown) => void; search: (typed: string) => Promise<Found[]>; sources: (item: number) => Promise<ItemSources>; drops: (npc: number, items: number[]) => Promise<BossDrops>; placed: (asks: Ask[], maps: string | null) => Promise<boolean[]>; stop: () => void } {
   const NONE: ItemSources = { sold: [], drops: [], found: [] }, NO_DROPS: BossDrops = { drops: [], many: [] }
   const ALL = (asks: Ask[]): Promise<boolean[]> => Promise.resolve(asks.map(() => true))
   if (!gameFolder) return { show: () => {}, search: () => Promise.resolve([]), sources: () => Promise.resolve(NONE), drops: () => Promise.resolve(NO_DROPS), placed: ALL, stop: () => {} }
@@ -224,13 +224,13 @@ function startQuests(
   })
   let last = ''
   return {
-    // log: the game's own log, which the addon sends where Questie is not running. objectives: how far each quest is.
-    show: (section, log, objectives) => {
-      const told = JSON.stringify([section ?? null, log ?? null, objectives ?? null])
+    // log: the game's own log, which the addon sends where Questie is not running. objectives: how far each quest is. areas: where the game's own map puts them.
+    show: (section, log, objectives, areas) => {
+      const told = JSON.stringify([section ?? null, log ?? null, objectives ?? null, areas ?? null])
       if (told === last) return
       last = told
       const own = section ? null : logFrom(log), progress = progressFrom(objectives), heads = own && headsFrom((log as { heads?: unknown }).heads)
-      post(own ? { log: own, progress, ...(heads && { heads }) } : { shown: shownFrom(section), progress })
+      post({ ...(own ? { log: own, ...(heads && { heads }) } : { shown: shownFrom(section) }), progress, areas: areasFrom(areas) })
     },
     search: (typed) => new Promise((answer) => post({ search: typed, id: asked.add(answer) })),
     sources: (item) => new Promise((answer) => post({ sources: item, id: askedSources.add(answer) })),
@@ -1571,9 +1571,9 @@ function createWindow(): void {
         }
       }
     }
-    if ([quests, sections.questie, sections.quests, sections.objectives].some((x, i) => x !== questsSeen[i])) {
-      questsSeen = [quests, sections.questie, sections.quests, sections.objectives]
-      quests.show(sections.questie, sections.quests, sections.objectives)
+    if ([quests, sections.questie, sections.quests, sections.objectives, sections.questareas].some((x, i) => x !== questsSeen[i])) {
+      questsSeen = [quests, sections.questie, sections.quests, sections.objectives, sections.questareas]
+      quests.show(sections.questie, sections.quests, sections.objectives, sections.questareas)
     }
     if (sections.kills !== killsSeen) bosses.kills((killsSeen = sections.kills), now)
     const char = sections.char as { name?: unknown } | undefined

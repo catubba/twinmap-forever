@@ -5,7 +5,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import type { GameMap } from '../shared/maps'
 import { join } from 'node:path'
-import type { GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, QuestObjective, QuestPin, QuestReward } from '../shared/quests'
+import type { GameArea, GameQuest, LogQuest, ObjectiveKind, QuestIcon, QuestieShown, QuestObjective, QuestPin, QuestReward } from '../shared/quests'
 import { wowheadOf } from '../shared/wowhead'
 import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
@@ -641,13 +641,22 @@ export function metWhereQuestieSays(db: Questie, id: number, place: number[], ma
   return nearest === Infinity || nearest <= near
 }
 
+/** A quest's name as QuestieDB has it. */
+const questName = (db: Questie, id: number): string => {
+  const name = db.get('Quest', id, QUEST.name)
+  return typeof name === 'string' && name ? name : t('app.found.questNumber', { id })
+}
+
+/** The areas of the game's own map, each quest by the name its pins have. */
+export const gameAreas = (db: Questie, told: GameArea<number>[]): GameArea[] => told.map((a) => ({ ...a, quest: questName(db, a.quest) }))
+
 /** The quests of the log, each by the name its pins carry. */
 export function questLog(db: Questie, shown: QuestieShown, progress: Record<number, QuestObjective[]> = {}): LogQuest[] {
   return shown.active.map((q) => {
-    const name = db.get('Quest', q.id, QUEST.name), zone = db.get('Quest', q.id, QUEST.zoneOrSort), head = shown.heads?.[q.id]
+    const zone = db.get('Quest', q.id, QUEST.zoneOrSort), head = shown.heads?.[q.id]
     const [level, xp] = db.xp.get(q.id) ?? []
     return {
-      name: typeof name === 'string' && name ? name : t('app.found.questNumber', { id: q.id }),
+      name: questName(db, q.id),
       done: q.done,
       ...(head && { head }),
       // Under 0 a class, a profession, a holiday: no zone to name it by.
