@@ -957,8 +957,10 @@ or a service has, its scale and the items it holds, from the creature_template
 and creature_equip_template tables of classic-db, and how high and which way it
 stands, from its creature table. And for the player's own character there
 (app/src/shared/player-moves.ts): which look a tauren druid has as a cat, a bear
-and a moonkin, from SpellAuras.cpp of mangos-classic. Only these facts are taken,
-no code.
+and a moonkin, from SpellAuras.cpp of mangos-classic. Also in the app, for the
+portraits of the bosses the game has no picture of (app/src/shared/boss-faces.ts):
+which look of the game each has, from the creature_template table of classic-db.
+Only these facts are taken, no code.
 ================================================================================
 
 The classic-db database is licensed under the GNU General Public License,
