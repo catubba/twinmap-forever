@@ -2620,9 +2620,10 @@
   // walk ends, again when that changes or the character leaves it, and shortened as the character
   // walks. Where Shortest Path tells where every leg starts and ends (ahead), every leg is drawn, a
   // flight or a boat in its own colour from end to end; otherwise only a journey that is all on foot
-  // has a line, to its goal.
+  // has a line, to its goal. PathLab tells its whole line, which is drawn as it is.
   const OFF_THE_WAY = 40 // yards
   const ahead = $derived(legsOn(guide, maps))
+  const asTold = $derived(!!guide && !guide.loading && guide.line !== undefined)
   const ASK_EVERY = 2000 // ms between two askings at least
   const journeyGoal = $derived.by(() => {
     if (!guide || guide.loading || !guide.goal) return null
@@ -2630,7 +2631,7 @@
     if (!on?.rect || on.continent === null) return null
     // As high as the last leg ends, when Shortest Path tells it: the goal is where that leg leads.
     const z = guide.legs.at(-1)?.heights?.[1] ?? undefined
-    return { continent: on.continent, at: { ...unitsOfPlace(on.rect, goal.x, goal.y), z }, name: guide.name, walked: guide.legs.every((leg) => leg.mode === 'walk') }
+    return { continent: on.continent, at: { ...unitsOfPlace(on.rect, goal.x, goal.y), z }, name: guide.name, walked: !asTold && guide.legs.every((leg) => leg.mode === 'walk') }
   })
   let walked = $state<{ key: string; continent: Continent; points: Point[] } | null>(null)
   let asking = false, askedAt = 0
@@ -2638,7 +2639,7 @@
     const goal = journeyGoal
     // Where the walk under way ends: where the first leg does when the legs are known and it is a walk, else at the goal of a journey all on foot.
     const first = ahead?.[0], end = first ? (first.mode === 'walk' ? first.points.at(-1)! : null) : goal?.walked ? goal : null
-    if (!goal || !end || !me || me.continent !== end.continent) return void (walked = null)
+    if (asTold || !goal || !end || !me || me.continent !== end.continent) return void (walked = null)
     const key = `${end.continent} ${end.at.x} ${end.at.y}`, from = me.units, to = end.at
     if (walked?.key === key && restOf(walked.points, from).off <= OFF_THE_WAY) return
     if (asking || Date.now() - askedAt < ASK_EVERY) return
@@ -2652,12 +2653,14 @@
       walked = { key, continent: end.continent, points: path?.points ?? [from, to] }
     })
   })
+  // The walk under way, as it is drawn: PathLab's own, or the one found here.
+  const underWay = $derived(!asTold ? walked : ahead?.[0]?.mode === 'walk' ? { continent: ahead[0].points[0]!.continent, points: ahead[0].points.map((p) => p.at) } : null)
   // The walks further on, between the ends of their legs: asked once each, and kept while the legs are the same.
   let laterWalks = $state<Record<string, Point[]>>({})
   const laterAsked = new Set<string>()
   const walkKey = (leg: WayLeg): string => `${leg.points[0]!.continent} ${leg.points[0]!.at.x} ${leg.points[0]!.at.y} ${leg.points.at(-1)!.at.x} ${leg.points.at(-1)!.at.y}`
   $effect(() => {
-    for (const leg of ahead?.slice(1) ?? []) {
+    for (const leg of asTold ? [] : (ahead?.slice(1) ?? [])) {
       const a = leg.points[0]!, b = leg.points.at(-1)!, key = walkKey(leg)
       if (leg.mode !== 'walk' || a.continent !== b.continent || leg.points.length > 2 || laterAsked.has(key)) continue
       laterAsked.add(key)
@@ -2695,12 +2698,11 @@
         }
       }
     })
-    if (!goal) return
-    if (walked && me && walked.continent === continent && me.continent === continent) {
-      const rest = restOf(walked.points, me.units).rest.map(at)
+    if (underWay && me && underWay.continent === continent && me.continent === continent) {
+      const rest = restOf(underWay.points, me.units).rest.map(at)
       for (const [color, weight, dashArray] of [[COLOURS.edge, 7.5, '9 13'], [COLOURS.journey, 4.5, '9 13']] as const) L.polyline(rest, { color, weight, dashArray, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(journeyLayer)
     }
-    if (goal.continent !== continent) return
+    if (goal?.continent !== continent) return
     L.circleMarker(at(goal.at), { radius: 7, color: COLOURS.edge, weight: 4, fill: false, interactive: false }).addTo(journeyLayer)
     L.circleMarker(at(goal.at), { radius: 7, color: COLOURS.journey, weight: 2, fillColor: COLOURS.journey, fillOpacity: 0.35 })
       .bindTooltip(Object.assign(document.createElement('span'), { textContent: t('map.pins.journey', { name: goal.name }) }), { direction: 'top', offset: [0, -8], className: 'tip' })

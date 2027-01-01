@@ -318,6 +318,7 @@ const STUB = `
       return 0, CreateVector2D((map - 1429) * 5000 + (0.5 - at.y) * 2000, (0.5 - at.x) * 2000)
     end,
     GetMapPosFromWorldPos = function(_, world, map)
+      map = map or GAME.map -- asked for no map, the game chooses the one the place is on
       return map, CreateVector2D(0.5 - world.y / 2000, 0.5 - (world.x - (map - 1429) * 5000) / 2000)
     end,
     -- The place on a map is told only for the map the character is on.
