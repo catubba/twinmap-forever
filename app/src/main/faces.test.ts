@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { BOSS_FACES } from '../shared/boss-faces'
-import { cameraOf, faceAsked, faceFile, painted } from './faces'
+import { cameraOf, faceAsked, faceFile, hollow, painted } from './faces'
 import type { MadePiece } from './props'
 
 // A square of two triangles facing the eye, two yards before it, in the axes of the 3D view (x = -y, y = z, z = -x of the file).
@@ -28,6 +28,14 @@ test('what is nearer hides what is behind, whatever comes first, and around it n
 test('a hole cut in a picture shows what is behind it; what is half seen through is mixed', () => {
   expect(at(paint(square(2, 0.5, 3, 1), square(3, 2, 1)), 64, 32)).toEqual([200, 0, 0, 255])
   expect(at(paint(square(2, 0.5, 2, 2, 0.5), square(3, 2, 1)), 64, 32)).toEqual([100, 0, 100, 255])
+})
+
+test('a portrait cut at its top with nothing at its foot is told from one of a head, or of one in the middle', () => {
+  const rows = (shown: (y: number) => boolean) => ({ width: 128, height: 64, rgba: new Uint8Array(128 * 64 * 4).map((_, i) => (i % 4 === 3 && shown(Math.floor(i / 512)) ? 255 : 0)) })
+  expect(hollow(rows((y) => y < 40))).toBe(true)
+  expect(hollow(rows((y) => y > 5))).toBe(false)
+  expect(hollow(rows((y) => y > 20 && y < 40))).toBe(false)
+  expect(hollow(rows(() => true))).toBe(false)
 })
 
 test('nothing in view is no portrait', () => {

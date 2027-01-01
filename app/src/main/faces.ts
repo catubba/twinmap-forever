@@ -17,6 +17,7 @@ import { keep } from './tiles'
 /** Another number when they are drawn otherwise. */
 const FORMAT = 1
 const WIDER = 1.5, LOWER = 0.3 // than the camera of the model
+const MIDDLE = 0.6, TOP = 0.8 // of half the height of the view: how far to the sides of its middle the head is looked for, and where its top comes
 const FADE = 10 // pixels
 const WIDTH = 128, HEIGHT = 64, FINER = 4 // of the journal's portraits; each pixel is the mean of FINER x FINER
 
@@ -141,7 +142,29 @@ export function makeFace(look: number, t: Looks, read: (id: number) => Buffer | 
     if (!pictures.has(id)) { const f = read(id); pictures.set(id, f && decodeBlpCutout(f)) }
     return pictures.get(id)!
   }
-  return painted(made.pieces, bones, view ?? framed(placed(made.pieces, bones)), picture)
+  const where = placed(made.pieces, bones)
+  const seen = painted(made.pieces, bones, view ?? framed(where), picture)
+  return view && seen && hollow(seen) ? painted(made.pieces, bones, topped(view, where), picture) : seen
+}
+
+/** Whether somebody hangs from the top of a portrait with nothing under it: the camera looks below a spider on its long legs. */
+export function hollow({ width, height, rgba }: Cutout): boolean {
+  const shown = (from: number, to: number): number => { let sum = 0; for (let i = from * width; i < to * width; i++) sum += rgba[i * 4 + 3]! / 255; return sum / ((to - from) * width) }
+  return shown(0, 4) > 0.7 && shown(Math.round(height * 0.7), height) < 0.02
+}
+
+/** A view moved until the top of what stands in its middle is just under its edge. */
+function topped(view: View, where: { at: Float32Array }[]): View {
+  const ahead = unit(less(view.at, view.eye)), right = unit(cross(ahead, [0, 0, 1])), up = cross(right, ahead), heights: number[] = []
+  for (const { at } of where) for (let i = 0; i < at.length; i += 3) {
+    const v = less([at[i]!, at[i + 1]!, at[i + 2]!], view.eye), deep = dot(v, ahead)
+    if (deep > 0.05 && Math.abs(dot(v, right) / deep) < view.half * MIDDLE) heights.push(dot(v, up) / deep / view.half)
+  }
+  if (!heights.length) return view
+  heights.sort((a, b) => b - a)
+  // not the very highest: a horn, a plume or a staff may go out of it
+  const by = Math.max(-1, Math.min(1, heights[Math.floor(heights.length * 0.03)]! - TOP)) * view.half * Math.hypot(...less(view.at, view.eye)), move = (v: V): V => [v[0] + up[0] * by, v[1] + up[1] * by, v[2] + up[2] * by]
+  return { ...view, eye: move(view.eye), at: move(view.at) }
 }
 
 /** For a model with no camera of its own: its upper part, from a little to its left. */

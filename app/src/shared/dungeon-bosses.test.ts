@@ -37,5 +37,8 @@ test('a portrait is Blizzard\'s own, or drawn from the look of the boss, or none
   expect(facePath('Edwin VanCleef')).toBe('pictures/5875507.png')
   expect(facePath('Herod')).toMatch(/^faces\/\d+\.png$/)
   expect(facePath('Nobody')).toBeNull()
+  // The bosses new in Forever have theirs, but for two that are several creatures.
+  const without = [2959, 2970, 2974, 2981, 2994, 2998, 2999, 3001, 3039, 3052, 3065].flatMap(names).filter((name) => !facePath(name))
+  expect(without).toEqual(['Deathless Guardians', 'Ravasaur Hunters'])
   expect(Object.values(BOSS_FACES).every((n) => Number.isInteger(n) && n !== 0)).toBe(true)
 })
