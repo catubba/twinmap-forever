@@ -25,6 +25,7 @@ test('a language the app speaks is spoken when chosen, else when the game is in 
   expect(langFor(undefined, 'frFR')).toBe('frFR')
   expect(langFor('frFR', 'enUS')).toBe('frFR')
   expect(langFor('enUS', 'koKR')).toBe('enUS')
+  expect(langFor(undefined, 'ptBR')).toBe('ptBR')
 })
 
 test('French writes numbers, hours and days as France does', () => {
@@ -48,6 +49,17 @@ test('Spanish writes numbers as each game does: Spain with a decimal comma, Lati
   expect(num(1234567)).toBe('1,234,567')
   expect(num(2.5)).toBe('2.5')
   expect(clock(at + new Date(at).getTimezoneOffset() * 60000)).toBe('14:05')
+})
+
+test('Brazilian Portuguese writes numbers, hours and days as the Brazilian game does, and zero as one', () => {
+  setLang('ptBR')
+  expect(t('common.close')).toBe('Fechar')
+  expect(num(1234567)).toBe('1.234.567')
+  expect(num(2.5)).toBe('2,5')
+  const at = Date.UTC(2026, 10, 23, 14, 5)
+  expect(clock(at + new Date(at).getTimezoneOffset() * 60000)).toBe('14:05')
+  expect(day(at, { day: 'numeric', month: 'short', timeZone: 'UTC' })).toBe('23 de nov.')
+  expect([0, 1, 2, 21].map((count) => t('app.top.sendsLeft', { count }))).toEqual(['Resta 0 envio', 'Resta 1 envio', 'Restam 2 envios', 'Restam 21 envios'])
 })
 
 test('German writes numbers, hours and days as the German game does', () => {
@@ -224,9 +236,9 @@ test('the keys are typed', () => {
 })
 
 test('every language planned is listed, in its own words, and every one of them is out (M17-F15)', () => {
-  expect(planned().map((l) => l.code)).toEqual(['enUS', 'frFR', 'deDE', 'esES', 'esMX', 'ruRU', 'koKR', 'zhCN'])
+  expect(planned().map((l) => l.code)).toEqual(['enUS', 'frFR', 'deDE', 'esES', 'esMX', 'ptBR', 'ruRU', 'koKR', 'zhCN'])
   expect(planned().every((l) => l.ready)).toBe(true)
   expect(planned().find((l) => l.code === 'deDE')!.name).toBe('Deutsch')
-  for (const code of ['frFR', 'deDE', 'esES', 'esMX', 'ruRU', 'koKR', 'zhCN']) expect(offered(code), code).toBe(true)
-  expect(offered('ptBR'), 'not planned').toBe(false)
+  for (const code of ['frFR', 'deDE', 'esES', 'esMX', 'ptBR', 'ruRU', 'koKR', 'zhCN']) expect(offered(code), code).toBe(true)
+  expect(offered('itIT'), 'not planned').toBe(false)
 })
