@@ -271,6 +271,10 @@ export default {
     levelPercent: 'Level {level}, {percent}%',
     // Under level, dim. {xp} and {max}: numbers of experience points.
     xp: '{xp} of {max} xp',
+    // Between the level and app.panel.xp, in yellow: the XP of the quests ready to hand in. {xp}: a number. Very short: the three are on one line.
+    xpReady: '+{xp} ready',
+    // Its tooltip.
+    xpReadyTip: 'XP of the quests ready to hand in',
     // The experience bar, read aloud only; the title of its panel too, once taken out of Now (M20-F7).
     experience: 'Experience',
     // The panel Experience with no character known yet: what to do in the game.
@@ -301,6 +305,8 @@ export default {
     toDo: 'To do',
     toHandIn: 'To hand in',
     questXp: 'XP of each quest',
+    // The last box: on the experience bar, a yellow stripe for the XP of the quests ready to hand in.
+    xpOnBar: 'XP to hand in, on the bar',
     // In place of the list when there are quests, but none of the kinds ticked.
     noneListed: 'None of your quests is of a kind shown here.',
     // Over the quests of the log that fit in no group (no header in the game's log, no zone in QuestieDB), last, when there are other groups. The game's own word (GS OTHER).

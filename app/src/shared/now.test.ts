@@ -116,7 +116,7 @@ test('each box takes away its own quests, with a place on the map or without', (
 })
 
 test('the choices of the list as saved, and as they start', () => {
-  const start = { byLevel: false, todo: true, handIn: true, available: true, xp: true }
+  const start = { byLevel: false, todo: true, handIn: true, available: true, xp: true, onBar: true }
   for (const saved of [null, 'nonsense', 'null', '[]', '{"todo":"no"}']) expect(questListFrom(saved)).toEqual(start)
   const chosen = { ...start, byLevel: true, xp: false }
   expect(questListFrom(JSON.stringify(chosen))).toEqual(chosen)

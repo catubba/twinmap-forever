@@ -177,6 +177,8 @@ export default {
     levelPercent: '等级 {level}，{percent}%',
     // As the game (GS EXPERIENCE_COLON "经验值：", GS XP_TEXT "%s / %s").
     xp: '经验值：{xp} / {max}',
+    xpReady: '+{xp} 待领取',
+    xpReadyTip: '可完成任务的经验值',
     experience: '经验值',
     emptyExperience: '开启Twinmap Forever插件游玩后，你的等级会显示在这里。',
     emptyItem: '在背包、银行、物品栏或拍卖行搜索中点击一件物品，即可在这里查看它的价格。',
@@ -198,6 +200,7 @@ export default {
     toDo: '进行中',
     toHandIn: '可完成',
     questXp: '每个任务的经验值',
+    xpOnBar: '经验条显示待领取经验值',
     noneListed: '你的任务中没有此处所选类型的任务。',
     otherQuests: '其它',
     hideQuests: '隐藏任务',

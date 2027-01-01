@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest'
-import { areasFrom, objectiveAreas, objectiveGroups, pinsOfGame, questXp, shownFrom, xpDrop, type ObjectiveKind } from './quests'
+import { areasFrom, objectiveAreas, objectiveGroups, pinsOfGame, questXp, readyXp, shownFrom, xpDrop, type ObjectiveKind } from './quests'
+
+test('the XP ready to hand in is that of the quests that are done, at the level of the character', () => {
+  const log = [{ name: 'Ready', done: true, level: 20, xp: 1000 }, { name: 'Ready, far under', done: true, level: 14, xp: 1000 }, { name: 'Not yet', done: false, level: 20, xp: 1550 }, { name: 'Of no known XP', done: true }]
+  expect(readyXp(log, 20)).toBe(1000 + 800)
+  expect(readyXp(log, 30)).toBe(questXp(1000, 20, 30) + questXp(1000, 14, 30))
+  expect(readyXp([log[2]!, log[3]!], 20)).toBe(0)
+  expect(readyXp([], 20)).toBe(0)
+})
 
 test("the headers of the game's log, as the addon sends them: each followed by its quests", () => {
   expect(shownFrom({ active: [], heads: ['Elwynn Forest', 7, 10, 'Warrior', 20, 3.5, null, 'Westfall'] }).heads).toEqual({ 7: 'Elwynn Forest', 10: 'Elwynn Forest', 20: 'Warrior' })

@@ -367,7 +367,7 @@
         <label class="item"><input type="radio" class="check" name="quest-order" checked={questList.byLevel === byLevel} onchange={() => setQuestList({ byLevel })} />{t(byLevel ? 'app.now.lowestFirst' : 'app.now.nearestFirst')}</label>
       {/each}
       <div class="group">{t('app.now.show')}</div>
-      {#each [['todo', 'app.now.toDo'], ['handIn', 'app.now.toHandIn'], ['available', 'app.now.availableHere'], ['xp', 'app.now.questXp']] as const as [part, name] (part)}
+      {#each [['todo', 'app.now.toDo'], ['handIn', 'app.now.toHandIn'], ['available', 'app.now.availableHere'], ['xp', 'app.now.questXp'], ['onBar', 'app.now.xpOnBar']] as const as [part, name] (part)}
         <label class="item"><input type="checkbox" class="check" checked={questList[part]} onchange={(e) => setQuestList({ [part]: e.currentTarget.checked })} />{t(name)}</label>
       {/each}
     </div>
