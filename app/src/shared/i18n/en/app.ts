@@ -292,6 +292,10 @@ export default {
     availableHere: 'Available here',
     // Over the quests of the log that fit in no group (no header in the game's log, no zone in QuestieDB), last, when there are other groups. The game's own word (GS OTHER).
     otherQuests: 'Other',
+    hideQuests: 'Hide the quests',
+    showQuests: 'Show the quests',
+    hideObjectives: 'Hide the objectives',
+    showObjectives: 'Show the objectives',
     // The word of a row, in its second cell: short.
     handIn: 'Hand in',
     // On hover over the row of a quest whose XP is purple: the level from which it gives less XP (the next or the one after). {level}: a number.

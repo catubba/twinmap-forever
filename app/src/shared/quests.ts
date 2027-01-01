@@ -205,6 +205,8 @@ export interface LogQuest {
   /** Its XP as QuestieDB has it (QuestReward): the level it is reckoned at, and the whole of it. */
   level?: number
   xp?: number
+  /** How far it is, as the game words it: only while it is not done. */
+  objectives?: QuestObjective[]
 }
 
 /** What the main process tells the window: whether the player has Questie's data, the pins and the log. */

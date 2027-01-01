@@ -146,6 +146,9 @@ export default {
     icons: 'Symbole',
     areas: 'Bereiche',
     hint: 'Die Bereiche werden wie auf der Spielkarte um die Orte gezeichnet, an denen Questie jedes Questziel zeigt.',
+    tips: 'Fortschritt beim Darüberfahren zeigen',
+    list: 'Questziele in der Questliste zeigen',
+    listHint: 'Mit - und + neben einer Quest blendest du ihre Questziele in der Liste aus und ein.',
   },
 
   graphics: {

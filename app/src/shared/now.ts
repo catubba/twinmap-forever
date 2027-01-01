@@ -2,7 +2,7 @@
 // reading of the position, while the order of the rows changes at most every few seconds.
 import { unitsOfPlace, YARDS_PER_UNIT, type Point } from './geo'
 import type { Continent, GameMap } from './maps'
-import type { LogQuest, QuestPin, QuestReward } from './quests'
+import type { LogQuest, QuestObjective, QuestPin, QuestReward } from './quests'
 import { serves, type FixedPin, type ServiceLayer } from './services'
 import { t, type Key } from './i18n'
 
@@ -24,6 +24,8 @@ export interface NowRow {
   reward?: QuestReward
   /** A quest's level, shown before its name in the game's colour of difficulty for the character (Now.svelte). */
   level?: number
+  /** A quest's objectives as the game words them, each with its count. */
+  objectives?: QuestObjective[]
 }
 
 /** Where the character is, in map units, from what the addon tells: the zone's map and a percent of it. */
@@ -56,9 +58,9 @@ export function questRows(log: LogQuest[], pins: QuestPin[], maps: GameMap[], co
   const zones = zonesByArea(maps), best = new Map<string, NowRow>()
   // A quest's group: its header in the game's log, else its zone in QuestieDB named as the game's maps name it.
   const groupOf = (quest: LogQuest): string | undefined => quest.head ?? (quest.zone ? (zones.get(quest.zone) ?? maps.find((m) => m.area === quest.zone))?.name : undefined)
-  const more = (quest: LogQuest): Pick<NowRow, 'group' | 'reward' | 'level'> => {
+  const more = (quest: LogQuest): Pick<NowRow, 'group' | 'reward' | 'level' | 'objectives'> => {
     const group = groupOf(quest)
-    return { ...(group && { group }), ...(quest.level && { level: quest.level }), ...(quest.level && quest.xp && { reward: { level: quest.level, xp: quest.xp } }) }
+    return { ...(group && { group }), ...(quest.level && { level: quest.level }), ...(quest.level && quest.xp && { reward: { level: quest.level, xp: quest.xp } }), ...(quest.objectives && { objectives: quest.objectives }) }
   }
   for (const pin of pins) {
     const zone = zones.get(pin.area)

@@ -206,6 +206,9 @@ export default {
     areas: 'Areas',
     // Under the dropdown. Questie is a name, never translated.
     hint: "Areas, as on the game's map, are drawn round the places where Questie puts each objective.",
+    tips: 'Show progress on hover',
+    list: 'Show objectives in the quest list',
+    listHint: 'The - and + beside a quest hide and show its objectives in the list.',
   },
 
   // In Graphics: what the 3D view draws, each a switch, and the hardware acceleration (window.gpu) under its own subtitle.
