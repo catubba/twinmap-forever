@@ -199,6 +199,11 @@ export default {
     // Under the name of a run that is over, in a row: "18:26 · 5 bosses · 1 death". Bosses killed, deaths of the character.
     bossCount: { one: '{count} boss', other: '{count} bosses' },
     deathCount: { one: '{count} death', other: '{count} deaths' },
+    // Right of the name of the dungeon the character is in, on its band: how many of its bosses are killed. Short.
+    progress: '{killed} of {all}',
+    // Right of the name of a boss of that dungeon, small: it was killed in this run; or how many items it drops.
+    killed: 'Killed',
+    items: { one: '{count} item', other: '{count} items' },
     // With no run yet: a heading and a line under it.
     none: 'No run yet',
     noneLine: 'Go into a dungeon or a raid: each run is written here, with its time, its bosses, your deaths and the gold looted.',

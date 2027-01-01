@@ -85,7 +85,7 @@ export function name(titles: Record<string, string>): void {
 }
 
 /** The blocks of Now, each a panel of its own once taken out of the column. */
-const PARTS = ['next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping', 'guide'] as const
+const PARTS = ['runs', 'next', 'attention', 'pins', 'quests', 'nearby', 'experience', 'shopping', 'guide'] as const
 /** What a block of Now carries while its handle is dragged: its id. */
 export const PART_DRAG = 'application/x-twinmap-part'
 const NAMES: Record<string, () => string> = { map: TITLES.map!, character: TITLES.character!, ah: () => t('app.top.auctionHouse') }

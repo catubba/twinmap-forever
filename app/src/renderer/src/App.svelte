@@ -775,6 +775,11 @@
       {#if !keptShopping.value[shown?.key ?? '']?.length}<p class="block-empty"><b>{t('items.shopping.title')}</b> {t('items.shopping.empty')}</p>{/if}
       </Stops>
     </div></div>
+    <!-- The dungeon the character is in, over everything of Now, a block taken out as the others are (Now.svelte). -->
+    <div class="block-home"><div class="block surface" use:section={'runs'}>
+      {#if frame.editing}{@const pull = t('app.layout.pull')}<button class="block-pull" draggable="true" title={pull} aria-label="{pull}: {titleOf('runs')}" ondragstart={(e) => e.dataTransfer?.setData(PART_DRAG, 'runs')} onclick={() => addPanel('runs')}><Glyph name="layout" size={14} /></button>{/if}
+      <Stops id="runs"><Runs {sheets} {shown} {now} {pos} kills={live ? link?.state.sections.kills : undefined} {listed} onlist={shown ? wantIt : undefined} /></Stops>
+    </div></div>
     <Now
       {pos}
       {quests}
@@ -842,7 +847,6 @@
   {/each}
   <div class="sec" use:section={'group'}><Stops id="group"><Group group={withMates(group, link?.state.sections.mates)} {pos} {live} ready={mapReady} onpick={(to) => (reach('map'), mapView?.goTo(to))} /></Stops></div>
   <div class="sec" use:section={'friends'}><Stops id="friends"><Friends section={live ? link?.state.sections.friends : undefined} {live} /></Stops></div>
-  <div class="sec" use:section={'runs'}><Stops id="runs"><Runs {sheets} {shown} {now} /></Stops></div>
   <div class="sec" use:section={'talents'}><Stops id="talents"><Talents {sheets} {shown} ready={mapReady} /></Stops></div>
   <div class="sec" use:section={'search'}><Stops id="search"><Auction {house} {china} shares={setup?.shareAuction} {besides} {otherSide} onotherside={showOtherSide} chosen={!!chosenHouse} hints={char ?? null} who={char?.name ?? null} {prices} {listing} {sheets} known={characters} {homes} {now} {alerts} {showAlerts} onchoose={chooseHouse} lists={keptShopping.value} /></Stops></div>
 </div>

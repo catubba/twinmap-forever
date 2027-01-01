@@ -54,6 +54,7 @@ import { planLegsFrom, tripChanged, tripOf } from './trip'
 import { channelInstalled, hear, installChannel, removeSlots, send as sendSignal, sendOld, sentParts } from './signal'
 import { dungeonAsked } from './dungeons'
 import { groundAsked } from './ground'
+import { faceAsked } from './faces'
 import { npcAsked } from './npcs'
 import { startShips } from './ships'
 import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
@@ -109,7 +110,7 @@ function findGameFolder(picked: string | undefined): string | null {
 // The folder: TWINMAP_DATA when set (for trials), else as the place of the app says (mapFolder). Only the installer
 // leaves an uninstaller beside the app: one run from the sources or from a build folder keeps the map with the usual ones.
 const INSTALLED = process.platform === 'win32' && existsSync(join(dirname(process.execPath), 'Uninstall Twinmap.exe'))
-type Picture = 'items' | 'pictures' | 'ground' | 'dungeon' | 'npc' | 'character'
+type Picture = 'items' | 'pictures' | 'ground' | 'dungeon' | 'npc' | 'face' | 'character'
 function startTiles(gameFolder: string | null): { status: () => TilesStatus; item: (kind: Picture, id: number | string) => Promise<boolean>; settled: () => Promise<void>; damaged: () => number; stop: () => void } {
   let status: TilesStatus = { state: 'looking' }
   if (!gameFolder) return { status: () => ({ state: 'no-game' }), item: () => Promise.resolve(false), settled: () => Promise.resolve(), damaged: () => 0, stop: () => {} }
@@ -632,8 +633,8 @@ function createWindow(): void {
     // before the map is ready (the Character panels, at the start) waits for it: answered missing, the page would drop it.
     // So do the items' facts, made again at most starts and asked for once by the panels that show names (inbox issue 43),
     // and the names of the auction house's categories, asked for once with them.
-    const item = /^\/(items|pictures)\/(\d+)\.png$/.exec(path)
-    if (item || path === `/${ITEMS_FILE}` || path === `/${ITEM_LINES_FILE}` || path === `/${AH_NAMES_FILE}`) await tiles.settled()
+    const item = /^\/(items|pictures)\/(\d+)\.png$/.exec(path), face = faceAsked(path)
+    if (item || face !== null || path === `/${ITEMS_FILE}` || path === `/${ITEM_LINES_FILE}` || path === `/${AH_NAMES_FILE}`) await tiles.settled()
     const status = tiles.status()
     const file = status.state === 'ready' ? servedFile(status.folder, path) : null
     let bytes = file ? await readFile(file).catch(() => null) : null
@@ -644,13 +645,15 @@ function createWindow(): void {
     // So are the NPCs (npcs.ts).
     const npc = npcAsked(path)
     if (npc !== null && file && !bytes) bytes = (await tiles.item('npc', npc)) ? await readFile(file).catch(() => null) : null
+    // And the portraits of the bosses (faces.ts).
+    if (face !== null && file && !bytes) bytes = (await tiles.item('face', face)) ? await readFile(file).catch(() => null) : null
     // And the player's character, by how it looks and what it wears (characters.ts): one not to be read is no model at all.
     if (file && !bytes && characterAsked(path)) bytes = (await tiles.item('character', path)) ? await readFile(file).catch(() => null) : null
     // So are the buildings and objects of a dungeon, the first time it is opened in 3D (dungeons.ts); and its lists are
     // always asked of the one making, which knows those made before in a way since changed and makes them again
     const dungeon = dungeonAsked(path)
     if (dungeon !== null && file && (!bytes || path.endsWith('.json'))) bytes = (await tiles.item('dungeon', dungeon)) ? await readFile(file).catch(() => null) : bytes // a game not to be read keeps what it had
-    if (item && !bytes) return { status: 404 }
+    if ((item || face !== null) && !bytes) return { status: 404 }
     // Where the game has no picture there is no file. That is the sea, not a fault: an empty picture for
     // a tile and an empty answer for a block, so the page logs no error for it.
     if (!bytes) return file?.endsWith('.png') ? { status: 200, type: 'image/gif', bytes: BLANK } : { status: file ? 204 : 404 }
