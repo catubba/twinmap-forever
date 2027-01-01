@@ -26,9 +26,9 @@ export function setIconSize(to: number): void {
 /** An icon of so many px as it was drawn, in the px the player chose. */
 export const sized = (px: number): number => Math.round(px * icons.size)
 
-// The objectives as icons, or as areas in the style of the game's map (M21-F5): kept by this window, as the pack is.
-export const objectiveLooks = ['icons', 'areas'] as const
-export const objectives = $state({ look: localStorage.getItem('objective-look') === 'areas' ? 'areas' : ('icons' as (typeof objectiveLooks)[number]), tips: localStorage.getItem('objective-tips') === '1', list: localStorage.getItem('objective-list') === '1' })
+// The objectives as icons, as areas in the style of the game's map (M21-F5), or as the areas of the game itself, where the addon tells them: kept by this window, as the pack is.
+export const objectiveLooks = ['icons', 'areas', 'game'] as const
+export const objectives = $state({ look: objectiveLooks.find((look) => look === localStorage.getItem('objective-look')) ?? 'icons', tips: localStorage.getItem('objective-tips') === '1', list: localStorage.getItem('objective-list') === '1' })
 /** How far the quests are, off until asked for: tips, in what shows on hover over one; list, its objectives under each quest of the list. */
 export function setObjectiveProgress(where: 'tips' | 'list', on: boolean): void {
   objectives[where] = on
