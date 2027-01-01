@@ -156,6 +156,8 @@ export default {
     bookHeld: 'Já está nas suas bolsas ou no banco',
     shipTo: 'Navio para {place}',
     zeppelinTo: 'Zepelim para {place}',
+    callArrives: 'Chega em {arrives}, parte em {leaves}',
+    callDocked: 'No cais, parte em {leaves}',
     entranceOf: 'Entrada: {name}',
     rareBoss: '{name} (raro)',
     flagAlliance: 'Bandeira da Aliança',

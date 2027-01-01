@@ -121,6 +121,46 @@ export default {
     nobody: '你的插件目前都沒有提供即時資料。',
   },
 
+  runs: {
+    title: '地城紀錄',
+    since: '{time}開始',
+    out: '{time}離開',
+    time: '時間',
+    bosses: '首領',
+    deaths: '死亡',
+    looted: '拾取',
+    bossCount: { other: '{count}個首領' },
+    deathCount: { other: '死亡{count}次' },
+    progress: '{killed}/{all}',
+    killed: '已擊殺',
+    items: { other: '{count}件物品' },
+    none: '還沒有紀錄',
+    noneLine: '進入地城或團隊副本後，每一趟的時間、擊殺的首領、死亡次數和拾取的金錢都會記在這裡。',
+  },
+
+  group: {
+    title: '隊伍',
+    raid: '團隊',
+    // GS GROUP "小隊" is one group of five, as here.
+    sub: '第{n}小隊',
+    dead: '死亡',
+    ghost: '靈魂',
+    offline: '離線',
+    show: '在地圖上顯示{name}',
+    none: '你目前沒有隊伍',
+    noneLine: '加入隊伍或團隊後，隊友會顯示在這裡。',
+    noGame: '遊戲連線後，隊友會顯示在這裡。',
+  },
+
+  friends: {
+    title: '好友',
+    away: '離開',
+    busy: '忙碌',
+    none: '沒有好友在線上',
+    noneLine: '遊戲好友和Battle.net好友在玩Forever時會顯示在這裡。',
+    asking: '遊戲連線且離開戰鬥後，好友會顯示在這裡。',
+  },
+
   ext: {
     tab: '插件',
     fromAddons: '來自你的插件',

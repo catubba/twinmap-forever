@@ -32,8 +32,10 @@ Questie.lua
 Quests.lua
 QuestAreas.lua
 Group.lua
+Friends.lua
 Bosses.lua
 Death.lua
+Runs.lua
 Battleground.lua
 Inbox.lua
 Log.lua

@@ -161,6 +161,8 @@ export default {
     bookHeld: '已在你的背包或銀行中',
     shipTo: '前往{place}的船',
     zeppelinTo: '前往{place}的飛艇',
+    callArrives: '{arrives}後抵達，{leaves}後離開',
+    callDocked: '已靠站，{leaves}後離開',
     entranceOf: '入口：{name}',
     // Rare as the game's map legend says it for creatures (GS MAP_LEGEND_RARE "稀有生物").
     rareBoss: '{name}（稀有）',
