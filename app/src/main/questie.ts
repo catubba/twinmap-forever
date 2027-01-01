@@ -11,6 +11,7 @@ import { best, fold, wordsMatch, type Found } from '../shared/search'
 import type { ItemSources } from '../shared/tips'
 import { dropperFor, MANY, type BossDrops } from '../shared/loot'
 import { GATHER_PLACES } from '../shared/gather-places'
+import { LOCK_PLACES } from '../shared/lock-places'
 import { LIBRARIANS } from '../shared/library'
 import { goodsOf, resourceOf, servicesOf, type FixedPin, type ServiceLayer } from '../shared/services'
 import { t, type Key } from '../shared/i18n'
@@ -403,7 +404,7 @@ function servicesOfNpc(id: number, flags: unknown, seen: typeof NPC_SELLS = NPC_
 
 /**
  * The pins that are there whatever the character does: every NPC with a service to offer, on each
- * place it stands, every vein of ore and every herb (with those of the new zones it lacks), and where fish are caught and pools may appear (fishing.ts),
+ * place it stands, every vein of ore and every herb (with those of the new zones it lacks), the footlockers a rogue opens (lock-places.ts), and where fish are caught and pools may appear (fishing.ts),
  * named in the game's language by QuestieDB.
  */
 export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): FixedPin[] {
@@ -437,6 +438,11 @@ export function fixedPins(db: Questie, seen: typeof NPC_SELLS = NPC_SELLS): Fixe
     add('Object', id, { name: named('Object', id, english as string), layers: [found.layer], ...(found.kind && { kind: found.kind, need: found.need }) })
   }
   pins.push(...morePlaces(pins, (id, english) => named('Object', id, english)))
+  // Every place QuestieDB has for a footlocker is in the table, which has more: its own are not read, so none comes twice.
+  for (const [object, english, need, area, ...at] of LOCK_PLACES) {
+    const name = named('Object', object, english)
+    for (let i = 0; i + 1 < at.length; i += 2) pins.push({ area, x: at[i]!, y: at[i + 1]!, name, layers: ['lockpicking'], kind: english, ...(need && { need }) })
+  }
   const poolName = Object.fromEntries(Object.entries(POOL_GROUPS).map(([group, { objects }]) => [group, named('Object', objects[0], POOL_ENGLISH[group as PoolGroup])]))
   // Wreckage and debris come first in the table: a school at the same place is drawn over them.
   for (const [group, area, x, y] of POOLS) pins.push({ area, x, y, name: poolName[group]!, layers: ['fishing'], kind: group })
