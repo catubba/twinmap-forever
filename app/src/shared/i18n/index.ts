@@ -10,6 +10,7 @@ import de from './de'
 import ru from './ru'
 import ko from './ko'
 import zh from './zh'
+import zhTW from './zh-TW'
 import ptBR from './pt-BR'
 
 /** A text that changes with a number, `count` among its values: the forms Intl.PluralRules names for the language. */
@@ -36,6 +37,7 @@ export const LANGS: Record<string, { name: string; intl: string; table: Table; s
   ruRU: { name: 'Русский', intl: 'ru-RU', table: ru },
   koKR: { name: '한국어', intl: 'ko-KR', table: ko },
   zhCN: { name: '简体中文', intl: 'zh-CN', table: zh },
+  zhTW: { name: '繁體中文', intl: 'zh-TW', table: zhTW },
 }
 /** Every language planned (design notes, l10n.md), in its own words, in the order they are offered. The ones not in
  *  LANGS, or there but soon, show as coming, said in their own words too: the player who reads it is one who speaks it. */
@@ -49,6 +51,7 @@ export const PLANNED: { code: string; name: string; soon: string }[] = [
   { code: 'ruRU', name: 'Русский', soon: 'Русский (скоро)' },
   { code: 'koKR', name: '한국어', soon: '한국어 (출시 예정)' },
   { code: 'zhCN', name: '简体中文', soon: '简体中文 (即将推出)' },
+  { code: 'zhTW', name: '繁體中文', soon: '繁體中文 (即將推出)' },
 ]
 let all = false
 /** For trials (TWINMAP_LANGS=all): the languages written but not out yet are offered too. */
@@ -114,7 +117,7 @@ export const num = (n: number, options?: Intl.NumberFormatOptions): string => n.
 // Distances: always the game's own unit in the code, as the game and the addons count them. Its clients in a metric
 // language write m beside the very same numbers, so metres are a label, never a conversion. The languages whose game
 // writes yards (English, Chinese) may show m instead; the game's other languages already do.
-const YARDS = new Set(['enUS', 'zhCN', PSEUDO])
+const YARDS = new Set(['enUS', 'zhCN', 'zhTW', PSEUDO])
 let metres = false
 /** Whether the language spoken may show metres: it is the game's own yards otherwise. */
 export const metricOffered = (): boolean => YARDS.has(lang)
