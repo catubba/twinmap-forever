@@ -73,9 +73,11 @@ export function decodeRow(row: Uint8Array, plain = false): Reading {
   }
   let best: Reading = { kind: 'none' }
   const apart = (Math.max(...hi) - Math.min(...lo)) * APART
-  const ways = [...LINES.map((line) => [line, Infinity] as const), ...LINES.map((line) => [line, apart] as const)]
-  for (const [line, within] of plain ? ways.slice(0, 1) : ways) {
-    const reading = decodeAt(row, capacity, [0, 1, 2].map((c) => lo[c]! + (hi[c]! - lo[c]!) * line), within)
+  const across = LINES.map((line) => [0, 1, 2].map((c) => lo[c]! + (hi[c]! - lo[c]!) * line))
+  const ways: [number[], number][] = [[across[0]!, Infinity], [startLevels(row), Infinity]]
+  if (!plain) ways.push(...across.slice(1).map((line): [number[], number] => [line, Infinity]), ...across.map((line): [number[], number] => [line, apart]))
+  for (const [line, within] of ways) {
+    const reading = decodeAt(row, capacity, line, within)
     if (reading.kind === 'block') return reading
     if (RANK[reading.kind] > RANK[best.kind]) best = reading
   }
@@ -218,6 +220,18 @@ function unstretched(row: Uint8Array, cells: number): Uint8Array {
 const MAGIC = [6, 1, 6, 1, 5].map((v) => [(v >> 2) & 1, (v >> 1) & 1, v & 1])
 
 /**
+ * For each channel (blue, green, red) the middle between off and on, from the first cells alone: the magic bytes hold both of
+ * each. The strip may end before the row does, and a bright picture past its end moves the middle of the whole row over what is on.
+ */
+function startLevels(row: Uint8Array): number[] {
+  return [0, 1, 2].map((c) => {
+    let on = 255, off = 0
+    MAGIC.forEach((cell, i) => (cell[2 - c] ? (on = Math.min(on, row[i * 4 + c]!)) : (off = Math.max(off, row[i * 4 + c]!))))
+    return (on + off) / 2
+  })
+}
+
+/**
  * Whether the first cells of the row, read at that width, may be the magic bytes, as drawn or in negative: in each
  * channel every cell that is on brighter than every cell that is off, whatever the middle the whole row gives. A row
  * with no strip fails here, without the whole row unstretched and read.
@@ -293,17 +307,18 @@ export const stretchAfter = (stretch: number, row: Uint8Array, drew?: number): n
 
 // The even grey the addon leaves on its edge between two blocks, halfway between off and on (Strip.lua).
 const REST = 25
+const isGrey = (row: Uint8Array, p: number, value: number): boolean => [0, 1, 2].every((c) => Math.abs(row[p + c]! - value) <= 1)
+const GREY_LEAST = 50 // pixels of that grey in a row before the log tells of them: fewer may be the picture
 
 /**
  * Whether the row is the strip at rest with its start hidden: black from the first pixel, then the strip's grey to the end.
  * The start is past the edge of the screens, which reads black, or under a black bar, and with it the blocks: they start there.
  */
 export function startHidden(row: Uint8Array): boolean {
-  const is = (p: number, value: number): boolean => [0, 1, 2].every((c) => Math.abs(row[p + c]! - value) <= 1)
   let p = 0
-  while (p + 3 < row.length && is(p, 0)) p += 4
+  while (p + 3 < row.length && isGrey(row, p, 0)) p += 4
   if (p === 0 || p + 3 >= row.length) return false
-  for (; p + 3 < row.length; p += 4) if (!is(p, REST)) return false
+  for (; p + 3 < row.length; p += 4) if (!isGrey(row, p, REST)) return false
   return true
 }
 
@@ -327,14 +342,18 @@ export function sharpened(edge: Uint8Array, beside: Uint8Array): boolean {
  * What a row read off an edge of the game's window shows, in a few words for the app's log: when no strip reads,
  * why. One colour is a window or a black bar over the edge, or nothing drawn there; many colours and wide ranges
  * are the game's picture; a strip changed on the way (a filter) shows as a few colours in each channel's range. The
- * first pixels, as many as the magic bytes take, tell such a strip from the picture, and what changed it.
+ * first pixels, as many as the magic bytes take, tell such a strip from the picture, and what changed it. Where the
+ * strip's even grey runs tells whether it ends before the row does.
  */
 export function rowLooks(row: Uint8Array): string {
   const kind = readStrip(row).reading.kind
   if (kind === 'block' || kind === 'protocol') return 'a strip that reads'
   if (kind === 'corrupt') return 'a strip that does not read'
   const lo = [255, 255, 255], hi = [0, 0, 0], colours = new Set<number>()
+  let from = 0, grey = [0, 0] // where the grey of now began, and the longest: from, up to
   for (let p = 0; p + 3 < row.length; p += 4) {
+    if (!isGrey(row, p, REST)) from = p / 4 + 1
+    else if (p / 4 + 1 - from > grey[1]! - grey[0]!) grey = [from, p / 4 + 1]
     for (let c = 0; c < 3; c++) {
       lo[c] = Math.min(lo[c]!, row[p + c]!)
       hi[c] = Math.max(hi[c]!, row[p + c]!)
@@ -343,5 +362,5 @@ export function rowLooks(row: Uint8Array): string {
   }
   if (colours.size <= 1) return `one colour ${hi[2]},${hi[1]},${hi[0]}`
   const starts = MAGIC.map((_, i) => `${row[i * 4 + 2]},${row[i * 4 + 1]},${row[i * 4]}`).join(' ')
-  return `${colours.size} colours, red ${lo[2]}-${hi[2]}, green ${lo[1]}-${hi[1]}, blue ${lo[0]}-${hi[0]}, starts ${starts}`
+  return `${colours.size} colours, red ${lo[2]}-${hi[2]}, green ${lo[1]}-${hi[1]}, blue ${lo[0]}-${hi[0]}, starts ${starts}${grey[1]! - grey[0]! >= GREY_LEAST ? `, grey ${grey[0]}-${grey[1]} of ${row.length >> 2}` : ''}`
 }
