@@ -973,7 +973,7 @@ app plans when Shortest Path Forever is not in the game, adapted from its
 Routing/Planner.lua (app/src/shared/plan.ts), with the timetables of the ships,
 the zeppelins, the Deeprun Tram and the lifts, the portals and passages and the
 islands of its Data/Routes.lua, Data/Transports.lua, Data/Portals.lua and
-Data/Taxi.lua of version 1.59.5 (app/src/shared/transit.ts); and the speed of a
+Data/Taxi.lua of version 1.62.8 (app/src/shared/transit.ts); and the speed of a
 flight, fitted on the durations InFlight (MIT) measured, as its Data/Taxi.lua
 has them: one number, no data of InFlight is kept. And in the addon: how a point
 past the edge of the game's map is placed from the map's corners
