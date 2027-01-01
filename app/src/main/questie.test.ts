@@ -113,6 +113,18 @@ test("a quest pin carries what each quest gives: XP from QuestieDB's own files, 
   expect(questLog(db, quests, { 7: [{ text: 'Parcel: 1/1', done: true }], 8: rats }).map((q) => q.objectives)).toEqual([undefined, rats])
 })
 
+test('a pin tells which of its quests are of a dungeon or a raid, and an objective never does', () => {
+  const db = openQuestie(game(LINES))!
+  const quests = shownFrom({ icons: { a: [7, 12, 4250, 6525, 8, 12, 4250, 6525, 8, 40, 1000, 2000], t: [7, 12, 1000, 1000], o: [7, 12, 2000, 2000] }, d: [7, 'x'] })
+  expect(questPins(db, quests).map((p) => [p.type, p.quests.length, p.dungeons])).toEqual([
+    ['available', 2, ['[12] A Parcel for the Miller']],
+    ['available', 1, undefined],
+    ['turnin', 1, ['A Parcel for the Miller']],
+    ['objective', 1, undefined],
+  ])
+  expect(shownFrom({ icons: {} }).dungeons, 'an addon older than this').toBeUndefined()
+})
+
 test('an NPC in the places of npc-places.ts stands only there, in that zone, whatever QuestieDB says', () => {
   // The miller moved to zone 99, the warden with no path left; the rat, not in the places, as QuestieDB has it.
   const db = openQuestie(game(LINES), 'enUS', { 101: [99, 12.5, 34.25], 103: [40, 70, 80] })!
