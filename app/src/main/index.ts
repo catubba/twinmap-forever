@@ -60,7 +60,7 @@ import { npcAsked } from './npcs'
 import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
-import { startExt } from './ext'
+import { LINGER, startExt } from './ext'
 import { hasFeeds, panelsIn } from '../shared/ext'
 import { updateFirst, updatesItself } from './update'
 import startWalkWorker from './walk-worker?nodeWorker'
@@ -1223,6 +1223,21 @@ function createWindow(): void {
   asks('ext-choose', (id: unknown, on: unknown): void => ext.choose(id, on))
   calls['ext-sight'] = (ids: unknown, maps: unknown): void => ext.sight(ids, Date.now(), true, maps) // a phone
   ipcMain.handle('ext-sight', (_event, ids: unknown, maps: unknown) => (ext.sight(ids, Date.now(), false, maps), ext.told()))
+  // The areas of the game's own map cost the game work: the addon traces them only while a screen draws the objectives as
+  // those (the part "questareas"), the window until it says otherwise, a phone for a while, as the panels above.
+  let areasInWindow = false, areasOnPhones = 0, areasAsked = false
+  const tellAreas = (): void => {
+    const wanted = areasInWindow || Date.now() < areasOnPhones
+    if (wanted === areasAsked || !extWay || !gameFolder) return
+    try {
+      send(addonsFolder(gameFolder), { questareas: wanted }, addonHearsFonts(gameFolder))
+      areasAsked = wanted
+    } catch {
+      // the way to the game is not there: told at the next look
+    }
+  }
+  calls['quest-areas'] = (): void => ((areasOnPhones = Date.now() + LINGER), tellAreas()) // a phone
+  ipcMain.handle('quest-areas', (_event, on: unknown) => ((areasInWindow = on === true), tellAreas()))
   const readyChannel = (): void => {
     if (!gameFolder || setup.addon === null || channel) return
     const addons = addonsFolder(gameFolder)
@@ -1244,8 +1259,8 @@ function createWindow(): void {
       // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay. So are the panels of
       // other addons it had open.
       .then((made) => made && record.say('font names: made, or linked again'))
-      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false, cells: blockCells } : {}) }, addonHearsFonts(gameFolder!)))
-      .then(() => (ext.again(), (extWay = true)))
+      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), far: flightMasters(), alive: aliveNow(), questareas: false, ...(fonts ? { pause: paused ? Date.now() : false, ext: false, cells: blockCells } : {}) }, addonHearsFonts(gameFolder!)))
+      .then(() => (ext.again(), (extWay = true), (areasAsked = false), tellAreas()))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
       // A font that something else had open just then (the game, an antivirus): all of it again at the next look, or the panels
       // of other addons would never be asked for in this run of the app.
@@ -1584,6 +1599,7 @@ function createWindow(): void {
     if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))
     lookPortrait(snapshot.state, now)
     ext.look(snapshot.state, now)
+    tellAreas()
     if (lan !== lanSeen) {
       // the phones' map just turned on: what they need before any change
       lanSeen = lan

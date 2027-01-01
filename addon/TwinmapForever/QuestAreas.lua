@@ -2,6 +2,7 @@
 -- area, where it has one. The game draws an area for an addon and never tells its outline, but it answers which quest's
 -- area a point is in: its own map asks that for the tooltip. So the area is drawn on an unseen frame of ours, asked at
 -- many points and traced. Nothing of the game's own map is touched.
+-- Only while the app asks for it (the part "questareas"): when a screen of it draws the objectives as the game's areas.
 -- Sent as numbers: { q = { { quest, map, x, y, { x, y, x, y... }, ... } } }, a list for each ring of the outline (an area
 -- may be in pieces, and have holes), all places in hundredths of a percent of the map. A quest with no list has no area.
 local _, ns = ...
@@ -12,12 +13,20 @@ local floor, min, max = math.floor, math.min, math.max
 local ACROSS, DOWN = 128, 86 -- the points asked first, as a grid over the map
 local HALVINGS = 6           -- then the edge between two of them, halved so many times: far finer than the grid
 local SLACK = 0.0008         -- a point of the outline this near the line without it (a part of the map) is left out
-local BUDGET = 2             -- milliseconds of this a frame
-local TRIES, LATER = 4, 60   -- an area not there yet is looked for at each of so many builds, then every so many seconds
+local BUDGET = 2             -- milliseconds of this a frame, the map taken and given back too
+local LEAST = 0.5            -- but so many of asking in each frame of a trace, or one whose map is slow to fetch would never end
+local TRIES = 4              -- an area not there yet is looked for at so many builds, then only when the game has news of it
+local REFRESH = 120          -- seconds after which it is sent again unchanged: with a full log it is long, and holds the others back
 local CONTINENT, ZONE = 2, 3 -- Enum.UIMapType
 
 local function Stopwatch() return Num(Try(debugprofilestop)) or 0 end
-local since = 0
+local since = 0 -- when this frame's share began
+local begun     -- when the asking began in this frame of a trace, its map taken
+
+local function Asked()
+  local inbox = ns.db and ns.db.inbox
+  return type(inbox) == "table" and type(inbox.parts) == "table" and inbox.parts.questareas == true
+end
 
 -- The game has the areas of one map at a time, for everybody: that of C_QuestLog.SetMapForQuestPOIs, and only once
 -- QuestMapUpdateAllQuests has fetched them, which it does at once. With its map closed, its quest log goes back to the map
@@ -26,11 +35,15 @@ local since = 0
 local tracing -- the trace under way: { quest, map, sure: a point of the area, broken: the game stopped telling of it }
 local unseen  -- the frame the game draws the areas on, never shown to the player
 local before  -- the map to give back
+local fetching, cost = false, BUDGET -- a fetch of ours is under way; milliseconds the last one took, and before the first a whole share
 local function MapOpen() return WorldMapFrame and Try(WorldMapFrame.IsShown, WorldMapFrame) and true or false end
 local function MapNow() return Num(Try(C_QuestLog.GetMapForQuestPOIs)) end
 local function Fetch(map)
+  local from = Stopwatch()
+  fetching = true
   Try(C_QuestLog.SetMapForQuestPOIs, map)
   Try(QuestMapUpdateAllQuests)
+  fetching, cost = false, Stopwatch() - from
 end
 -- Takes the map, if it may: not from a player looking at another one.
 local function Take(map)
@@ -48,22 +61,28 @@ local function Give()
 end
 local function Begin()
   local t = tracing
-  if t.broken then return end
-  if not Take(t.map) then t.broken = true return end
-  unseen:SetMapID(t.map)
-  unseen:DrawNone()
-  unseen:DrawBlob(t.quest, true)
-  if t.sure and Num((unseen:UpdateMouseOverTooltip(t.sure[1], t.sure[2]))) ~= t.quest then t.broken = true end
+  if not t.broken and not Take(t.map) then t.broken = true end
+  if not t.broken then
+    unseen:SetMapID(t.map)
+    unseen:DrawNone()
+    unseen:DrawBlob(t.quest, true)
+    if t.sure and Num((unseen:UpdateMouseOverTooltip(t.sure[1], t.sure[2]))) ~= t.quest then t.broken = true end
+  end
+  begun = Stopwatch()
 end
 
--- Called often: stops for this frame when it has had its share. Never under a pcall, which a coroutine cannot yield across.
+local function NextFrame()
+  coroutine.yield()
+  since = Stopwatch()
+end
+-- Called often: stops for this frame when it has had its share, in which there must be room to give the map back. Never
+-- under a pcall, which a coroutine cannot yield across.
 local function Rest()
-  if Stopwatch() - since >= BUDGET then
-    if tracing then Give() end
-    coroutine.yield()
-    if tracing then Begin() end
-    since = Stopwatch()
-  end
+  local now = Stopwatch()
+  if now - since + (before and cost or 0) < BUDGET or tracing and now - begun < LEAST then return end
+  if tracing then Give() end
+  NextFrame()
+  if tracing then Begin() end
 end
 
 -- The outline of the points for which inside(x, y) holds, x and y 0 to 1, as closed rings of { x, y }: marching squares,
@@ -136,6 +155,7 @@ function ns.Outline(inside)
     while at do
       used[at] = true
       ring[#ring + 1] = points[at]
+      Rest()
       local a, b = links[at][1], links[at][2]
       at = a and not used[a] and a or b and not used[b] and b or nil
     end
@@ -169,6 +189,7 @@ local function Thin(ring)
       spans[#spans + 1] = { span[1], far }
       spans[#spans + 1] = { far, span[2] }
     end
+    Rest()
   end
   local out = {}
   for i, p in ipairs(ring) do if keep[i] then out[#out + 1] = p end end
@@ -189,10 +210,12 @@ local function Trace(quest, map)
       unseen:EnableMouse(false)
       unseen:SetFillTexture("Interface\\WorldMap\\UI-QuestBlob-Inside")
       unseen:SetBorderTexture("Interface\\WorldMap\\UI-QuestBlob-Outside")
-      coroutine.yield() -- in the frame it was made it tells of nothing
+      NextFrame() -- in the frame it was made it tells of nothing
     end
   end
   if not (unseen and unseen.UpdateMouseOverTooltip and unseen.DrawBlob) then return {} end
+  -- The map of another zone is taken and given back: not in what is left of a frame that has no room for the two.
+  if MapNow() ~= map and Stopwatch() - since + 2 * cost + LEAST > BUDGET then NextFrame() end
   local trace = { quest = quest, map = map }
   tracing = trace
   Begin()
@@ -254,12 +277,14 @@ local function Stage(quest)
   return table.concat(done)
 end
 
-local traced = {} -- quest -> { map, stage, tries, rings, at: when it was last looked for }
+local traced = {} -- quest -> { map, stage, tries, rings }
 
--- The game has news of where its quests are: those with no area yet are looked for again.
+-- The game has news of where its quests are: those with no area yet are looked for once more. Not news that our own fetch
+-- made, or a quest that is a place alone would be traced without end.
 local news = CreateFrame("Frame")
 Try(news.RegisterEvent, news, "QUEST_POI_UPDATE") -- not in every client: one the game does not know is an error
 news:SetScript("OnEvent", function()
+  if fetching then return end
   for _, known in pairs(traced) do known.tries = min(known.tries, TRIES - 1) end
 end)
 
@@ -297,10 +322,10 @@ local function BuildAreas()
       known = { map = map, stage = stage, tries = 0, rings = {} }
       traced[id] = known
     end
-    if #known.rings == 0 and (known.tries < TRIES or GetTime() >= known.at + LATER) then
+    if #known.rings == 0 and known.tries < TRIES then
       local rings = Trace(id, map)
       -- One cut short does not count: it is begun again at the next build.
-      if rings then known.tries, known.at, known.rings = known.tries + 1, GetTime(), rings end
+      if rings then known.tries, known.rings = known.tries + 1, rings end
     end
     for _, ring in ipairs(known.rings) do row[#row + 1] = ring end
   end
@@ -309,4 +334,11 @@ local function BuildAreas()
   return { q = quests }
 end
 
-ns.sections[#ns.sections + 1] = { name = "questareas", period = 5, build = BuildAreas, spread = true }
+local section = { name = "questareas", period = 5, refresh = REFRESH, build = BuildAreas, spread = true, idle = function() return not Asked() end }
+ns.sections[#ns.sections + 1] = section
+
+-- Asked for: begun at once. No longer: a trace under way is dropped, its map given back at the end of its last frame. What
+-- was traced is kept, for when it is asked for again.
+ns.receivers.questareas = function()
+  if Asked() then section.nextAt = 0 else section.work, tracing = nil, nil end
+end

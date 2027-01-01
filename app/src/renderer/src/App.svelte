@@ -173,6 +173,15 @@
     const again = setInterval(() => void window.twinmap.extSight(ids, maps), PHONE_SAYS)
     return () => clearInterval(again)
   })
+  // The game's own areas are traced by the addon only while a screen draws them: a phone says so again and again, and when it does not it says nothing.
+  $effect(() => {
+    const on = objectives.look === 'game'
+    if (!phone) return void window.twinmap.questAreas(on)
+    if (!on) return
+    void window.twinmap.questAreas(true)
+    const again = setInterval(() => void window.twinmap.questAreas(true), PHONE_SAYS)
+    return () => clearInterval(again)
+  })
   // Those Add panel offers: of the addons that are on, for this character, and not in the open workspace.
   const offered = $derived((inApp ? (ext?.addons ?? []) : []).filter((a) => a.here && !ext?.off.includes(a.id)).flatMap((a) => a.panels.filter((p) => !p.off && !frame.ext.here.includes(layoutId(p.id))).map((p) => ({ ...p, addon: a.title }))))
   // Tiles and setup come with every snapshot: taken only when they say something else.

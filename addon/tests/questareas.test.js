@@ -9,7 +9,7 @@ const DIR = path.join(__dirname, '..', 'TwinmapForever');
 // The last whole section of this name, its blocks put back together.
 function section(addon, name) {
   const parts = addon.plain().map(decodeStrip).filter((b) => b.section === name);
-  const last = parts.at(-1);
+  const last = parts.findLast((b) => new Set(parts.filter((p) => p.version === b.version).map((p) => p.part)).size === b.total);
   if (!last) return undefined;
   const whole = parts.filter((b) => b.version === last.version);
   return JSON.parse(Array.from({ length: last.total }, (_, i) => whole.find((b) => b.part === i + 1).text).join(''));
@@ -65,9 +65,10 @@ const WORLD = `
     return f
   end
 `;
-function enterWorld(before) {
+// asked: the app draws the game's areas, and the addon was told so.
+function enterWorld(before, { asked = true } = {}) {
   const addon = loadAddon(DIR);
-  addon.lua(WORLD + (before ?? ''));
+  addon.lua(WORLD + `TwinmapForeverDB.inbox = { seq = 0, parts = { questareas = ${asked || 'nil'} } }` + '\n' + (before ?? ''));
   addon.fire('PLAYER_LOGIN');
   addon.fire('PLAYER_ENTERING_WORLD');
   return addon;
@@ -101,13 +102,129 @@ test('an area is traced once, and one the game has not got yet is looked for aga
   addon.lua('assert(ASKED == 0, "asked " .. ASKED .. " more")');
 });
 
-test('an area that comes long after is found: a minute later, or as soon as the game has news', () => {
-  const late = enterWorld('READY = false');
-  late.run(40);
-  assert.equal(section(late, 'questareas').q[0].length, 4);
-  late.lua('READY = true');
-  late.run(75);
-  assert.equal(section(late, 'questareas').q[0].length, 7);
+// The character on the zone beside: quest 5 is on 1412.
+const AWAY = `
+  GAME.map, CONTEXT, LOADED = 1413, 1413, 1413
+  -- Time goes by as points are asked about, so that a trace takes many frames.
+  local spent = 0
+  function debugprofilestop() spent = spent + 0.01 return spent end
+`;
+
+// The app asks, or no longer does, as Inbox.lua tells it.
+const tell = (addon, on) => addon.lua(`local ns = ... ns.db.inbox.parts.questareas = ${on || 'nil'} ns.receivers.questareas(ns.db.inbox.parts.questareas, "questareas")`);
+
+test('nothing is traced or sent until the app asks, and a trace under way stops when it no longer does', () => {
+  const addon = enterWorld(AWAY + 'MADE = 0 local Fetched = QuestMapUpdateAllQuests function QuestMapUpdateAllQuests() MADE = MADE + 1 Fetched() end', { asked: false });
+  addon.run(20);
+  addon.lua('assert(ASKED == 0 and MADE == 0, "traced unasked")');
+  assert.equal(section(addon, 'questareas'), undefined);
+  tell(addon, true);
+  for (let i = 0; i < 40; i++) addon.lua('if ASKED == 0 then T_run(0.1) end'); // until it is at quest 5, of another zone
+  addon.lua('assert(ASKED > 0 and ASKED < 11000, "not under way: " .. ASKED)');
+  tell(addon, false);
+  addon.lua('ASKED, MADE = 0, 0 assert(CONTEXT == 1413 and LOADED == 1413, "the map was not given back")');
+  addon.run(20);
+  addon.lua('assert(ASKED == 0 and MADE == 0, "gone on with")');
+  assert.equal(section(addon, 'questareas'), undefined);
+  tell(addon, true);
+  addon.run(40);
+  assert.equal(section(addon, 'questareas').q.find((q) => q[0] === 5).length, 7);
+});
+
+test('a quest that is a place alone is looked for four times, then only at news or when an objective is done', () => {
+  // Every fetch of the game's tells of news, as it may: ours are not to make another look.
+  const addon = enterWorld(`
+    C_QuestLog.GetQuestsOnMap = function(map) return map == 1412 and { { questID = 6, x = 0.3829, y = 0.3731 } } or {} end
+    GAME.map, CONTEXT, LOADED = 1413, 1413, 1413
+    DRAWN, LEFT = 0, false
+    C_QuestLog.GetQuestObjectives = function() return { { finished = LEFT } } end
+    local Make = CreateFrame
+    function CreateFrame(kind, ...)
+      local f = Make(kind, ...)
+      if kind == "QuestPOIFrame" then local Draw = f.DrawBlob function f:DrawBlob(...) DRAWN = DRAWN + 1 return Draw(self, ...) end end
+      return f
+    end
+    local Fetched = QuestMapUpdateAllQuests
+    function QuestMapUpdateAllQuests() Fetched() T_fire("QUEST_POI_UPDATE") end
+  `);
+  const looks = (n, why) => addon.lua(`assert(DRAWN == ${n}, "${why}: " .. DRAWN)`);
+  addon.run(95);
+  looks(4, 'at first');
+  addon.fire('QUEST_POI_UPDATE');
+  addon.run(70);
+  looks(5, 'at news');
+  addon.lua('LEFT = true');
+  addon.run(70);
+  looks(9, 'with an objective done');
+});
+
+test('unchanged areas go out again after two minutes, not after half a minute', () => {
+  const addon = enterWorld();
+  const sent = () => new Set(addon.plain().map(decodeStrip).filter((b) => b.section === 'questareas').map((b) => b.version)).size;
+  addon.run(20);
+  const before = sent();
+  addon.run(90);
+  assert.equal(sent(), before);
+  addon.run(40);
+  assert.equal(sent(), before + 1);
+});
+
+// A full log over several zones, in a game where time goes by: each point asked, and each fetch of a map, takes its while.
+const FULL = (fetch) => `
+  GAME.map, CONTEXT, LOADED = 1413, 1413, 1413
+  MS, FRAMES, WORST, TRACED = 0, 0, 0, 0
+  function debugprofilestop() return MS end
+  function QuestMapUpdateAllQuests() MS = MS + ${fetch} LOADED = CONTEXT end
+  C_Map.GetMapChildrenInfo = function() return { { mapID = 1411 }, { mapID = 1412 }, { mapID = 1413 } } end
+  C_QuestLog.GetQuestsOnMap = function(map)
+    local rows = {}
+    for id = map * 10, map * 10 + 1 do rows[#rows + 1] = { questID = id, x = 0.5, y = 0.5 } end
+    return rows
+  end
+  local Make = CreateFrame
+  function CreateFrame(kind, ...)
+    local f = Make(kind, ...)
+    if kind == "QuestPOIFrame" then
+      function f:UpdateMouseOverTooltip(x, y)
+        MS = MS + 0.002
+        if LOADED == self.map and CONTEXT == self.map and (x - 0.5) ^ 2 + (y - 0.5) ^ 2 < 0.04 then return self.quest, 1 end
+      end
+    end
+    return f
+  end
+  -- What the areas took of each frame: only they use the clock here.
+  local last = 0
+  local meter = CreateFrame("Frame")
+  meter:SetScript("OnUpdate", function() WORST, last = math.max(WORST, MS - last), MS end)
+`;
+test('a frame of a trace costs its 2 ms at most, the map of another zone taken and given back in them', () => {
+  const addon = enterWorld(FULL(0.3));
+  addon.run(25);
+  const told = section(addon, 'questareas').q;
+  assert.deepEqual(told.map((q) => q.length), [5, 5, 5, 5, 5, 5]);
+  addon.lua('assert(WORST > 1 and WORST <= 2.05, "the worst frame: " .. WORST)');
+  addon.lua('assert(HELD == 0, "left changed " .. HELD .. " times")');
+});
+test('a map slow to fetch: the trace still ends, each frame the two fetches and a little', () => {
+  const addon = enterWorld(FULL(3));
+  addon.run(60);
+  assert.ok(section(addon, 'questareas').q.every((q) => q.length === 5));
+  addon.lua('assert(WORST <= 2 * 3 + 0.6, "the worst frame: " .. WORST)');
+});
+test("a full log traced while the player opens and closes the map, on one zone and another: whole areas only, and the map never changed under the player", () => {
+  const addon = enterWorld(FULL(0.3));
+  for (let i = 0; i < 24; i++) {
+    addon.lua(`OPEN = ${[1411, 'nil', 1412, 'nil'][i % 4]} local want = OPEN or GAME.map CONTEXT, LOADED = want, want`);
+    addon.run(0.7);
+    for (const q of section(addon, 'questareas')?.q ?? []) assert.ok(q.length === 4 || q.length === 5 && q[4].length > 20);
+  }
+  addon.lua('assert(HELD == 0, "changed under the player " .. HELD .. " times")');
+  addon.lua('OPEN, CONTEXT, LOADED = nil, 1413, 1413');
+  addon.run(30);
+  assert.ok(section(addon, 'questareas').q.every((q) => q.length === 5));
+});
+
+test('an area that comes long after is found as soon as the game has news', () => {
   const told = enterWorld('READY = false');
   told.run(40);
   told.lua('READY = true');
@@ -116,13 +233,6 @@ test('an area that comes long after is found: a minute later, or as soon as the 
   assert.equal(section(told, 'questareas').q[0].length, 7);
 });
 
-// The character on the zone beside: quest 5 is on 1412.
-const AWAY = `
-  GAME.map, CONTEXT, LOADED = 1413, 1413, 1413
-  -- Time goes by as points are asked about, so that a trace takes many frames.
-  local spent = 0
-  function debugprofilestop() spent = spent + 0.01 return spent end
-`;
 test('a quest of another zone: its area is fetched and traced whole, and the game never finds its map changed', () => {
   const addon = enterWorld(AWAY);
   addon.run(40);
