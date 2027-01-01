@@ -151,7 +151,7 @@
   function inMap(menu: HTMLElement): void {
     if (menu.getBoundingClientRect().right > menu.closest('.corner')!.getBoundingClientRect().right) Object.assign(menu.style, { left: 'auto', right: '0' })
   }
-  // The kinds turned off ("ore:copper", "herbs:Peacebloom", "trainers:MAGE") and, of ore and herbs, the layers whose grey kinds are
+  // The kinds turned off ("ore:copper", "herbs:Peacebloom", "trainers:MAGE") and, of ore, herbs and lockpicking, the layers whose grey kinds are
   // hidden, those that give the character no more points. Remembered like the layers. kindsOpen: the list shown beside Layers.
   const savedList = (key: string): string[] => {
     try {
@@ -164,7 +164,7 @@
   // Firefin Snapper schools were named Battered Chest up to 1.12.0: turned off then, they stay off.
   let kindsOff = $state(savedList('kindsOff').map((k) => (k === 'fishing:chest' ? 'fishing:firefin' : k)))
   let hideGrey = $state(savedList('hideGrey'))
-  // Ore, herbs and fishing, character by character (layers.ts): who is the character shown, whose profession and choice count.
+  // Ore, herbs, fishing and lockpicking, character by character (layers.ts): who is the character shown, whose profession and choice count.
   let gather = $state(gatherFrom(localStorage.getItem('gather'), layers))
   let kindsOpen = $state<GatherLayer | 'trainers' | null>(null)
   // Of the trainers, only those for the character shown: its class, the professions it has learned, and those for everyone.
@@ -1969,33 +1969,38 @@
   // Who offers a service, and where ore and herbs grow. There are thousands on a continent: only
   // those in view are on the map, and each layer only from the zoom at which its pins stop lying
   // on each other.
-  const FIXED_ZOOM: Record<FixedLayer, number> = { flight: 3, inn: 3.5, bank: 4, auction: 4, stable: 4, repair: 4.5, trainers: 4.5, vendors: 4.5, ore: 5.5, herbs: 5.5, fishing: 5.5 }
+  const FIXED_ZOOM: Record<FixedLayer, number> = { flight: 3, inn: 3.5, bank: 4, auction: 4, stable: 4, repair: 4.5, trainers: 4.5, vendors: 4.5, ore: 5.5, herbs: 5.5, fishing: 5.5, lockpicking: 5.5 }
   /** The character's skill in the profession that gathers a layer: undefined while the sheet has no skills, 0 when it has not learned it. */
   function skillOf(layer: GatherLayer): number | undefined {
     if (!Array.isArray(skills)) return undefined
     const had = (skills as unknown[]).find((s) => Array.isArray(s) && s[0] === GATHER_SKILL[layer]) as unknown[] | undefined
     return Number(had?.[1]) || 0
   }
+  /** What turns a layer on by itself (layers.ts): the skill, but for lockpicking the class, whatever the skill. */
+  const calling = (layer: GatherLayer): number | undefined => layer !== 'lockpicking' ? skillOf(layer) : cls ? Number(cls === 'ROGUE') : undefined
   /**
    * The kinds of ore and herbs the map has, from the lowest skill to the highest, each named as most of its pins are; of
+   * lockpicking, the kinds of footlockers, one of which may ask more skill in one place than in another (needs); of
    * fishing, the groups of pools, then the fish by name (need 0: no skill is asked); of the trainers, the classes, the
    * professions and the others, each by name under its heading (part), with the game's own picture (icon) and not an item's.
    */
-  type Kind = { key: string; name: string; need: number; item: number; icon?: number; part?: 'classes' | 'professions' | 'rest' }
+  type Kind = { key: string; name: string; need: number; needs?: number[]; item: number; icon?: number; part?: 'classes' | 'professions' | 'rest' }
   const kinds = $derived.by(() => {
-    const names = new Map<string, Map<string, number>>(), fish = new Map<string, Kind>(), taught = new Set<string>()
+    const names = new Map<string, Map<string, number>>(), locks = new Map<string, Set<number>>(), fish = new Map<string, Kind>(), taught = new Set<string>()
     for (const p of fixed) {
       if (p.trains) taught.add(p.trains)
       for (const [item, name] of p.caught ?? []) fish.set(fishKey(item), { key: fishKey(item), name, need: 0, item })
       if (!p.kind) continue
       const key = `${p.layers[0]}:${p.kind}`, count = names.get(key) ?? new Map<string, number>()
       names.set(key, count.set(p.name, (count.get(p.name) ?? 0) + 1))
+      if (p.layers[0] === 'lockpicking' && p.need) locks.set(key, (locks.get(key) ?? new Set()).add(p.need))
     }
-    const out: Record<GatherLayer | 'trainers', Kind[]> = { ore: [], herbs: [], fishing: [], trainers: [] }
+    const out: Record<GatherLayer | 'trainers', Kind[]> = { ore: [], herbs: [], fishing: [], lockpicking: [], trainers: [] }
     for (const [key, count] of names) {
       const layer = key.slice(0, key.indexOf(':')) as GatherLayer, kind = key.slice(layer.length + 1)
-      const [need, item] = layer === 'ore' ? ORES[kind as keyof typeof ORES] : layer === 'herbs' ? HERBS[kind]! : [0, POOL_GROUPS[kind as PoolGroup].item]
-      out[layer].push({ key, name: [...count].sort((a, b) => b[1] - a[1])[0]![0], need, item })
+      const needs = layer === 'lockpicking' ? [...(locks.get(key) ?? [0])].sort((a, b) => a - b) : undefined
+      const [need, item] = needs ? [needs[0]!, 0] : layer === 'ore' ? ORES[kind as keyof typeof ORES] : layer === 'herbs' ? HERBS[kind]! : [0, POOL_GROUPS[kind as PoolGroup].item]
+      out[layer].push({ key, name: [...count].sort((a, b) => b[1] - a[1])[0]![0], need, item, ...(needs && { needs }) })
     }
     for (const list of Object.values(out)) list.sort((a, b) => a.need - b.need || a.name.localeCompare(b.name))
     out.fishing.push(...[...fish.values()].sort((a, b) => a.name.localeCompare(b.name)))
@@ -2011,10 +2016,10 @@
   const notMine = (key: string): boolean => onlyMine && key.startsWith('trainers:') && !trainsFor(key.slice('trainers:'.length), cls, skills)
   /** Whether a trainer is of a kind shown. One whose kind nothing tells always is. */
   const trainerShown = (p: FixedPin): boolean => !p.trains || (!kindsOff.includes(`trainers:${p.trains}`) && !notMine(`trainers:${p.trains}`))
-  /** Whether a pin of ore or herbs is of a kind shown: not turned off, and not grey when grey is hidden. Made once for a drawing of the pins. */
+  /** Whether a pin of ore, herbs or lockpicking is of a kind shown: not turned off, and not grey when grey is hidden. Made once for a drawing of the pins. */
   function kindShownNow(): (p: FixedPin) => boolean {
     const off = new Set(kindsOff)
-    const skill = { ore: hideGrey.includes('ore') ? skillOf('ore') : undefined, herbs: hideGrey.includes('herbs') ? skillOf('herbs') : undefined }
+    const unless = (layer: GatherLayer): number | undefined => (hideGrey.includes(layer) ? skillOf(layer) : undefined), skill = { ore: unless('ore'), herbs: unless('herbs'), lockpicking: unless('lockpicking') }
     return (p) => {
       // A place of catches: while any of its fish is shown.
       if (p.caught) return p.caught.some(([item]) => !off.has(fishKey(item)))
@@ -2060,10 +2065,10 @@
       loopMaking = false
     }
   }
-  /** Whether a layer is on: ore, herbs and fishing for the character shown, the others as the player left them. */
-  const layerOn = (id: LayerId): boolean => (isGather(id) ? gatherShown(gather, who, id, skillOf(id)) : layers[id])
+  /** Whether a layer is on: ore, herbs, fishing and lockpicking for the character shown, the others as the player left them. */
+  const layerOn = (id: LayerId): boolean => (isGather(id) ? gatherShown(gather, who, id, calling(id)) : layers[id])
   function setLayer(id: LayerId, on: boolean): void {
-    if (isGather(id)) gather = gatherChosen(gather, who, id, skillOf(id), on)
+    if (isGather(id)) gather = gatherChosen(gather, who, id, calling(id), on)
     else layers[id] = on
   }
   /** Turns a whole group of layers on or off. */
@@ -2072,7 +2077,7 @@
   }
   // A choice the character's skills have come to agree with (a profession learned since) is forgotten.
   $effect(() => {
-    const settled = gatherSettled(gather, who, { ore: skillOf('ore'), herbs: skillOf('herbs'), fishing: skillOf('fishing') })
+    const settled = gatherSettled(gather, who, { ore: calling('ore'), herbs: calling('herbs'), fishing: calling('fishing'), lockpicking: calling('lockpicking') })
     if (settled !== gather) gather = settled
   })
   // They are painted on one canvas, not made one element each: three thousand elements over the map
@@ -2190,7 +2195,7 @@
         // A place of catches: the picture of its first fish shown, smaller than a pool's, with how many fish are shown there.
         const fish = p.caught?.filter(([item]) => !fishOff.has(fishKey(item)))
         const title = fish ? t('map.pins.catches') : p.name
-        const lines = fish ? fish.map(([, name, count]) => `${name} (${count})`) : [...(p.sub ? [p.sub] : []), p.layers.includes('fishing') ? t('map.pins.poolMay') : p.layers.map(layerName).join(', '), ...(others.length ? [t('map.pins.veinMay'), ...others] : [])]
+        const lines = fish ? fish.map(([, name, count]) => `${name} (${count})`) : [...(p.sub ? [p.sub] : []), p.layers.includes('fishing') ? t('map.pins.poolMay') : p.layers.map(layerName).join(', ') + (p.layers[0] === 'lockpicking' && p.need ? ` ${p.need}` : ''), ...(others.length ? [t('map.pins.veinMay'), ...others] : [])]
         // The radius is what the pointer feels, smaller than the picture: two people a few yards apart both answer.
         // Never under 7: small icons are as easy to point at.
         new FixedPinMark(where, { renderer: fixedCanvas, radius: Math.max(7, sized(7)), size: sized(fish ? 16 : service ? 24 : 20), lozenge: !service, fillColor: service ? COLOURS.service : COLOURS.resource, picture: pictureOf(fish?.length ? `fish-${fish[0]![0]}` : iconOf(p, shownOf(p))), bubblingMouseEvents: false, ...(p.who && { who: p.who }), ...(unlearned ? { alpha: UNLEARNED } : {}), ...(fish && { count: fish.length }) })
@@ -3091,7 +3096,7 @@
   </div>
   {#if layersOpen}
     <div class="menus" in:fly={drop()} out:fade={gone}>
-    <!-- The kinds of ore, of herbs, of fishing or of trainers, beside the menu: ore and herbs with the skill they ask, in the game's colour for the character's skill. -->
+    <!-- The kinds of ore, of herbs, of fishing, of lockpicking or of trainers, beside the menu: ore, herbs and footlockers with the skill they ask, in the game's colour for the character's skill. -->
     {#if kindsOpen && kinds[kindsOpen].length}
       {@const open = kindsOpen}
       {@const skill = open === 'trainers' ? undefined : skillOf(open)}
@@ -3116,11 +3121,12 @@
             </label>
           {/if}
           {#each kinds[open] as k, i (k.key)}
-            {@const colour = skill ? gatherColour(k.need, skill) : ''}
+            <!-- A footlocker that asks more in some places: coloured by the hardest the character can open. -->
+            {@const colour = skill ? gatherColour(k.needs?.filter((n) => n <= skill).at(-1) ?? k.need, skill) : ''}
             {#if k.part && k.part !== kinds[open][i - 1]?.part}<div class="group">{t(`map.layers.parts.${k.part}`)}</div>{/if}
             <label class="item kind" class:faded={(colour === 'grey' && hideGrey.includes(open)) || notMine(k.key)}>
               <input type="checkbox" class="check" checked={!kindsOff.includes(k.key)} onchange={(e) => (kindsOff = toggled(kindsOff, k.key, !e.currentTarget.checked))} />
-              <img src="{TILES}/{k.icon ? `pictures/${k.icon}` : `items/${k.item}`}.png" alt="" onerror={(e) => e.currentTarget.remove()} />{k.name}{#if k.need}<span class="num {colour}">{k.need}</span>{/if}
+              {#if k.icon || k.item}<img src="{TILES}/{k.icon ? `pictures/${k.icon}` : `items/${k.item}`}.png" alt="" onerror={(e) => e.currentTarget.remove()} />{/if}{k.name}{#if k.need}<span class="num {colour}">{k.need}{k.needs && k.needs.length > 1 ? `-${k.needs.at(-1)}` : ''}</span>{/if}
             </label>
           {/each}
         </div>

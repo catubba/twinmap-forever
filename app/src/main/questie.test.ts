@@ -10,6 +10,7 @@ import { sentKeys } from './keys'
 import type { GameMap } from '../shared/maps'
 import { CATCHES, POOL_GROUPS, POOLS } from '../shared/fishing'
 import { GATHER_PLACES } from '../shared/gather-places'
+import { LOCK_PLACES } from '../shared/lock-places'
 import { resourceOf, type FixedPin } from '../shared/services'
 import { cbor, doerIndex, fixedPins, libraryBooks, ITEM, metWhereQuestieSays, morePlaces, NPC, npcSpots, OBJECT, openQuestie, placed, QUEST, questLog, questMoney, questPins, search, searchIndex, shops, shownFromLog, withLog, withSteps, type Questie } from './questie'
 
@@ -288,6 +289,22 @@ test('the table of the new zones holds only ore and herbs the map knows, in Rive
   expect(GATHER_PLACES.every(([, english, , ...at]) => resourceOf(english)?.kind && at.length % 2 === 0 && at.every((v) => v >= 0 && v <= 100))).toBe(true)
   expect([...new Set(pins.map((p) => p.area))].sort()).toEqual([16591, 16593, 16651, 616])
   for (const layer of ['ore', 'herbs']) expect(pins.filter((p) => p.area === 16591 && p.layers[0] === layer).length).toBeGreaterThan(100)
+})
+
+test('the footlockers a rogue opens are pinned once each, named by QuestieDB where it has them, with the skill where it is known', () => {
+  const db = openQuestie(game([
+    ...LINES,
+    `## X-Object-179498-S: ${b64({ [OBJECT.name]: 'Scharlachrote Truhe' })}`,
+    `## X-Object-179498-${OBJECT.spawns}: ${b64({ 139: [[67.4, 71.55]] })}`,
+  ]))!
+  const pins = fixedPins(db).filter((p) => p.layers.includes('lockpicking'))
+  expect([...new Set(pins.map((p) => p.kind))].sort()).toEqual(['Battered Footlocker', "Buccaneer's Strongbox", 'Dented Footlocker', 'Mossy Footlocker', 'Practice Lockbox', 'Scarlet Footlocker', 'Waterlogged Footlocker'])
+  expect(pins.length).toBe(LOCK_PLACES.reduce((n, [, , , , ...at]) => n + at.length / 2, 0))
+  expect(new Set(pins.map((p) => `${p.kind} ${p.area} ${p.x} ${p.y}`)).size).toBe(pins.length)
+  expect(pins.find((p) => p.kind === 'Scarlet Footlocker')).toEqual({ area: 139, x: 67.4, y: 71.55, name: 'Scharlachrote Truhe', layers: ['lockpicking'], kind: 'Scarlet Footlocker', need: 250 })
+  expect(pins.find((p) => p.kind === 'Practice Lockbox')).toMatchObject({ area: 44, name: 'Practice Lockbox', need: 1 })
+  expect(pins.some((p) => 'need' in p && !p.need)).toBe(false)
+  expect(LOCK_PLACES.every(([, , , , ...at]) => at.length % 2 === 0 && at.every((v) => v >= 0 && v <= 100))).toBe(true)
 })
 
 test('with the game in another language, ore and herbs are still told by their English names and shown by the translated ones', () => {
