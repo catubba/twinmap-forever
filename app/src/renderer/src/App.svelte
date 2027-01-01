@@ -19,7 +19,7 @@
   import { kept } from './kept.svelte'
   import { demo, inApp, TILES } from './web'
   import { followFrom, goneFrom, inboxFrom, setFrom } from '../../shared/send'
-  import { journeyFrom, type Journey } from '../../shared/journey'
+  import { guidesIn, journeyFrom, type Journey } from '../../shared/journey'
   import Now from './Now.svelte'
   import SpaceSketch from './SpaceSketch.svelte'
   import Stops from './Stops.svelte'
@@ -296,8 +296,6 @@
     if (left.stops.length) setRoute(left)
     else clear()
   }
-  // The journey Shortest Path guides in the game.
-  const journey = $derived(live ? journeyFrom(link?.state.sections.journey) : null)
   // The guide the player follows in another addon (M14), whole, with the step it is on; and its places for the map.
   const guide = $derived(live ? guideFrom(link?.state.sections.guide, link?.state.sections.guidelive, link?.state.sections.guides) : undefined)
   const guidePlaces = $derived(guideMarks(guide))
@@ -322,9 +320,13 @@
   // guide's target with no steps. A guide read with a target of its own wins, also when it sends that target to TomTom.
   const waypoint = $derived(live ? waypointFrom(link?.state.sections.waypoint) : null)
   const guideTarget = $derived((guide?.kind === 'guide' || guide?.kind === 'private') && guide.target ? { ...guide.target, source: guide.source } : waypoint && { ...waypoint, source: waypoint.source ?? '', ...(!waypoint.source && { label: t('app.guide.mapPin') }) })
-  // Shortest Path is in the game: its API answers, and the addon tells its journey, or that there is none, at least
-  // every 30 seconds (Strip.lua, REFRESH). Without it the map plans the journey itself (M24-F5): planned, told in Now.
-  const shortestPath = $derived(live && now - (link?.state.updatedAt.journey ?? 0) < 65_000)
+  // Shortest Path is in the game, or PathLab: its API answers, and the addon tells its journey, or that there is none, at least
+  // every 30 seconds (Strip.lua, REFRESH). Without them, or where PathLab has no way (guidesIn), the map plans the journey
+  // itself (M24-F5): planned, told in Now.
+  const toldJourney = $derived(link?.state.sections.journey), toldWay = $derived(link?.state.sections.journeyway)
+  const shortestPath = $derived(live && now - (link?.state.updatedAt.journey ?? 0) < 65_000 && guidesIn(toldJourney))
+  // The journey it guides. Read again only when one of its sections comes, not at every snapshot: PathLab's line is long.
+  const journey = $derived(shortestPath ? journeyFrom(toldJourney, toldWay) : null)
   let planned = $state.raw<Journey | null>(null)
   // The companions of the group, where the game tells: gone with the strip, and with a group no longer told of.
   const group = $derived(live ? groupFrom(link?.state.sections.group, now - (link?.state.updatedAt.group ?? 0)) : [])

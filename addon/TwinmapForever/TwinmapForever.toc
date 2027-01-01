@@ -61,4 +61,5 @@ GuidePathfinder.lua
 GuideWoWPro.lua
 GuideZygor.lua
 ShortestPath.lua
+PathLab.lua
 Options.lua
