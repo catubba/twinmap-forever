@@ -19,7 +19,7 @@ import { ITEM_LINES_FILE } from '../shared/item-stats'
 import { AH_NAMES_FILE } from '../shared/ah'
 import { ITEMS_FILE, type ItemFacts } from '../shared/items'
 import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
-import { areasFrom, headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
+import { areasFrom, dungeonsFrom, headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
 import { askable, tipsFrom, type ItemSources, type Tips } from '../shared/tips'
 import type { BossDrops } from '../shared/loot'
@@ -229,8 +229,8 @@ function startQuests(
       const told = JSON.stringify([section ?? null, log ?? null, objectives ?? null, areas ?? null])
       if (told === last) return
       last = told
-      const own = section ? null : logFrom(log), progress = progressFrom(objectives), heads = own && headsFrom((log as { heads?: unknown }).heads)
-      post({ ...(own ? { log: own, ...(heads && { heads }) } : { shown: shownFrom(section) }), progress, areas: areasFrom(areas) })
+      const own = section ? null : logFrom(log), progress = progressFrom(objectives), heads = own && headsFrom((log as { heads?: unknown }).heads), dungeons = own && dungeonsFrom(log)
+      post({ ...(own ? { log: own, ...(heads && { heads }), ...(dungeons && { dungeons }) } : { shown: shownFrom(section) }), progress, areas: areasFrom(areas) })
     },
     search: (typed) => new Promise((answer) => post({ search: typed, id: asked.add(answer) })),
     sources: (item) => new Promise((answer) => post({ sources: item, id: askedSources.add(answer) })),

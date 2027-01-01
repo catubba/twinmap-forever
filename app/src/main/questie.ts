@@ -736,6 +736,7 @@ export function questPins(db: Questie, shown: QuestieShown, money: Map<number, n
       if (type !== 'objective' && found && found.far < SAME_SPOT && found.who[0] === 'Npc') pin.who ??= found.who[1]
       if (pin.quests.includes(quest)) continue
       pin.quests.push(quest)
+      if (type !== 'objective' && shown.dungeons?.includes(icon.quest)) pin.dungeons = [...(pin.dungeons ?? []), quest]
       const [xpLevel, xp] = db.xp.get(icon.quest) ?? [], copper = money.get(icon.quest)
       const reward: QuestReward = { ...(xp && xpLevel && xpLevel > 0 && { level: xpLevel, xp }), ...(copper && copper > 0 && { copper }) }
       if (reward.xp || reward.copper) pin.rewards = { ...pin.rewards, [quest]: reward }

@@ -1849,6 +1849,8 @@
     }
   }
   const QUEST_PINS = { available: ['quest', 'available', 500], turnin: ['turnin', 'turnin', 1000], objective: ['objective', 'objectives', 0] } as const
+  /** Whether a pin is there for a quest of a dungeon or a raid, of those it still shows: its ! or ? is purple then. */
+  const forDungeon = (p: QuestPin): boolean => p.quests.some((q) => p.dungeons?.includes(q))
   const DIM = 0.25 // the opacity of a pin that is not of the quest in front
   // The objectives' areas, when they are drawn as areas: traced again only when the quests or the continent change.
   // As the game's own: what the addon tells of the game's map, a quest of a place alone as a round area there; the quests it does not tell (another continent, an older addon) round Questie's places, as Areas has them.
@@ -1893,7 +1895,7 @@
       // Such a pin says "around here": it stands a little aside rather than on another pin or on the character's arrow.
       const taken: Point[] = [...[...alone].filter((q) => q.p.type !== 'objective'), ...(me && me.continent === continent ? [me.units] : [])]
       for (const group of groups) {
-        const [drawing, layer, above] = QUEST_PINS[group.type], [size, html] = packPin(drawing), units = clearOf(group, taken, (size + 4) / 2 ** far)
+        const [drawing, layer, above] = QUEST_PINS[group.type], [size, html] = packPin(group.of.some((q) => forDungeon(q.p)) ? `${drawing}Dungeon` : drawing), units = clearOf(group, taken, (size + 4) / 2 ** far)
         taken.push(units)
         const tip = document.createElement('span')
         group.of.forEach((q, i) => {
@@ -1921,7 +1923,7 @@
       const tip = document.createElement('span')
       tip.append(Object.assign(document.createElement('b'), { textContent: p.name }))
       questLines(tip, p)
-      const [size, html] = packPin(drawing)
+      const [size, html] = packPin(forDungeon(p) ? `${drawing}Dungeon` : drawing)
       L.marker(at(unitsOfPlace(zone.rect, p.x, p.y)), { keyboard: false, zIndexOffset: above, opacity: lit(p.quests), icon: L.divIcon({ className: 'door', iconSize: [size, size], html }), ...(p.who && { who: p.who }) } as L.MarkerOptions & Of)
         .bindTooltip(tip, { direction: 'top', offset: [0, -size / 2], className: 'tip' })
         .on('click', () => label(p, zone))

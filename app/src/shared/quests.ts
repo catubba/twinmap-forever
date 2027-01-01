@@ -26,6 +26,8 @@ export interface QuestieShown {
   heads?: Record<number, string>
   /** The quests still to do, from the game's log: only where the objectives are off in Questie, which then holds no icon of them. */
   log?: GameQuest[]
+  /** The quests of a dungeon or a raid, of those to take and to hand in, where the addon told any. */
+  dungeons?: number[]
 }
 /** A quest in the log. */
 interface ActiveQuest {
@@ -53,6 +55,8 @@ export interface QuestPin {
   quests: string[]
   /** What each of them gives, by its line in quests: missing where nothing is known. */
   rewards?: Record<string, QuestReward>
+  /** Those of a dungeon or a raid, by their line in quests: the pin is purple for them. Missing with none. */
+  dungeons?: string[]
   /** How far each of them is, by its line in quests: only those of the log whose objectives the game words. */
   objectives?: Record<string, QuestObjective[]>
   /** Its page on Wowhead (M28-F3): the quest, where a giver or a hand-in is there for one quest; else who or what stands there. */
@@ -315,8 +319,15 @@ export function shownFrom(section: unknown): QuestieShown {
     const targets = Array.isArray(quest.targets) ? quest.targets.filter((t): t is string => typeof t === 'string') : []
     return [{ id: quest.id as number, done: quest.done === true, targets }]
   })
-  const heads = headsFrom(told.heads), log = Array.isArray(told.log) ? logFrom(told) : null
-  return { icons: { available: iconsFrom(icons.a), turnin: iconsFrom(icons.t), objective: iconsFrom(icons.o, icons.k) }, active, ...(heads && { heads }), ...(log && { log }) }
+  const heads = headsFrom(told.heads), log = Array.isArray(told.log) ? logFrom(told) : null, dungeons = dungeonsFrom(told)
+  return { icons: { available: iconsFrom(icons.a), turnin: iconsFrom(icons.t), objective: iconsFrom(icons.o, icons.k) }, active, ...(heads && { heads }), ...(log && { log }), ...(dungeons && { dungeons }) }
+}
+
+/** The quests of a dungeon or a raid a section tells (Questie's, or the game's log). An addon older than this tells none. */
+export function dungeonsFrom(section: unknown): number[] | undefined {
+  const told = typeof section === 'object' && section ? (section as Record<string, unknown>).d : null
+  const ids = (Array.isArray(told) ? told : []).filter((id): id is number => Number.isInteger(id))
+  return ids.length ? ids : undefined
 }
 
 /** The headers of the game's log, as the addon sends them: each followed by the numbers of its quests. */

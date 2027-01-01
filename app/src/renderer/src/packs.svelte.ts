@@ -78,11 +78,14 @@ export const questieHere = (): boolean => came(urlOf('questie', PACK_ICONS.quest
 // A pack's pictures are drawn a little larger than our pins: the ! and the ? as large as the game's on its map, the dot
 // of an objective whose kind is not known as large as the others (ours is a small dot of 9 px).
 const SIZES: Partial<Record<PinName, number>> = { quest: 22, turnin: 22, objective: 14 }
+// No pack has a ! and a ? of a dungeon or a raid: its gold ones, turned to the purple of ours.
+const DUNGEON: Partial<Record<PinName, 'quest' | 'turnin'>> = { questDungeon: 'quest', turninDungeon: 'turnin' }
+const TO_PURPLE = 'filter: brightness(0.58) hue-rotate(226deg) saturate(2.1)'
 /** A pin as the chosen pack draws it, ours where it has none: its size in px and its markup. */
 export function packPin(name: PinName): [number, string] {
-  const pack = packs.chosen, file = pack === 'twinmap' ? undefined : PACK_ICONS[pack][name]
+  const gold = DUNGEON[name], pack = packs.chosen, file = pack === 'twinmap' ? undefined : PACK_ICONS[pack][gold ?? name]
   const url = pack !== 'twinmap' && file ? urlOf(pack, file) : null
   if (!url || !came(url)) return [sized(pinSize(name)), pin(name, sized(pinSize(name)))]
-  const size = sized(SIZES[name] ?? pinSize(name))
-  return [size, `<img src="${url}" width="${size}" height="${size}" alt="" draggable="false">`]
+  const size = sized(SIZES[gold ?? name] ?? pinSize(name))
+  return [size, `<img src="${url}" width="${size}" height="${size}" alt="" draggable="false"${gold ? ` style="${TO_PURPLE}"` : ''}>`]
 }
