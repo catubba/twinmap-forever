@@ -147,6 +147,9 @@ export default {
     icons: '图标',
     areas: '区域',
     hint: '区域与游戏地图一样，围绕 Questie 标出每个任务目标的位置绘制。',
+    tips: '悬停时显示进度',
+    list: '在任务列表中显示任务目标',
+    listHint: '任务旁的 - 和 + 可在列表中隐藏或显示该任务的目标。',
   },
 
   graphics: {

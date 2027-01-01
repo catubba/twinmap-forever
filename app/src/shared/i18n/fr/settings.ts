@@ -146,6 +146,9 @@ export default {
     icons: 'Icônes',
     areas: 'Zones',
     hint: 'Les zones, comme sur la carte du jeu, sont tracées autour des lieux où Questie place chaque objectif.',
+    tips: 'Afficher la progression au survol',
+    list: 'Afficher les objectifs dans la liste des quêtes',
+    listHint: 'Les signes - et + à côté d’une quête masquent et affichent ses objectifs dans la liste.',
   },
 
   graphics: {

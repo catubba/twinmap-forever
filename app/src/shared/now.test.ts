@@ -67,14 +67,14 @@ test("the log in groups, as the game's log heads them: the zone the character is
   ]
   const me = at(1, 50, 50)
   const log = [
-    { name: 'Rats in the Cellar', done: false, zone: 12, level: 5, xp: 300 }, // no header told: named by its zone in QuestieDB
+    { name: 'Rats in the Cellar', done: false, zone: 12, level: 5, xp: 300, objectives: [{ text: 'Cellar Rat: 3/8', done: false }] }, // no header told: named by its zone in QuestieDB
     { name: 'Elsewhere', done: false, head: 'Zone 2' },
     { name: 'A Class Quest', done: false, head: 'Warlock', zone: 12 }, // the header wins over the zone
     { name: 'In a Dungeon', done: true, head: 'Zone 2' }, // with no place: in its group all the same
     { name: 'Nowhere', done: false }, // neither: in no group
   ]
   const rows = questRows(log, pins, MAPS, me.continent, me.at)
-  expect(rows.placed.find((r) => r.name === 'Rats in the Cellar')).toMatchObject({ group: 'Zone 1', level: 5, reward: { level: 5, xp: 300 } })
+  expect(rows.placed.find((r) => r.name === 'Rats in the Cellar')).toMatchObject({ group: 'Zone 1', level: 5, reward: { level: 5, xp: 300 }, objectives: [{ text: 'Cellar Rat: 3/8', done: false }] })
   const groups = questGroups([...rows.placed, ...rows.placeless], me.zone.name)
   expect(groups.map((g) => `${g.name}: ${g.rows.map((r) => r.name).join(', ')}`)).toEqual([
     'Zone 1: Rats in the Cellar',

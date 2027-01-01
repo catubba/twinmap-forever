@@ -642,7 +642,7 @@ export function metWhereQuestieSays(db: Questie, id: number, place: number[], ma
 }
 
 /** The quests of the log, each by the name its pins carry. */
-export function questLog(db: Questie, shown: QuestieShown): LogQuest[] {
+export function questLog(db: Questie, shown: QuestieShown, progress: Record<number, QuestObjective[]> = {}): LogQuest[] {
   return shown.active.map((q) => {
     const name = db.get('Quest', q.id, QUEST.name), zone = db.get('Quest', q.id, QUEST.zoneOrSort), head = shown.heads?.[q.id]
     const [level, xp] = db.xp.get(q.id) ?? []
@@ -653,6 +653,7 @@ export function questLog(db: Questie, shown: QuestieShown): LogQuest[] {
       // Under 0 a class, a profession, a holiday: no zone to name it by.
       ...(typeof zone === 'number' && zone > 0 && { zone }),
       ...(level && xp && { level, xp }),
+      ...(!q.done && progress[q.id] && { objectives: progress[q.id] }),
     }
   })
 }

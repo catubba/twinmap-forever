@@ -55,6 +55,6 @@ parentPort?.on('message', (asked: Asked) => {
   else if ('boss' in asked) tell({ id: asked.id, drops: db ? bossDrops(db, asked.boss, asked.items) : { drops: [], many: [] } })
   else if (db) {
     const shown = withSteps('log' in asked ? { ...shownFromLog(db, asked.log), ...(asked.heads && { heads: asked.heads }) } : withLog(db, asked.shown), asked.progress)
-    tell({ questie: db.version, pins: questPins(db, shown, questMoney((workerData as { gameFolder: string }).gameFolder), asked.progress), log: questLog(db, shown) })
+    tell({ questie: db.version, pins: questPins(db, shown, questMoney((workerData as { gameFolder: string }).gameFolder), asked.progress), log: questLog(db, shown, asked.progress) })
   }
 })

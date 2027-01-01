@@ -146,6 +146,9 @@ export default {
     icons: 'Iconos',
     areas: 'Áreas',
     hint: 'Las áreas, como en el mapa del juego, se dibujan alrededor de los lugares donde Questie sitúa cada objetivo.',
+    tips: 'Mostrar el progreso al pasar el ratón',
+    list: 'Mostrar los objetivos en la lista de misiones',
+    listHint: 'Los signos - y + junto a una misión ocultan y muestran sus objetivos en la lista.',
   },
 
   graphics: {

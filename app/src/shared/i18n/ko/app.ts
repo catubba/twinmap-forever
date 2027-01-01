@@ -194,6 +194,10 @@ export default {
     nearby: '주변',
     availableHere: '여기서 가능한 퀘스트',
     otherQuests: '기타',
+    hideQuests: '퀘스트 숨기기',
+    showQuests: '퀘스트 표시',
+    hideObjectives: '임무 숨기기',
+    showObjectives: '임무 표시',
     // As the game (GS MAP_LEGEND_TURNIN, GS OBJECTIVES_LABEL).
     handIn: '완료',
     lessXpAt: '{level}레벨부터 경험치 감소',

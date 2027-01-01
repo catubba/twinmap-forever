@@ -191,6 +191,10 @@ export default {
     nearby: '附近',
     availableHere: '此处可接任务',
     otherQuests: '其它',
+    hideQuests: '隐藏任务',
+    showQuests: '显示任务',
+    hideObjectives: '隐藏任务目标',
+    showObjectives: '显示任务目标',
     // As the game (GS MAP_LEGEND_TURNIN, GS OBJECTIVES_LABEL).
     handIn: '可完成',
     lessXpAt: '等级 {level} 起经验值减少',

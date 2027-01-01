@@ -107,6 +107,9 @@ test("a quest pin carries what each quest gives: XP from QuestieDB's own files, 
     { name: 'A Parcel for the Miller', done: false, zone: 12, level: 12, xp: 650 },
     { name: 'Rats in the Cellar', done: false, head: 'Warlock', level: 3, xp: 100 },
   ])
+  // How far each is, as the game words it: not of one ready to hand in.
+  const rats = [{ text: 'Cellar Rat: 3/8', done: false }], all = shown({}, [{ id: 7, targets: [] }, { id: 8, targets: [] }]), quests = { ...all, active: all.active.map((q) => ({ ...q, done: q.id === 7 })) }
+  expect(questLog(db, quests, { 7: [{ text: 'Parcel: 1/1', done: true }], 8: rats }).map((q) => q.objectives)).toEqual([undefined, rats])
 })
 
 test('an NPC in the places of npc-places.ts stands only there, in that zone, whatever QuestieDB says', () => {

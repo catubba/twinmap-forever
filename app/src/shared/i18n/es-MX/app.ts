@@ -189,6 +189,10 @@ export default {
     nearby: 'Alrededores',
     availableHere: 'Disponibles aquí',
     otherQuests: 'Otros',
+    hideQuests: 'Ocultar las misiones',
+    showQuests: 'Mostrar las misiones',
+    hideObjectives: 'Ocultar los objetivos',
+    showObjectives: 'Mostrar los objetivos',
     // The game's "Para entregar", cut to its verb: the row already names the quest and the word must stay short.
     handIn: 'Entregar',
     lessXpAt: 'menos PE en nivel {level}',

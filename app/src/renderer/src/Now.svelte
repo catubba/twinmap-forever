@@ -30,6 +30,7 @@
   import { distance, num, t } from '../../shared/i18n'
   import { add, frame, PART_DRAG, section, titleOf } from './frame.svelte'
   import { visitor } from './own-character.svelte'
+  import { objectives } from './packs.svelte'
 
   // onpick: a row was chosen, the map should go there. onpoint: the pointer or the keyboard is on
   // a row (or on none: null), the map should show which pin it is.
@@ -124,6 +125,11 @@
     const drop = dropOf(row)
     return drop === null ? '' : drop === 'less' ? t('app.now.lessXp') : t('app.now.lessXpAt', { level: drop })
   }
+
+  // A group of the log (a zone) folds away with its quests, and a quest's objectives on their own, as a band does (Band.svelte).
+  const stepsOf = (row: PlacelessRow): string => `steps ${row.key}`
+  /** How far a quest is, on hover over its row, where the player asked for it: not when its objectives are under it already. */
+  const stepsSaid = (row: PlacelessRow): string[] => (!objectives.tips || (objectives.list && !folded[stepsOf(row)]) ? [] : (row.objectives ?? []).map((o) => `- ${o.text}`))
 
   // The rows are ordered by the way on foot, and tell its yards: asked for all of them at once,
   // the quests of this continent and the nearest around as the crow flies.
@@ -236,12 +242,17 @@
   {#if xp || q}<span class="named">{#if q}<span class="qlevel" style:color={level ? COLOURS.levels[zoneDifficulty([q, q], level)] : undefined}>{q}</span>{/if}<span class="qname">{row.name}</span>{#if xp}<span class="qxp" class:drop={dropOf(row) !== null}>{t('map.pins.rewardXp', { xp: num(xp) })}</span>{/if}</span>{:else}<span>{row.name}</span>{/if}
 {/snippet}
 
+<!-- Hides or shows the quests of a group, or the objectives of a quest. -->
+{#snippet sign(shut: boolean, does: string, whose: string, turn: () => void)}
+  <button class="sign" aria-expanded={!shut} title={does} aria-label="{does}: {whose}" onclick={turn}><Glyph name={shut ? 'plus' : 'minus'} size={10} /></button>
+{/snippet}
+
 {#snippet place(row: NowRow)}
   <!-- A place on the other continent has no distance to walk: the row still takes the map there. -->
   <!-- The yards are those on foot where a way is known; the arrow points at the place itself. -->
   <!-- Without the character (only My pins then) there is neither distance nor arrow. -->
   {@const way = me && row.continent === me.continent ? { ...wayOf(me.at, row.at), ...(walked.yards(row.at) === undefined ? {} : { yards: walked.yards(row.at)! }) } : null}
-  {@const said = [dropSaid(row), way || !me ? '' : t('app.now.otherContinent')].filter(Boolean).join('\n')}
+  {@const said = [...stepsSaid(row), dropSaid(row), way || !me ? '' : t('app.now.otherContinent')].filter(Boolean).join('\n')}
   <button class="row" title={said || undefined} aria-current={row.key === chosen} onclick={() => pick(row)} onpointerenter={() => (over = row)} onpointerleave={() => (over = null)} onfocus={() => (over = row)} onblur={() => (over = null)}>
     {@render named(row)}
     <span class="t-{row.tone}">{row.kind}</span>
@@ -345,10 +356,18 @@
         {#each groups as group (group.name ?? '')}
           <!-- The quests in no group come last: under Other when there are groups above them, else under no title. -->
           {@const name = group.name ?? (groups.length > 1 ? t('app.now.otherQuests') : null)}
-          {#if name !== null}<h3 class="group"><span>{name}</span><span class="count">{group.rows.length}</span></h3>{/if}
-          {#each group.rows as row (row.key)}
+          <!-- A group folds only where the player asked for the objectives, as its sign shows only then; those under no title have no sign. -->
+          {@const shutAway = objectives.list && name !== null && !!folded[`group ${group.name ?? ''}`]}
+          {#if name !== null}<h3 class="group"><span>{name}</span><span class="count">{group.rows.length}</span>{#if objectives.list}{@render sign(shutAway, t(shutAway ? 'app.now.showQuests' : 'app.now.hideQuests'), name, () => fold(`group ${group.name ?? ''}`))}{/if}</h3>{/if}
+          {#each shutAway ? [] : group.rows as row (row.key)}
             <!-- In the log with no place on the map (in a dungeon, or one Questie cannot place): told, not for clicking. -->
-            {#if 'at' in row}{@render place(row as NowRow)}{:else}<div class="row still" title={dropSaid(row) || undefined}>{@render named(row)}<span class="t-{row.tone}">{row.kind}</span></div>{/if}
+            {#if 'at' in row}{@render place(row as NowRow)}{:else}<div class="row still" title={[...stepsSaid(row), dropSaid(row)].filter(Boolean).join('\n') || undefined}>{@render named(row)}<span class="t-{row.tone}">{row.kind}</span></div>{/if}
+            <!-- Its objectives, where the player asked for them: the sign at the end of the row hides those of a quest of no interest. -->
+            {#if objectives.list && row.objectives?.length}
+              {@const shut = !!folded[stepsOf(row)]}
+              <div class="steps">{@render sign(shut, t(shut ? 'app.now.showObjectives' : 'app.now.hideObjectives'), row.name, () => fold(stepsOf(row)))}</div>
+              {#each shut ? [] : row.objectives as o, i (i)}<div class="row small" class:done={o.done}><span title={o.text}>{o.text}</span></div>{/each}
+            {/if}
           {/each}
         {/each}
       </div>{/if}
@@ -424,6 +443,37 @@
   .places > .row > :first-child {
     grid-column: 2;
   }
+  /* The sign that hides or shows what is under a row is at the end of its row, past the arrow. A quest's takes no place of its own among the rows. */
+  .steps {
+    position: relative;
+    grid-column: 1 / -1;
+    height: 0;
+  }
+  .sign {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: calc(26px - var(--dense) * 5px);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .sign:hover {
+    color: var(--text);
+  }
+  .sign:focus-visible {
+    outline-offset: -2px;
+  }
+  /* An objective under its quest: the whole width, as it has no way of its own. */
+  .places > .row.small > :first-child {
+    grid-column: 2 / -2;
+    padding-left: 22px; /* under the name, past the level */
+  }
   .named {
     display: flex;
     align-items: baseline;
@@ -460,6 +510,7 @@
   }
   /* A group of the log: its header as the game words it, and how many quests are under it. */
   .group {
+    position: relative;
     grid-column: 1 / -1;
     display: flex;
     align-items: baseline;
@@ -473,6 +524,9 @@
   .group:first-child {
     height: 18px;
     padding-top: 0;
+  }
+  .group .sign {
+    height: 18px;
   }
   .group .count {
     margin-left: auto;
