@@ -11,7 +11,7 @@
   import { tilesHelp, tilesLine, type TilesStatus } from '../../shared/tiles-status'
   import { onMount, tick, untrack } from 'svelte'
   import { fade, fly } from 'svelte/transition'
-  import { pinsOfGame, type GameArea, type LogQuest, type QuestPin } from '../../shared/quests'
+  import { pinsOfGame, readyXp, type GameArea, type LogQuest, type QuestPin } from '../../shared/quests'
   import type { FixedPin } from '../../shared/services'
   import { addStop, advance, followed, gameRouteFrom, moveStop, noRoute, removeStop, routeFrom, type Route } from '../../shared/route'
   import { addonRoutesFrom, askedFrom, hearAddons } from '../../shared/addon-route'
@@ -64,7 +64,7 @@
   import type { PortraitsTold } from '../../shared/portrait'
   import { libraryOf } from '../../shared/library'
   import { exploredOf, type Sheets } from '../../shared/sheet'
-  import { objectives } from './packs.svelte'
+  import { objectives, questList } from './packs.svelte'
   import { characterOf } from '../../shared/character'
   import { goingOf } from '../../shared/player-moves'
   import { around, langNow, num, t } from '../../shared/i18n'
@@ -330,7 +330,9 @@
   const group = $derived(live ? groupFrom(link?.state.sections.group, now - (link?.state.updatedAt.group ?? 0)) : [])
   const death = $derived(live ? deathFrom(link?.state.sections.dead, now - (link?.state.updatedAt.dead ?? 0)) : null)
   let back = $state.raw<(DeathPlace & { name: string; door: boolean }) | null>(null) // where the ghost walks to, as the map places it
-  const xp = $derived(char ? experience(char) : null)
+  // What the quests of the log ready to hand in would give, where the player has it on the bar (the menu of Quests).
+  const ready = $derived(char?.level && char.max && questList.onBar ? readyXp(log, char.level) : 0)
+  const xp = $derived(char ? experience(char, ready) : null)
   // The characters the app keeps a sheet of, and the one shown. Picking another changes what the app
   // keeps of a character (bags, bank, spells), never the map, which is the one in game. A character
   // coming into the game is shown again.
@@ -858,10 +860,11 @@
         <footer>
           <p>
             <span>{xp ? t('app.panel.levelPercent', { level: char.level, percent: Math.floor(xp.percent) }) : t('app.panel.level', { level: char.level })}</span>
+            {#if xp && ready}<span class="t-quest" title={t('app.panel.xpReadyTip')}>{t('app.panel.xpReady', { xp: num(ready) })}</span>{/if}
             {#if xp}<span class="dim">{t('app.panel.xp', { xp: num(char.xp!), max: num(char.max!) })}</span>{/if}
           </p>
           {#if xp}
-            <div class="xp" role="progressbar" aria-label={t('app.panel.experience')} aria-valuenow={Math.floor(xp.percent)} style:--v="{xp.percent}%" style:--rest="{xp.rested}%"></div>
+            <div class="xp" role="progressbar" aria-label={t('app.panel.experience')} aria-valuenow={Math.floor(xp.percent)} style:--v="{xp.percent}%" style:--rest="{xp.rested}%" style:--ready="{xp.ready}%">{#if ready}<i></i>{/if}</div>
           {/if}
         </footer>
       {:else}
@@ -1537,10 +1540,17 @@
       0 -1px 0 var(--bronze-600),
       0 -2px 0 var(--ink);
   }
+  /* The level, the XP ready to hand in, and the XP of the level: in a long language at a high level the last goes under, whole. */
   footer p {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
+    column-gap: 8px;
     margin: 0 0 7px;
+    white-space: nowrap;
+  }
+  footer .dim {
+    margin-left: auto;
   }
   .dim {
     color: var(--text-dim);

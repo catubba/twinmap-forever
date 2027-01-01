@@ -105,11 +105,13 @@ export interface QuestList {
   handIn: boolean
   available: boolean
   xp: boolean
+  /** Not the list but the experience bar: the XP of the quests ready to hand in (M9-F11). */
+  onBar: boolean
 }
 
 /** The player's choices as they were saved: the nearest first and everything shown where nothing readable says otherwise. */
 export function questListFrom(saved: string | null): QuestList {
-  const list: QuestList = { byLevel: false, todo: true, handIn: true, available: true, xp: true }
+  const list: QuestList = { byLevel: false, todo: true, handIn: true, available: true, xp: true, onBar: true }
   try {
     const read = JSON.parse(saved ?? '') as Partial<QuestList> | null
     for (const key of Object.keys(list) as (keyof QuestList)[]) if (typeof read?.[key] === 'boolean') list[key] = read[key]

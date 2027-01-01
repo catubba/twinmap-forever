@@ -194,6 +194,9 @@ export function xpDrop(questLevel: number, level: number): 'less' | number | nul
   return level >= at ? 'less' : at - level <= 2 ? at : null
 }
 
+/** What handing in now every quest of the log that is ready gives a character, in XP. One whose XP is not known does not count. */
+export const readyXp = (log: LogQuest[], level: number): number => log.reduce((sum, q) => sum + (q.done && q.level && q.xp ? questXp(q.xp, q.level, level) : 0), 0)
+
 /** A quest of the log, by the name its pins carry. */
 export interface LogQuest {
   name: string
