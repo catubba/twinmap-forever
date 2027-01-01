@@ -2,6 +2,7 @@
 // Kept by this window, as the arrow is: a phone chooses its own. A picture of a pack is asked the first time a pin
 // needs it; until it came, and where it never comes (no game, no Questie), the pin is ours.
 import { PACK_ICONS, PACKS, type Pack } from '../../shared/packs'
+import { questListFrom, type QuestList } from '../../shared/now'
 import { ICON_SIZES } from './look'
 import { pin, pinSize, type PinName } from './marks'
 import { TILES } from './web'
@@ -37,6 +38,13 @@ export function setObjectiveProgress(where: 'tips' | 'list', on: boolean): void 
 export function setObjectiveLook(to: (typeof objectiveLooks)[number]): void {
   objectives.look = to
   localStorage.setItem('objective-look', to)
+}
+
+// What the list of quests shows and in which order (Now.svelte, M9-F10): kept by this window, as the pack is.
+export const questList = $state(questListFrom(localStorage.getItem('quest-list')))
+export function setQuestList(to: Partial<QuestList>): void {
+  Object.assign(questList, to)
+  localStorage.setItem('quest-list', JSON.stringify(questList))
 }
 
 // The 2D map drawn from the minimap's pictures (our tiles) or as the game's own map (M21-F6, main/parchment.ts): kept by

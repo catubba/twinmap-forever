@@ -771,6 +771,13 @@ body {
     0 0 0 1px #000,
     0 6px 16px #000000b3;
 }
+/* One in the top layer, where the panel it belongs to cannot cut it: under.ts puts it under its button. */
+.menu[popover] {
+  position: fixed;
+  inset: auto;
+  overflow-y: auto;
+  color: var(--text);
+}
 .menu .group {
   padding: 8px 12px 2px;
   font: 600 13px/17px var(--font);

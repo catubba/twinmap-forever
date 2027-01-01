@@ -7,7 +7,7 @@
   import { inApp, TILES } from './web'
   import type { Position } from '../../shared/game'
   import type { GameMap } from '../../shared/maps'
-  import { availableRows, nearbyRows, nearest, questGroups, questRows, steady, wayOf, whereIs, type NowRow, type PlacelessRow } from '../../shared/now'
+  import { availableRows, lowestFirst, nearbyRows, nearest, questGroups, questListed, questRows, steady, wayOf, whereIs, type NowRow, type PlacelessRow } from '../../shared/now'
   import { questXp, xpDrop, type LogQuest, type QuestPin } from '../../shared/quests'
   import { zoneDifficulty } from '../../shared/zone-levels'
   import { COLOURS } from './look'
@@ -30,7 +30,8 @@
   import { distance, num, t } from '../../shared/i18n'
   import { add, frame, PART_DRAG, section, titleOf } from './frame.svelte'
   import { visitor } from './own-character.svelte'
-  import { objectives } from './packs.svelte'
+  import { objectives, questList, setQuestList } from './packs.svelte'
+  import { under } from './under'
 
   // onpick: a row was chosen, the map should go there. onpoint: the pointer or the keyboard is on
   // a row (or on none: null), the map should show which pin it is.
@@ -119,8 +120,8 @@
   const me = $derived(pos?.inst ? null : whereIs(maps, pos))
   const around = $derived(nearbyRows(maps, quests, fixed, side))
   // A quest's XP for the character, as the pins' tooltips tell it (none at the level cap), and whether it drops soon (xpDrop).
-  const xpOf = (row: PlacelessRow): number => (row.reward?.xp && row.reward.level && xpLevel !== null ? (xpLevel === undefined ? row.reward.xp : questXp(row.reward.xp, row.reward.level, xpLevel)) : 0)
-  const dropOf = (row: PlacelessRow): 'less' | number | null => (row.reward?.level && xpLevel ? xpDrop(row.reward.level, xpLevel) : null)
+  const xpOf = (row: PlacelessRow): number => (questList.xp && row.reward?.xp && row.reward.level && xpLevel !== null ? (xpLevel === undefined ? row.reward.xp : questXp(row.reward.xp, row.reward.level, xpLevel)) : 0)
+  const dropOf = (row: PlacelessRow): 'less' | number | null => (questList.xp && row.reward?.level && xpLevel ? xpDrop(row.reward.level, xpLevel) : null)
   const dropSaid = (row: PlacelessRow): string => {
     const drop = dropOf(row)
     return drop === null ? '' : drop === 'less' ? t('app.now.lessXp') : t('app.now.lessXpAt', { level: drop })
@@ -137,6 +138,11 @@
   const crowd = $derived(me ? nearest(around, me.continent, me.at, AROUND) : [])
   const takes = $derived(me ? availableRows(quests, maps, me.zone.area, me.at) : [])
   const walked = feet(() => (me ? { continent: me.continent, from: me.at, to: [...journal.placed.filter((row) => row.continent === me.continent), ...crowd, ...takes].map((row) => row.at), reach: REACH } : null))
+  /** The rows of the quests, which come the nearest first, in the order the player chose. */
+  const inOrder = <R extends PlacelessRow>(rows: R[]): R[] => (questList.byLevel ? lowestFirst(rows) : rows)
+  // Whether there is any quest at all, listed or not.
+  const anyQuest = $derived(journal.placed.length + journal.placeless.length + takes.length > 0)
+  let questMenu = $state<HTMLElement>()
   // The order of the rows holds for a few seconds; how far and which way follow every reading.
   let here: { rows: NowRow[]; at: number } | null = null
   let near: { rows: NowRow[]; at: number } | null = null
@@ -151,10 +157,11 @@
     here = steady(here, [...onFoot(journal.placed.filter((row) => row.continent === continent)), ...journal.placed.filter((row) => row.continent !== continent)], now)
     near = steady(near, onFoot(crowd).slice(0, NEAR), now)
     taken = steady(taken, onFoot(takes), now)
-    return { here: here.rows, placeless: journal.placeless, near: near.rows, takes: taken.rows }
+    const listed = (row: PlacelessRow): boolean => questListed(questList, row)
+    return { here: here.rows.filter(listed), placeless: journal.placeless.filter(listed), near: near.rows, takes: questList.available ? inOrder(taken.rows) : [] }
   })
   // The log in groups, as the game's log heads them, the zone the character is in first.
-  const groups = $derived(questGroups<PlacelessRow>([...lists.here, ...lists.placeless], me?.zone.name))
+  const groups = $derived(questGroups<PlacelessRow>([...lists.here, ...lists.placeless], me?.zone.name).map((g) => ({ ...g, rows: inOrder(g.rows) })))
   // My pins, the saved ones (not the temporary), the nearest first and those of the other continent last.
   // Without the character (the game closed) they are all there still, as they were saved.
   // A click takes the map to one, where its label renames it.
@@ -202,7 +209,7 @@
   function clicked(e: MouseEvent): void {
     const on = e.target as Element
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return
-    if (on.closest('.leaflet-container') || ((on.closest('.now') || on.closest('.block')) && !on.closest('button'))) chosen = null
+    if (on.closest('.leaflet-container') || ((on.closest('.now') || on.closest('.block')) && !on.closest('button, .menu'))) chosen = null
   }
   // Attention: what wants doing first. Its one row for now: dead, the way back to life.
   const attention = $derived<NowRow[]>(back ? [{ key: 'death', name: back.name, kind: back.door ? t('app.now.entrance') : t('app.now.corpse'), tone: 'service', continent: back.continent, at: back.at }] : [])
@@ -349,9 +356,23 @@
   <div class="block-home"><div class="block surface" use:section={'quests'}>
   {@render handle('quests')}
   <Stops id="quests">
-  {#if lists.here.length + lists.placeless.length + lists.takes.length}
-    <Band id="quests" text={t('app.now.quests')} count={lists.here.length + lists.placeless.length} />
+  {#if anyQuest}
+    <Band id="quests" text={t('app.now.quests')} count={lists.here.length + lists.placeless.length}>
+      <button class="listing" popovertarget="quest-list" title={t('app.now.listing')} aria-label={t('app.now.listing')} onclick={(e) => under(e.currentTarget, questMenu!, 260)}><Glyph name="sliders" size={14} /></button>
+    </Band>
+    <!-- What the list shows, and its order. -->
+    <div class="menu" id="quest-list" popover="auto" role="group" aria-label={t('app.now.listing')} bind:this={questMenu}>
+      <div class="group">{t('app.now.order')}</div>
+      {#each [false, true] as byLevel (byLevel)}
+        <label class="item"><input type="radio" class="check" name="quest-order" checked={questList.byLevel === byLevel} onchange={() => setQuestList({ byLevel })} />{t(byLevel ? 'app.now.lowestFirst' : 'app.now.nearestFirst')}</label>
+      {/each}
+      <div class="group">{t('app.now.show')}</div>
+      {#each [['todo', 'app.now.toDo'], ['handIn', 'app.now.toHandIn'], ['available', 'app.now.availableHere'], ['xp', 'app.now.questXp']] as const as [part, name] (part)}
+        <label class="item"><input type="checkbox" class="check" checked={questList[part]} onchange={(e) => setQuestList({ [part]: e.currentTarget.checked })} />{t(name)}</label>
+      {/each}
+    </div>
     {#if !folded.quests}
+      {#if !groups.length && !lists.takes.length}<p class="unlisted">{t('app.now.noneListed')}</p>{/if}
       {#if groups.length}<div class="rows places">
         {#each groups as group (group.name ?? '')}
           <!-- The quests in no group come last: under Other when there are groups above them, else under no title. -->
@@ -479,6 +500,28 @@
     align-items: baseline;
     gap: 6px;
   }
+  /* The button of what the list shows, at the end of its title. */
+  .listing {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: 0 -5px 0 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .listing:hover {
+    color: var(--gold);
+  }
+  .unlisted {
+    margin: 0;
+    padding: 10px 16px 14px;
+    color: var(--text-dim);
+    text-wrap: pretty;
+  }
   .qname {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -509,7 +552,7 @@
     cursor: default;
   }
   /* A group of the log: its header as the game words it, and how many quests are under it. */
-  .group {
+  h3.group {
     position: relative;
     grid-column: 1 / -1;
     display: flex;
@@ -521,14 +564,14 @@
     color: var(--gold);
     opacity: 0.85;
   }
-  .group:first-child {
+  h3.group:first-child {
     height: 18px;
     padding-top: 0;
   }
-  .group .sign {
+  h3.group .sign {
     height: 18px;
   }
-  .group .count {
+  h3.group .count {
     margin-left: auto;
     color: var(--text-dim);
   }
