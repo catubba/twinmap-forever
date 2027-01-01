@@ -19,6 +19,7 @@ Locale_deDE.lua
 Locale_ruRU.lua
 Locale_koKR.lua
 Locale_zhCN.lua
+Locale_zhTW.lua
 TwinmapForever.lua
 Moves.lua
 Strip.lua
