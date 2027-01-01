@@ -79,6 +79,13 @@ export default {
     hint: 'Wenn „Folgen“ an ist und Ihr die Karte verschiebt und dann in Ruhe lasst. Ist „Folgen“ aus, bleibt die Karte, wo Ihr sie hingeschoben habt.',
   },
 
+  roads: {
+    label: 'Wege zu Fuß',
+    balanced: 'Ausgewogen',
+    prefer: 'Straßen bevorzugen',
+    hint: 'Mit „Straßen bevorzugen“ bleiben sie mehr auf den Straßen, auch wenn der Weg etwas länger ist. Die Entfernungen zu Fuß richten sich ebenfalls danach.',
+  },
+
   arrow: {
     title: 'Pfeil',
     colour: 'Farbe',
@@ -129,11 +136,20 @@ export default {
     hint: 'Für verfügbare Quests, Quests zum Abgeben und Questziele. Wo die gewählten Symbole keines haben, erscheint das von Twinmap.',
   },
 
+  iconSize: {
+    label: 'Symbolgröße',
+    hint: 'Für Quests, Questziele, NSC, Erze, Kräuter und die übrigen Symbole der Karte. Bosse und Meine Markierungen bleiben, wie sie sind.',
+  },
+
   objectives: {
     label: 'Questziele',
     icons: 'Symbole',
     areas: 'Bereiche',
-    hint: 'Die Bereiche werden wie auf der Spielkarte um die Orte gezeichnet, an denen Questie jedes Questziel zeigt.',
+    game: 'Bereiche des Spiels',
+    hint: 'Die Bereiche werden wie auf der Spielkarte um die Orte gezeichnet, an denen Questie jedes Questziel zeigt. Die Bereiche des Spiels sind die seiner eigenen Karte.',
+    tips: 'Fortschritt beim Darüberfahren zeigen',
+    list: 'Questziele in der Questliste zeigen',
+    listHint: 'Mit - und + neben einer Quest blendest du ihre Questziele in der Liste aus und ein.',
   },
 
   graphics: {

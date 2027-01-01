@@ -10,7 +10,7 @@
 // standing for it until then, where Shortest Path bakes the walks between its places.
 import { unitsOfWorld, worldOfUnits } from './geo'
 import { t } from './i18n'
-import { span, type Journey } from './journey'
+import { legWords, span, type Journey } from './journey'
 import { drawn } from './maps'
 import type { Pin } from './send'
 import type { Travel, VesselStop } from './services'
@@ -107,7 +107,8 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
     }
     const stops = line.stops.map((s) => add(s.at, s.name ?? nameOf(s.at)))
     // ponytail: a ship's whole way is drawn, past a third stop too (Menethil, Southshore, Auberdine); cut it between its two docks if that shows.
-    const way = vessel?.way.flatMap((run) => run.points.map(([x, y]) => where(run.continent, { x, y })))
+    const recorded = vessel?.way.flatMap((run) => run.points.map(([x, y]) => where(run.continent, { x, y })))
+    const way = recorded && recorded.length > 0 ? recorded : undefined
     line.stops.forEach((s, i) =>
       line.stops.forEach((o, j) => {
         if (i === j || flat(s.at, o.at) + Math.abs(s.at[3] - o.at[3]) < 1) return
@@ -205,27 +206,11 @@ export function plan(ask: PlanAsk, travel: Travel, walk: Walk): PlanLeg[] | null
   return legs
 }
 
-/**
- * What the row of a leg says. A walk names where it leads when the game names that place (a flight master, a harbour,
- * the place chosen); before a lift, the tram or a portal it is only a walk, their names being Shortest Path's English.
- */
+/** What the row of a leg says: of a lift whether it goes up, which only the planner knows; of the others legWords. */
 export function legText(legs: PlanLeg[], i: number): string {
-  const leg = legs[i]!, next = legs[i + 1], wait = span(Math.round(leg.wait ?? 0)), place = leg.name
-  switch (leg.mode) {
-    case 'walk':
-      return !next || ['flight', 'boat', 'zeppelin'].includes(next.mode) ? t('app.journey.walk', { place }) : t('app.journey.walkOn')
-    case 'flight':
-    case 'boat':
-    case 'zeppelin':
-    case 'teleport':
-      return t(leg.mode === 'teleport' ? 'app.journey.hearth' : `app.journey.${leg.mode}`, { place, wait })
-    case 'lift':
-      return t((leg.to[3] ?? 0) > (leg.from[3] ?? 0) ? 'app.journey.liftUp' : 'app.journey.liftDown', { wait })
-    case 'tram':
-      return t('app.journey.tram', { wait })
-    default:
-      return t(leg.mode === 'portal' ? 'app.journey.portal' : 'app.journey.passage')
-  }
+  const leg = legs[i]!
+  if (leg.mode !== 'lift') return legWords(leg.mode, legs[i + 1]?.mode, leg.name, leg.wait ?? 0)
+  return t((leg.to[3] ?? 0) > (leg.from[3] ?? 0) ? 'app.journey.liftUp' : 'app.journey.liftDown', { wait: span(Math.round(leg.wait ?? 0)) })
 }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)

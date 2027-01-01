@@ -11,13 +11,15 @@
   import { tilesHelp, tilesLine, type TilesStatus } from '../../shared/tiles-status'
   import { onMount, tick, untrack } from 'svelte'
   import { fade, fly } from 'svelte/transition'
-  import type { LogQuest, QuestPin } from '../../shared/quests'
+  import { pinsOfGame, readyXp, type GameArea, type LogQuest, type QuestPin } from '../../shared/quests'
   import type { FixedPin } from '../../shared/services'
   import { addStop, advance, followed, gameRouteFrom, moveStop, noRoute, removeStop, routeFrom, type Route } from '../../shared/route'
+  import { addonRoutesFrom, askedFrom, hearAddons } from '../../shared/addon-route'
+  import type { GameMap } from '../../shared/maps'
   import { kept } from './kept.svelte'
-  import { demo, inApp } from './web'
+  import { demo, inApp, TILES } from './web'
   import { followFrom, goneFrom, inboxFrom, setFrom } from '../../shared/send'
-  import { journeyFrom, type Journey } from '../../shared/journey'
+  import { guidesIn, journeyFrom, type Journey } from '../../shared/journey'
   import Now from './Now.svelte'
   import SpaceSketch from './SpaceSketch.svelte'
   import Stops from './Stops.svelte'
@@ -60,10 +62,12 @@
   import { dropperFor, type Boss, type Dropper } from '../../shared/loot'
   import ShoppingList from './ShoppingList.svelte'
   import { addTo, setGoal, shoppingFrom, wantFrom } from '../../shared/shopping'
+  import type { Rests } from '../../shared/rested'
   import { firstName, knownOf, shownOf } from '../../shared/characters'
   import type { PortraitsTold } from '../../shared/portrait'
   import { libraryOf } from '../../shared/library'
   import { exploredOf, type Sheets } from '../../shared/sheet'
+  import { objectives, questList } from './packs.svelte'
   import { characterOf } from '../../shared/character'
   import { goingOf } from '../../shared/player-moves'
   import { around, langNow, num, t } from '../../shared/i18n'
@@ -100,8 +104,10 @@
   let readoutWidth = $state(0)
   // The quests of the log, with a pin or without.
   let log = $state.raw<LogQuest[]>([])
+  let gameAreas = $state.raw<GameArea[]>([]) // where the game's own map puts the quests
   window.twinmap.onQuests((status) => {
     quests = status.pins
+    gameAreas = status.areas ?? []
     if (status.log || status.questie === null) log = status.log ?? [] // QuestieDB gone: its quests go too
     if (status.fixed) fixed = status.fixed
   })
@@ -111,6 +117,17 @@
   const setRoute = (to: Route): void => {
     keptRoute.value = to
   }
+  // The maps of the game: an addon's stops come as a map and a percent of it, and need these to be placed.
+  let maps = $state.raw<GameMap[]>([])
+  // The objectives of the list lie where the map draws them: with the game's areas, at the game's own places.
+  const listQuests = $derived(objectives.look === 'game' ? pinsOfGame(quests, gameAreas, maps) : quests)
+  $effect(() => {
+    if (!mapReady || maps.length) return
+    void fetch(`${TILES}/maps.json`)
+      .then((answer) => answer.json() as Promise<GameMap[]>)
+      .then((list) => (maps = list))
+      .catch(() => {})
+  })
   // The shopping lists (M10-F4), kept the same way: a + puts a recipe or an item on the list of the character picked.
   const keptShopping = kept('shopping', shoppingFrom)
   const addToList = (item: number, spell?: number): void => {
@@ -159,6 +176,15 @@
     const again = setInterval(() => void window.twinmap.extSight(ids, maps), PHONE_SAYS)
     return () => clearInterval(again)
   })
+  // The game's own areas are traced by the addon only while a screen draws them: a phone says so again and again, and when it does not it says nothing.
+  $effect(() => {
+    const on = objectives.look === 'game'
+    if (!phone) return void window.twinmap.questAreas(on)
+    if (!on) return
+    void window.twinmap.questAreas(true)
+    const again = setInterval(() => void window.twinmap.questAreas(true), PHONE_SAYS)
+    return () => clearInterval(again)
+  })
   // Those Add panel offers: of the addons that are on, for this character, and not in the open workspace.
   const offered = $derived((inApp ? (ext?.addons ?? []) : []).filter((a) => a.here && !ext?.off.includes(a.id)).flatMap((a) => a.panels.filter((p) => !p.off && !frame.ext.here.includes(layoutId(p.id))).map((p) => ({ ...p, addon: a.title }))))
   // Tiles and setup come with every snapshot: taken only when they say something else.
@@ -191,8 +217,9 @@
     if (to === 'layers') void tick().then(() => mapView?.openLayers())
   }
   window.twinmap.onSetup((told) => {
-    // Another language chosen (here or on the computer): the page loads again, every text in it.
-    if (told.lang && told.lang !== langNow()) {
+    // Another language chosen (here or on the computer): the page loads again, every text in it. So it does when the ways
+    // on foot take to the roads or leave them: every line and distance is asked again.
+    if ((told.lang && told.lang !== langNow()) || (setup && !!told.roads !== !!setup.roads)) {
       sessionStorage.setItem('view', onSetup ? 'setup' : onSettings ? 'settings' : '')
       location.reload()
       return
@@ -248,6 +275,20 @@
     setRoute(advance(route))
     if (route.sent && route.t) void window.twinmap.sendStep({ t: route.t, at: route.next + 1 })
   }
+  // A route another addon set (TwinmapAPI.v1, me:Route): Next stop and the line on the map follow it. A route the player
+  // made, or one of another addon, is left as it is. Each thing asked is done once, whatever the link does in between.
+  const keptAsked = kept('asked', askedFrom)
+  const addonRoutes = $derived(live ? addonRoutesFrom(link?.state.sections.addonroute) : [])
+  $effect(() => {
+    if (!keptRoute.heard || !keptAsked.heard || !ext) return
+    const { route: to, done } = hearAddons(route, keptAsked.value, addonRoutes, maps, ext.off)
+    if (done === keptAsked.value) return
+    keptAsked.value = done
+    if (to === route) return
+    setRoute(to)
+    if (to.sent && to.t) void window.twinmap.sendStep({ t: to.t, at: to.next + 1 })
+    else if (route.sent || (gameRoute && to.stops !== route.stops)) void window.twinmap.sendRoute(false)
+  })
   // The game may still have the route as it was before the last change here: it is let go there too.
   function clear(): void {
     if (route.sent || gameRoute) void window.twinmap.sendRoute(false)
@@ -258,8 +299,6 @@
     if (left.stops.length) setRoute(left)
     else clear()
   }
-  // The journey Shortest Path guides in the game.
-  const journey = $derived(live ? journeyFrom(link?.state.sections.journey) : null)
   // The guide the player follows in another addon (M14), whole, with the step it is on; and its places for the map.
   const guide = $derived(live ? guideFrom(link?.state.sections.guide, link?.state.sections.guidelive, link?.state.sections.guides) : undefined)
   const guidePlaces = $derived(guideMarks(guide))
@@ -284,19 +323,27 @@
   // guide's target with no steps. A guide read with a target of its own wins, also when it sends that target to TomTom.
   const waypoint = $derived(live ? waypointFrom(link?.state.sections.waypoint) : null)
   const guideTarget = $derived((guide?.kind === 'guide' || guide?.kind === 'private') && guide.target ? { ...guide.target, source: guide.source } : waypoint && { ...waypoint, source: waypoint.source ?? '', ...(!waypoint.source && { label: t('app.guide.mapPin') }) })
-  // Shortest Path is in the game: its API answers, and the addon tells its journey, or that there is none, at least
-  // every 30 seconds (Strip.lua, REFRESH). Without it the map plans the journey itself (M24-F5): planned, told in Now.
-  const shortestPath = $derived(live && now - (link?.state.updatedAt.journey ?? 0) < 65_000)
+  // Shortest Path is in the game, or PathLab: its API answers, and the addon tells its journey, or that there is none, at least
+  // every 30 seconds (Strip.lua, REFRESH). Without them, or where PathLab has no way (guidesIn), the map plans the journey
+  // itself (M24-F5): planned, told in Now.
+  const toldJourney = $derived(link?.state.sections.journey), toldWay = $derived(link?.state.sections.journeyway)
+  const shortestPath = $derived(live && now - (link?.state.updatedAt.journey ?? 0) < 65_000 && guidesIn(toldJourney))
+  // The journey it guides. Read again only when one of its sections comes, not at every snapshot: PathLab's line is long.
+  const journey = $derived(shortestPath ? journeyFrom(toldJourney, toldWay) : null)
   let planned = $state.raw<Journey | null>(null)
   // The companions of the group, where the game tells: gone with the strip, and with a group no longer told of.
   const group = $derived(live ? groupFrom(link?.state.sections.group, now - (link?.state.updatedAt.group ?? 0)) : [])
   const death = $derived(live ? deathFrom(link?.state.sections.dead, now - (link?.state.updatedAt.dead ?? 0)) : null)
   let back = $state.raw<(DeathPlace & { name: string; door: boolean }) | null>(null) // where the ghost walks to, as the map places it
-  const xp = $derived(char ? experience(char) : null)
+  // What the quests of the log ready to hand in would give, where the player has it on the bar (the menu of Quests).
+  const ready = $derived(char?.level && char.max && questList.onBar ? readyXp(log, char.level) : 0)
+  const xp = $derived(char ? experience(char, ready) : null)
   // The characters the app keeps a sheet of, and the one shown. Picking another changes what the app
   // keeps of a character (bags, bank, spells), never the map, which is the one in game. A character
   // coming into the game is shown again.
   let sheets = $state.raw<Sheets>({})
+  let rests = $state.raw<Rests>({})
+  window.twinmap.onRests((all) => (rests = all))
   window.twinmap.onSheets((all) => {
     sheets = all
   })
@@ -535,7 +582,7 @@
 <!-- The top row is the window's title bar too: it drags the window, a double click maximizes it. -->
 <header class="top" class:editing={frame.editing} class:full={phone && extHere}>
   {#if onSetup === false}
-    <Picker known={characters} {shown} {now} onpick={(key) => (picked = key)} onforget={(key) => void window.twinmap.forgetSheet(key)} />
+    <Picker known={characters} {rests} {shown} {now} onpick={(key) => (picked = key)} onforget={(key) => void window.twinmap.forgetSheet(key)} />
   {/if}
   {#if !onSetup}
     <nav aria-label={t('app.top.sections')} class:editing={frame.editing && frame.spaces.length > 1} class:many={frame.spaces.length > 3}>
@@ -704,7 +751,7 @@
 <div class="stash" inert bind:this={stashBox}>
   <div class="mapbox" style:--readout="{readoutWidth}px" use:section={'map'}>
     {#if mapReady}
-      <Stops id="map"><Map {character} explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} {library} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={minutesFrom(link?.state.sections.time)} serverAhead={link?.state.ahead} rides={link?.rides} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onloop={(stops) => setRoute({ stops, next: 0, sent: false, loop: true })} onunroute={unstop} onnpc={(pin) => (npc = pin)} onboss={(b) => (boss = b)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
+      <Stops id="map"><Map {character} explored={exploredOf(shown ? sheets[shown.key]?.pieces : undefined)} {library} flights={travelling.flights} bind={travelling.bind} stone={travelling.stone} fast={travelling.fast} {shortestPath} bind:planned {pos} {group} {death} noted={!!(setup?.gameFolder && !setup.addon) || (paused && mapReady) || (!!status?.line && mapReady)} level={char?.level} parchment={tiles?.state === 'ready' ? tiles.parchment : undefined} gameTime={minutesFrom(link?.state.sections.time)} serverAhead={link?.state.ahead} rides={link?.rides} gameTimeAt={link?.state.updatedAt.time} skills={char?.name ? sheets[char.name]?.pieces.skills : undefined} who={char?.name} cls={characters.find((c) => c.key === char?.name)?.class} xpLevel={char ? (xp ? char.level : null) : undefined} bind:back kills={live ? link?.state.sections.kills : undefined} battleground={live ? link?.state.sections.bg : undefined} bind:looking at={link?.state.updatedAt.pos} bind:this={mapView} {insideReady} {quests} {log} {gameAreas} {fixed} side={char?.side} {live} {inbox} removed={live ? goneFrom(link?.state.sections.marks) : []} set={live ? setFrom(link?.state.sections.marks) : []} gameFollows={live ? followFrom(link?.state.sections.follow) : null} {journey} {route} {guidePlaces} {guideTarget} marked={shopVendors} {ext} onmarks={(ids, maps) => (marksWanted = { ids, maps })} onroute={(stop) => setRoute(addStop(route, stop))} onloop={(stops) => setRoute({ stops, next: 0, sent: false, loop: true })} onunroute={unstop} onnpc={(pin) => (npc = pin)} onboss={(b) => (boss = b)} onsettings={(category) => (sessionStorage.setItem('settings', category), (onSettings = true))} /></Stops>
     {:else if tiles}
       <div class="making" class:failed={tiles.state === 'failed' || tiles.state === 'no-game'}>
         <p>{tilesLine(tiles)}</p>
@@ -782,7 +829,7 @@
     </div></div>
     <Now
       {pos}
-      {quests}
+      quests={listQuests}
     {log}
       noQuestieDb={!!setup?.gameFolder && !setup.questie}
       {fixed}
@@ -823,10 +870,11 @@
         <footer>
           <p>
             <span>{xp ? t('app.panel.levelPercent', { level: char.level, percent: Math.floor(xp.percent) }) : t('app.panel.level', { level: char.level })}</span>
+            {#if xp && ready}<span class="t-quest" title={t('app.panel.xpReadyTip')}>{t('app.panel.xpReady', { xp: num(ready) })}</span>{/if}
             {#if xp}<span class="dim">{t('app.panel.xp', { xp: num(char.xp!), max: num(char.max!) })}</span>{/if}
           </p>
           {#if xp}
-            <div class="xp" role="progressbar" aria-label={t('app.panel.experience')} aria-valuenow={Math.floor(xp.percent)} style:--v="{xp.percent}%" style:--rest="{xp.rested}%"></div>
+            <div class="xp" role="progressbar" aria-label={t('app.panel.experience')} aria-valuenow={Math.floor(xp.percent)} style:--v="{xp.percent}%" style:--rest="{xp.rested}%" style:--ready="{xp.ready}%">{#if ready}<i></i>{/if}</div>
           {/if}
         </footer>
       {:else}
@@ -1504,10 +1552,17 @@
       0 -1px 0 var(--bronze-600),
       0 -2px 0 var(--ink);
   }
+  /* The level, the XP ready to hand in, and the XP of the level: in a long language at a high level the last goes under, whole. */
   footer p {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
+    column-gap: 8px;
     margin: 0 0 7px;
+    white-space: nowrap;
+  }
+  footer .dim {
+    margin-left: auto;
   }
   .dim {
     color: var(--text-dim);

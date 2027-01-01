@@ -298,6 +298,7 @@ const STUB = `
   function UnitXP() return GAME.xp end
   function UnitXPMax() return GAME.xpMax end
   function GetXPExhaustion() return GAME.rested end
+  function IsResting() return GAME.resting == true end
   function UnitFactionGroup(unit) local c = CREATURE_OF(unit) if c then return c.faction end return GAME.faction end -- "Alliance", "Horde"; unset, the game does not tell
   Settings = {
     RegisterCanvasLayoutCategory = function(panel, name) return { panel = panel, name = name } end,
@@ -320,6 +321,7 @@ const STUB = `
       return 0, CreateVector2D((map - 1429) * 5000 + (0.5 - at.y) * 2000, (0.5 - at.x) * 2000)
     end,
     GetMapPosFromWorldPos = function(_, world, map)
+      map = map or GAME.map -- asked for no map, the game chooses the one the place is on
       return map, CreateVector2D(0.5 - world.y / 2000, 0.5 - (world.x - (map - 1429) * 5000) / 2000)
     end,
     -- The place on a map is told only for the map the character is on.

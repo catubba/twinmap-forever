@@ -79,6 +79,13 @@ export default {
     hint: 'Quand « Suivre » est activé et que vous déplacez la carte, puis n’y touchez plus. Quand « Suivre » est désactivé, la carte reste où vous l’avez mise.',
   },
 
+  roads: {
+    label: 'Chemins à pied',
+    balanced: 'Équilibrés',
+    prefer: 'Préférer les routes',
+    hint: 'Avec « Préférer les routes », ils suivent davantage les routes, même s’ils sont un peu plus longs. Les distances à pied en tiennent compte aussi.',
+  },
+
   arrow: {
     title: 'Flèche',
     colour: 'Couleur',
@@ -129,11 +136,20 @@ export default {
     hint: 'Pour les quêtes disponibles, les quêtes à rendre et les objectifs. Quand les icônes choisies n’en ont pas, celle de Twinmap s’affiche.',
   },
 
+  iconSize: {
+    label: 'Taille des icônes',
+    hint: 'Pour les quêtes, les objectifs, les PNJ, les gisements, les herbes et les autres icônes de la carte. Les boss et Mes repères restent tels quels.',
+  },
+
   objectives: {
     label: 'Objectifs',
     icons: 'Icônes',
     areas: 'Zones',
-    hint: 'Les zones, comme sur la carte du jeu, sont tracées autour des lieux où Questie place chaque objectif.',
+    game: 'Zones du jeu',
+    hint: 'Les zones, comme sur la carte du jeu, sont tracées autour des lieux où Questie place chaque objectif. Les zones du jeu sont celles que dessine sa propre carte.',
+    tips: 'Afficher la progression au survol',
+    list: 'Afficher les objectifs dans la liste des quêtes',
+    listHint: 'Les signes - et + à côté d’une quête masquent et affichent ses objectifs dans la liste.',
   },
 
   graphics: {

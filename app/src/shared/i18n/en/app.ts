@@ -296,6 +296,14 @@ export default {
     actGone: 'It is no longer in the panel.',
     actProtected: 'The game allows that only from its own buttons.',
     actNoAnswer: 'No answer from the game.',
+    // Buttons for the row the player selects in a list of the panel: the line above them, before and after one is selected.
+    // {name}: what the row is about (a character, an item, a zone), as the panel shows it. One line, about 250 px.
+    rowFirst: 'Select a row first',
+    rowFor: 'For {name}',
+    // In place of {label} in actDone and actNotDone, for a button of a row: "Ysolde, Bags: done."
+    rowAct: '{name}, {label}',
+    // On the distance and arrow of a row to select: the tooltip.
+    toPlace: 'Show {name} on the map',
   },
 
   // In a phone's browser, while the app on the computer is still being set up (App.svelte).
@@ -321,6 +329,10 @@ export default {
     levelPercent: 'Level {level}, {percent}%',
     // Under level, dim. {xp} and {max}: numbers of experience points.
     xp: '{xp} of {max} xp',
+    // Between the level and app.panel.xp, in yellow: the XP of the quests ready to hand in. {xp}: a number. Very short: the three are on one line.
+    xpReady: '+{xp} ready',
+    // Its tooltip.
+    xpReadyTip: 'XP of the quests ready to hand in',
     // The experience bar, read aloud only; the title of its panel too, once taken out of Now (M20-F7).
     experience: 'Experience',
     // The panel Experience with no character known yet: what to do in the game.
@@ -340,8 +352,27 @@ export default {
     nearby: 'Nearby',
     // Under the quests of the log, in the Quests band, folded on its own: the quests to take in the zone the character is in.
     availableHere: 'Available here',
+    // The button at the end of the title Quests, which opens a small menu: the order of the quests, and which ones are listed. Its tooltip.
+    listing: 'Order and filters',
+    // The first heading of that menu, over the two below, one of which is chosen. Short.
+    order: 'Order',
+    nearestFirst: 'Nearest first',
+    lowestFirst: 'Lowest level first',
+    // The second heading, over boxes to tick: the quests with objectives still to do, those ready to hand in, app.now.availableHere, and the XP beside each name. Short.
+    show: 'Show',
+    toDo: 'To do',
+    toHandIn: 'To hand in',
+    questXp: 'XP of each quest',
+    // The last box: on the experience bar, a yellow stripe for the XP of the quests ready to hand in.
+    xpOnBar: 'XP to hand in, on the bar',
+    // In place of the list when there are quests, but none of the kinds ticked.
+    noneListed: 'None of your quests is of a kind shown here.',
     // Over the quests of the log that fit in no group (no header in the game's log, no zone in QuestieDB), last, when there are other groups. The game's own word (GS OTHER).
     otherQuests: 'Other',
+    hideQuests: 'Hide the quests',
+    showQuests: 'Show the quests',
+    hideObjectives: 'Hide the objectives',
+    showObjectives: 'Show the objectives',
     // The word of a row, in its second cell: short.
     handIn: 'Hand in',
     // On hover over the row of a quest whose XP is purple: the level from which it gives less XP (the next or the one after). {level}: a number.
@@ -497,7 +528,7 @@ export default {
     getOptional: 'Get {name} on CurseForge',
     retry: 'Try again',
     // Shown on the page of the addon and on the page of the game, in a box of its own.
-    photosensitivity: 'Photosensitivity warning: the addon sends data by changing the colors of a one pixel line at the edge of the game window, many times per second. Its settings in the game can slow it down or pause it.',
+    photosensitivity: 'Photosensitivity warning: the addon sends data by changing the colors of a line one pixel thick (two on a Mac) at the edge of the game window, many times per second. Its settings in the game can pause it.',
     // Each page: a title (short, also in the row on top), why it is there, then what is true now.
     game: {
       title: 'Find the game',

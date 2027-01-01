@@ -10,7 +10,7 @@ import { app, screen } from 'electron'
 import koffi from 'koffi'
 import type { Rect } from '../shared/window'
 import type { Edge } from './capture'
-import { contentTop, FOREVER_PROGRAM, inContent, windowRecord, type WindowRecord } from './capture-darwin-frame'
+import { FOREVER_PROGRAM, inContent, topAgain, windowRecord, type WindowRecord } from './capture-darwin-frame'
 import { problemList } from './capture-linux-frame'
 
 const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
@@ -143,7 +143,7 @@ export function windowState(id: WindowHandle): 'gone' | 'minimized' | 'open' {
 }
 
 type Layout = { width: number; height: number; scale: number; titleBar: number }
-type Frame = Layout & { address: bigint; length: number; top: number; confirmed: boolean; nextScan: number }
+type Frame = Layout & { address: bigint; length: number; top: number; strip: number; confirmed: boolean; nextScan: number }
 type Capture = { id: WindowHandle; geometry: string; child: ChildProcess; lockFd: number; sharedFd?: number; frame?: Frame; deadline: number; idle: NodeJS.Timeout }
 
 let active: Capture | undefined
@@ -243,7 +243,7 @@ function startCapture(id: WindowHandle, geometry: string): Capture | undefined {
         }
         const address = BigInt(map(null, length, 1, 1, frameFd, 0) as number | bigint) // PROT_READ, MAP_SHARED
         if (address === 0n || address === 0xffff_ffff_ffff_ffffn) throw new Error('could not map the shared frame')
-        capture.frame = { width, height, scale, titleBar, address, length, top: 0, confirmed: false, nextScan: 0 }
+        capture.frame = { width, height, scale, titleBar, address, length, top: 0, strip: 0, confirmed: false, nextScan: 0 }
       } catch (error) {
         problem(error instanceof Error ? error.message : String(error))
         retryCapture()
@@ -268,7 +268,8 @@ function frameRow(frame: Frame, y: number): Buffer {
   return row
 }
 
-function withFrame<T>(id: WindowHandle, read: (frame: Frame, bounds: Rect) => T): T | null {
+/** lost: no block came for a while, so the row of the strip is looked for again. */
+function withFrame<T>(id: WindowHandle, read: (frame: Frame, bounds: Rect) => T, lost = false): T | null {
   const window = windowInfo(id)
   if (!window?.onScreen) {
     if (active?.id === id) stopCapture()
@@ -291,9 +292,10 @@ function withFrame<T>(id: WindowHandle, read: (frame: Frame, bounds: Rect) => T)
   idle.refresh()
   if (!frame || flock(lockFd, SHARED | NONBLOCKING) !== 0) return null
   try {
-    if (!frame.confirmed && now >= frame.nextScan) {
-      const offset = contentTop(frame, (y) => frameRow(frame, frame.height + 1 + y))
+    if ((!frame.confirmed || lost) && now >= frame.nextScan) {
+      const offset = topAgain(frame, (y) => frameRow(frame, frame.height + 1 + y))
       frame.top = offset.top
+      frame.strip = offset.strip
       frame.confirmed = offset.confirmed
       frame.nextScan = now + 150
     }
@@ -345,9 +347,10 @@ export const areaOf = (id: WindowHandle): (Rect & { edges: Rect }) | null =>
     edges: { x: 0, y: 0, width: frame.width, height: frame.height - frame.top },
   }))
 
-export const readRow = (id: WindowHandle, edge: Edge = 'top'): Buffer | null =>
+export const readRow = (id: WindowHandle, edge: Edge = 'top', lost = false): Buffer | null =>
   withFrame(id, (frame) =>
     edge === 'left' || edge === 'right'
       ? frameColumn(frame, edge === 'left' ? 0 : frame.width - 1)
-      : Buffer.from(frameRow(frame, edge === 'top' ? frame.height + 1 + frame.top : frame.height)),
+      : Buffer.from(frameRow(frame, edge === 'top' ? frame.height + 1 + frame.strip : frame.height)),
+    lost,
   )

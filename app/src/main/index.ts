@@ -12,12 +12,14 @@ import type { GameMap } from '../shared/maps'
 import { burnt } from '../shared/hdr'
 import { startLooks } from './looks'
 import { modelFrom, pictureDue, portraitsFrom, wornKey, type Portraits, type PortraitsTold } from '../shared/portrait'
+import type { Character } from '../shared/game'
+import { restOf, restsFrom, type Rests } from '../shared/rested'
 import { heldOf, mergeSheet, sheetNewsFrom, sheetsFrom, type Sheets } from '../shared/sheet'
 import { ITEM_LINES_FILE } from '../shared/item-stats'
 import { AH_NAMES_FILE } from '../shared/ah'
 import { ITEMS_FILE, type ItemFacts } from '../shared/items'
 import { forWindow, linkKey, linkStatus, lostPercent, type LinkSnapshot } from '../shared/link'
-import { headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
+import { areasFrom, dungeonsFrom, headsFrom, logFrom, progressFrom, shownFrom, type QuestsStatus } from '../shared/quests'
 import type { Found } from '../shared/search'
 import { askable, tipsFrom, type ItemSources, type Tips } from '../shared/tips'
 import type { BossDrops } from '../shared/loot'
@@ -60,7 +62,7 @@ import { startShips } from './ships'
 import { mapFolder, MAPS_FILE, servedFile, TRAVEL_FILE } from './tiles'
 import { QUESTIE_ICONS } from '../shared/packs'
 import startTilesWorker from './tiles-worker?nodeWorker'
-import { startExt } from './ext'
+import { LINGER, startExt } from './ext'
 import { hasFeeds, hasPanel, panelsIn } from '../shared/ext'
 import { updateFirst, updatesItself } from './update'
 import startWalkWorker from './walk-worker?nodeWorker'
@@ -192,7 +194,7 @@ function numbered<E>(): { add: (waiting: E) => number; take: (id: number) => E |
 function startQuests(
   gameFolder: string | null,
   tell: (status: QuestsStatus) => void,
-): { show: (section: unknown, log?: unknown, objectives?: unknown) => void; search: (typed: string) => Promise<Found[]>; sources: (item: number) => Promise<ItemSources>; drops: (npc: number, items: number[]) => Promise<BossDrops>; placed: (asks: Ask[], maps: string | null) => Promise<boolean[]>; stop: () => void } {
+): { show: (section: unknown, log?: unknown, objectives?: unknown, areas?: unknown) => void; search: (typed: string) => Promise<Found[]>; sources: (item: number) => Promise<ItemSources>; drops: (npc: number, items: number[]) => Promise<BossDrops>; placed: (asks: Ask[], maps: string | null) => Promise<boolean[]>; stop: () => void } {
   const NONE: ItemSources = { sold: [], drops: [], found: [] }, NO_DROPS: BossDrops = { drops: [], many: [] }
   const ALL = (asks: Ask[]): Promise<boolean[]> => Promise.resolve(asks.map(() => true))
   if (!gameFolder) return { show: () => {}, search: () => Promise.resolve([]), sources: () => Promise.resolve(NONE), drops: () => Promise.resolve(NO_DROPS), placed: ALL, stop: () => {} }
@@ -224,13 +226,13 @@ function startQuests(
   })
   let last = ''
   return {
-    // log: the game's own log, which the addon sends where Questie is not running. objectives: how far each quest is.
-    show: (section, log, objectives) => {
-      const told = JSON.stringify([section ?? null, log ?? null, objectives ?? null])
+    // log: the game's own log, which the addon sends where Questie is not running. objectives: how far each quest is. areas: where the game's own map puts them.
+    show: (section, log, objectives, areas) => {
+      const told = JSON.stringify([section ?? null, log ?? null, objectives ?? null, areas ?? null])
       if (told === last) return
       last = told
-      const own = section ? null : logFrom(log), progress = progressFrom(objectives), heads = own && headsFrom((log as { heads?: unknown }).heads)
-      post(own ? { log: own, progress, ...(heads && { heads }) } : { shown: shownFrom(section), progress })
+      const own = section ? null : logFrom(log), progress = progressFrom(objectives), heads = own && headsFrom((log as { heads?: unknown }).heads), dungeons = own && dungeonsFrom(log)
+      post({ ...(own ? { log: own, ...(heads && { heads }), ...(dungeons && { dungeons }) } : { shown: shownFrom(section) }), progress, areas: areasFrom(areas) })
     },
     search: (typed) => new Promise((answer) => post({ search: typed, id: asked.add(answer) })),
     sources: (item) => new Promise((answer) => post({ sources: item, id: askedSources.add(answer) })),
@@ -248,8 +250,8 @@ function startQuests(
 }
 
 // The ways on foot: found on a thread of its own, each asking answered under its number.
-function startWalks(gameFolder: string | null): { find: (ask: WalkAsk) => Promise<WalkPath>; far: (ask: FarAsk) => Promise<Far>; track: (ask: TrackAsk) => Promise<Floors>; plan: (work: PlanWork) => Promise<PlanLeg[] | null>; stop: () => void } {
-  const worker = startWalkWorker({ workerData: { gameFolder, shipped: navFolder() } })
+function startWalks(gameFolder: string | null, roads: boolean): { find: (ask: WalkAsk) => Promise<WalkPath>; far: (ask: FarAsk) => Promise<Far>; track: (ask: TrackAsk) => Promise<Floors>; plan: (work: PlanWork) => Promise<PlanLeg[] | null>; stop: () => void } {
+  const worker = startWalkWorker({ workerData: { gameFolder, shipped: navFolder(), roads } })
   const asked = numbered<(path: WalkPath | Far | Floors | PlanLeg[]) => void>()
   worker.on('message', (told: { id: number; path: WalkPath | Far | Floors | PlanLeg[] }) => asked.take(told.id)?.(told.path))
   // The thread gone: no line on the map, distances as the crow flies; the rest of the app goes on.
@@ -587,7 +589,7 @@ function createWindow(): void {
     process.env.TWINMAP_SAMPLES?.replace(/sample$/, 'errors'),
   )
   if (lastRun) fault(lastRun) // here, where the reports have begun
-  let walks = startWalks(gameFolder)
+  let walks = startWalks(gameFolder, settings.roads === true)
   // Another game folder, picked or found after the start: what reads the game's files starts again on it.
   // When the game last wrote its build or its keys, as what reads its files last started on them (keys.ts).
   let gameReadAt = gameFolder ? gameWrittenAt(gameFolder) : 0
@@ -604,7 +606,7 @@ function createWindow(): void {
     tiles = startTiles(gameFolder)
     readQuestie()
     walks.stop()
-    walks = startWalks(gameFolder)
+    walks = startWalks(gameFolder, settings.roads === true)
   }
   // A file of the map, for the window and for a phone on the home network alike.
   // The pictures of the characters (shared/portrait.ts): a PNG each beside the settings, named by the letters of the character's name.
@@ -839,6 +841,7 @@ function createWindow(): void {
     lan.tell('quests', questsNow)
     lan.tell('kept', kept)
     lan.tell('sheets', sheets)
+    lan.tell('rests', rests)
     lan.tell('portraits', portraitsTold())
     lan.tell('prices', prices.told())
     lan.tell('alerts', alerts.all())
@@ -862,6 +865,15 @@ function createWindow(): void {
     } catch {
       // the way to the game is not there: it is told at the next start
     }
+  })
+  // How much the ways on foot keep to the roads: the thread that finds them starts again, and every page then loads again (App.svelte).
+  ipcMain.handle('set-roads', (_event, on: unknown) => {
+    if ((settings.roads === true) === (on === true)) return
+    settings.roads = on === true
+    writeSettings(settingsFile, settings)
+    walks.stop()
+    walks = startWalks(gameFolder, settings.roads)
+    setup = lookSetup()
   })
   // The look for a newer version (update.ts reads the file at each look): off from the next look, on from the next start.
   ipcMain.handle('set-updates', (_event, on: unknown) => {
@@ -929,6 +941,36 @@ function createWindow(): void {
     lan?.tell('sheets', sheets)
   }
   win.webContents.on('did-finish-load', tellSheets)
+  // The rested experience of each character (shared/rested.ts), as it was when last in game: a small file of its own, written
+  // at every char section, not the sheets with it.
+  const restsFile = join(app.getPath('userData'), 'rested.json')
+  let rests: Rests = {}
+  try {
+    rests = restsFrom(JSON.parse(readFileSync(restsFile, 'utf8')))
+  } catch {
+    // none told yet
+  }
+  const tellRests = (): void => {
+    if (!win.isDestroyed()) win.webContents.send('rests', rests)
+    lan?.tell('rests', rests)
+  }
+  win.webContents.on('did-finish-load', tellRests)
+  const keepRests = (to: Rests): void => {
+    rests = to
+    try {
+      writeAtomic(restsFile, JSON.stringify(rests))
+    } catch {
+      // kept for this run only
+    }
+    tellRests()
+  }
+  let restSeen: unknown
+  const takeRest = (char: Partial<Character> & { name: string }): void => {
+    if (char === restSeen) return
+    restSeen = char
+    const { [char.name]: had, ...others } = rests, rest = restOf(char, Date.now())
+    if (rest || had) keepRests(rest ? { ...others, [char.name]: rest } : others)
+  }
   // The names of items for an auction undercut, in the game's language, from the facts made beside the map.
   const itemName = (item: number): string => {
     const made = tiles.status()
@@ -1106,6 +1148,7 @@ function createWindow(): void {
     if (typeof key !== 'string' || !Object.hasOwn(sheets, key)) return
     sheets = Object.fromEntries(Object.entries(sheets).filter(([k]) => k !== key))
     writeSheets()
+    keepRests(Object.fromEntries(Object.entries(rests).filter(([k]) => k !== key)))
     looks.forget(key)
     tellHeld()
     if (retake === key) retake = null
@@ -1198,6 +1241,21 @@ function createWindow(): void {
   asks('ext-choose', (id: unknown, on: unknown): void => ext.choose(id, on))
   calls['ext-sight'] = (ids: unknown, maps: unknown): void => ext.sight(ids, Date.now(), true, maps) // a phone
   ipcMain.handle('ext-sight', (_event, ids: unknown, maps: unknown) => (ext.sight(ids, Date.now(), false, maps), ext.told()))
+  // The areas of the game's own map cost the game work: the addon traces them only while a screen draws the objectives as
+  // those (the part "questareas"), the window until it says otherwise, a phone for a while, as the panels above.
+  let areasInWindow = false, areasOnPhones = 0, areasAsked = false
+  const tellAreas = (): void => {
+    const wanted = areasInWindow || Date.now() < areasOnPhones
+    if (wanted === areasAsked || !extWay || !gameFolder) return
+    try {
+      send(addonsFolder(gameFolder), { questareas: wanted }, addonHearsFonts(gameFolder))
+      areasAsked = wanted
+    } catch {
+      // the way to the game is not there: told at the next look
+    }
+  }
+  calls['quest-areas'] = (): void => ((areasOnPhones = Date.now() + LINGER), tellAreas()) // a phone
+  ipcMain.handle('quest-areas', (_event, on: unknown) => ((areasInWindow = on === true), tellAreas()))
   const readyChannel = (): void => {
     if (!gameFolder || setup.addon === null || channel) return
     const addons = addonsFolder(gameFolder)
@@ -1218,8 +1276,9 @@ function createWindow(): void {
     channel = installChannel(addons, !fonts)
       // The pause is taken back too: one asked by a run of the app that closed while paused is not to stay. So are the panels of
       // other addons it had open.
-      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), friends: wantsFriends(), far: flightMasters(), alive: aliveNow(), ...(fonts ? { pause: paused ? Date.now() : false, ext: false, cells: blockCells } : {}) }, addonHearsFonts(gameFolder!)))
-      .then(() => (ext.again(), (extWay = true)))
+      .then((made) => made && record.say('font names: made, or linked again'))
+      .then(() => void send(addons, { sync: Date.now(), latest: app.getVersion(), sheet: held(), log: participates(), scan: sharesAuction(), friends: wantsFriends(), far: flightMasters(), alive: aliveNow(), questareas: false, ...(fonts ? { pause: paused ? Date.now() : false, ext: false, cells: blockCells } : {}) }, addonHearsFonts(gameFolder!)))
+      .then(() => (ext.again(), (extWay = true), (areasAsked = false), tellAreas()))
       .then(() => (marksTimer ??= setTimeout(sendMarks, MARKS_WAIT)))
       // A font that something else had open just then (the game, an antivirus): all of it again at the next look, or the panels
       // of other addons would never be asked for in this run of the app.
@@ -1547,18 +1606,22 @@ function createWindow(): void {
         }
       }
     }
-    if ([quests, sections.questie, sections.quests, sections.objectives].some((x, i) => x !== questsSeen[i])) {
-      questsSeen = [quests, sections.questie, sections.quests, sections.objectives]
-      quests.show(sections.questie, sections.quests, sections.objectives)
+    if ([quests, sections.questie, sections.quests, sections.objectives, sections.questareas].some((x, i) => x !== questsSeen[i])) {
+      questsSeen = [quests, sections.questie, sections.quests, sections.objectives, sections.questareas]
+      quests.show(sections.questie, sections.quests, sections.objectives, sections.questareas)
     }
     if (sections.kills !== killsSeen) bosses.kills((killsSeen = sections.kills), now)
     const char = sections.char as { name?: unknown } | undefined
-    if (typeof char?.name === 'string') seeCharacter(char.name)
+    if (typeof char?.name === 'string') {
+      seeCharacter(char.name)
+      takeRest(char as { name: string })
+    }
     if (sections.sheet !== sheetSeen) takeSheet((sheetSeen = sections.sheet))
     const made = tiles.status()
     if (snapshot.state.ahead !== undefined && made.state === 'ready') ships.look(sections.pos, (now + snapshot.state.ahead) / 1000, made.folder)
     lookPortrait(snapshot.state, now)
     ext.look(snapshot.state, now)
+    tellAreas()
     if (lan !== lanSeen) {
       // the phones' map just turned on: what they need before any change
       lanSeen = lan
@@ -1691,6 +1754,7 @@ function createWindow(): void {
     ipcMain.removeHandler('set-share-auction')
     ipcMain.removeHandler('set-far')
     ipcMain.removeHandler('set-updates')
+    ipcMain.removeHandler('set-roads')
     ipcMain.removeHandler('save-portrait')
     ipcMain.removeHandler('ask-look')
     ipcMain.removeHandler('forget-look')

@@ -50,7 +50,7 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | | |
 |---|---|
 | `api.version` | A number that goes up with every release that adds something. |
-| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, `"workspace"`, and what later versions add. Better than comparing versions. |
+| `api.Has(name)` | Whether this Twinmap has something: `"panel"`, `"feed"`, `"guide"`, `"marks"`, `"actions"`, `"notices"`, `"pick"`, `"workspace"`, `"select"`, `"fold"`, `"route"`, and what later versions add. Better than comparing versions. |
 | `api.Register(id, info)` | Your addon, once. `id` is its folder's name, as the game knows it. `info` is optional: `title` (else the one of your `.toc`). |
 | `api.IsConnected()` | Whether the Twinmap app is listening now. You do not need it to use panels. |
 | `api.On("link", fn)` | Calls `fn(connected)` when that changes. Gives back a function that stops it. |
@@ -60,6 +60,9 @@ The player finds the panel in the Twinmap app under Edit layout > Add panel > Fr
 | `me:Marks(key, def)` | Marks on Twinmap's map. |
 | `me:Workspace(key, def)` | A workspace the player can add with a click. |
 | `me:Notice(key, def)` | A line in the app's Attention. `me:Notice(key)` takes it away. |
+| `me:Route(def)` | Twinmap's route: the stops Next stop and the map walk. `me:Route()` or `me:ClearRoute()` takes yours away. |
+| `me:RouteNext(n)` | The stop to walk to, counted from 1. |
+| `me:AdvanceRoute()` | On to the stop after. |
 
 Everything that can fail gives back `nil` and a sentence that says why. Nothing raises an error.
 
@@ -233,12 +236,45 @@ An `actions` block is a row of buttons and, under them, boxes. A click of the pl
 
 When the buttons of a block are one choice, give the block `pick = true`: they are drawn joined, as the 2D and 3D of Twinmap's map. Give `on` to the one picked. A click lights the new one at once and `act` gets its key; a click on the one already picked sends nothing. An older Twinmap shows plain buttons: `api.Has("pick")` tells.
 
+For buttons about one row of a list, give the list `select = true` and the block `row`: [Rows to select](#rows-to-select).
+
 - `act` runs once for each click, at a frame of its own, and never during a fight: a click in a fight waits for its end, a minute at most, and is then not done. A `/reload` never runs a click twice.
 - The game reads what the app sends every 5 seconds (1.5 in a dungeon), so a click takes up to that long. The button says so, and cannot be pressed again until it has an answer.
 - Give back nothing when it went, or `false` and a short sentence when it did not: the player reads it under the button, as "New session: not done. My Farm says: Nothing to count yet".
 - After `act` the panel is built again by itself, so a box shows its new state: give `on` from your own data.
 - `act` is not called from a click in the game. What the game keeps for the player's own clicks (casting, using an item, targeting, buying, crafting) is blocked by the game, and the player is told that the game allows it only from its own buttons. Buttons are for your own data: start a session, clear a list, change what the panel shows.
 - A panel with no `act` shows no buttons, and `/twinmap api` says so.
+
+### Rows to select
+
+```lua
+local panel = me:Panel("alts", {
+  title = "Alt manager",
+  build = function()
+    return {
+      { type = "list", key = "alts", title = "Characters", rows = Characters(), select = true },
+      { type = "actions", row = "alts", items = {
+        { key = "bags", label = "Bags" },
+        { key = "bank", label = "Bank" },
+      } },
+    }
+  end,
+  act = function(key, on, row)
+    Show(key, row) -- "bags", "Ysolde"
+  end,
+})
+```
+
+With `select = true` the player selects one row of a list or a table with a click. It happens in the app alone, at once: nothing goes to the game, and your addon is not told.
+
+With `row`, the key of that list or table, the buttons of an `actions` block are for the row selected. They cannot be pressed until there is one, and a line above them says which it is. `act` gets the key of the row as its third argument.
+
+- **`row` is a text**, also when you gave a number as the key: `tonumber(row)`.
+- `act` is never called without a row, nor with one that is no longer in the panel.
+- Nothing is selected at first. Each screen has a selection of its own, kept while your panel changes and until the app is closed.
+- Such a block has buttons only: a box is left out, and so is `pick`. Put the others in a block of their own.
+- In a list to select from, a click on a row with a `place` selects it; its distance and arrow open the map.
+- Ask `api.Has("select")` first: an older Twinmap addon shows the buttons and calls `act` with no row. When it is the app that is older, the buttons are left out, or your `fallback` is shown.
 
 ### Notices
 
@@ -260,22 +296,65 @@ A notice is one line in the app's Attention, with your addon's name, for somethi
 - The player can close one: it comes back when you change its text. They go at a `/reload`, so put them up again if they still hold. Nothing goes out during a fight.
 - An addon the player turned off in the app's Settings shows no notices.
 
+### A route
+
+Next stop and the line on the map follow Twinmap's own route, the one kept from one run to the next. A guide of yours shows steps; it does not fill that plate. To fill it, set the route:
+
+```lua
+me:Route({
+  stops = {
+    { map = 1429, x = 0.421, y = 0.659, title = "Goldshire" },
+    { place = { map = 1413, x = 0.512, y = 0.298 }, title = "The Crossroads" },
+  },
+  next = 1, -- the stop to walk to, counted from 1; may be left out
+})
+-- A stop done: on to the next, or say which one.
+me:AdvanceRoute()
+me:RouteNext(2)
+-- The last remaining stops, as they stand now:
+me:Route({ stops = remaining })
+me:ClearRoute() -- or me:Route()
+```
+
+| In `def` | |
+|---|---|
+| **`stops`** | The places, in the order to walk them. 30 at most, as Twinmap's own route. |
+| `next` | The stop to walk to, counted from 1. Past the last: the route is complete. Left out: the first, or where the player is when Twinmap has these very stops already. |
+
+| A stop | |
+|---|---|
+| **`title`** | Its name. `name` is taken as well. |
+| **`map`**, **`x`**, **`y`** | As a `place`: the game's map and 0 to 1. Or give `place = { map, x, y }`. |
+
+- The owner is your addon's folder, the `id` of `Register`. Twinmap writes it on the route.
+- An empty route, or a route you set, you may replace, move on or clear. A route the player made, and a route another addon set, stay as they are: your call still gives back `true` (Twinmap has your word), and Next stop does not change. Ask the player to Clear, then set the route again.
+- If the player adds, moves or takes away a stop, the route is theirs: you no longer replace it.
+- Skip, Arrive and a step the game walked keep you as owner, so you can still move `next` on.
+- `AdvanceRoute` goes on to the stop after the one you last gave, and never takes back a player who is further on already. `RouteNext` goes to the stop you say, back too.
+- The same route again changes nothing, so you may call `Route` whenever your list may have changed. A route the player cleared stays away until your list changes: a step on the old one does not bring it back. To put the same one back, for a button of yours: `ClearRoute()`, then `Route`.
+- `ClearRoute` takes away only a route you set.
+- An addon the player turned off in Settings does not change the route.
+- The route stays after a `/reload`, but your addon starts anew: set the route again before `RouteNext` or `AdvanceRoute`, which give back `nil` until then.
+- It goes out every 3 seconds at most, as it stands then, and not during a fight.
+
 ## Blocks
 
 A block is a table with a `type`. In bold what must be there. `false` is the same as leaving a field out, so `tone = low and "bad"` is fine.
 
 | `type` | Fields |
 |---|---|
-| `heading` | **`text`** |
+| `heading` | **`text`**, `key`, `fold` |
 | `text` | **`text`**, `tone`. It may have line breaks. |
 | `stats` | **`items`**: up to 12 of { **`label`**, **`value`**, `note`, `tone` } |
 | `progress` | **`what`**: a value, **`progress`**: as in a row of a list, `note`, `tone` |
-| `list` | **`key`**, **`rows`** (below), `title`, `empty` |
-| `table` | **`key`**, **`columns`**: up to 8 of { **`title`** }, **`rows`**: { **`key`**, **`cells`**, `tone` }, `title`, `empty` |
-| `actions` | **`items`**: { **`key`**, **`label`**, `check`, `on` }, up to 12 in a panel, and `pick`. Only in a panel with `act`: [Buttons and boxes](#buttons-and-boxes). |
+| `list` | **`key`**, **`rows`** (below), `title`, `empty`, `select` |
+| `table` | **`key`**, **`columns`**: up to 8 of { **`title`** }, **`rows`**: { **`key`**, **`cells`**, `tone` }, `title`, `empty`, `select` |
+| `actions` | **`items`**: { **`key`**, **`label`**, `check`, `on` }, up to 12 in a panel, `pick` and `row`. Only in a panel with `act`: [Buttons and boxes](#buttons-and-boxes). |
 
 - `title` of a list or a table: a heading above it, with how many rows it has. The player can fold it.
+- `fold` of a heading: `true`, with a `key`, and a click on the heading folds all the blocks down to the next heading, of any kind; another click opens them. It happens in the app alone, which remembers it. A heading without `fold` ends the group. What is folded is still sent, so folding does not make a panel lighter. An older Twinmap shows it all open.
 - `empty`: what to say when it has no rows.
+- `select`: `true` when the player can select a row, for the buttons under it: [Rows to select](#rows-to-select).
 - `cells`: a list of values (below), in the order of the columns. A cell missing or wrong is left empty.
 - Lists and tables have a `key`: yours to choose, a text or a number, 40 characters at most, different for each block of a panel, the same every time you build. So do their rows, different for each row of a block.
 
@@ -323,6 +402,7 @@ Texts are plain. The game's colour codes, textures and links are taken out (the 
 | A workspace | 4 columns, 4 cells a column, 12 panels |
 | Marks | 500 a map, 48 KB a set |
 | Notices | 3 of an addon at once, 6 new or changed in a minute, 100 characters |
+| A route | 30 stops, 60 characters a title |
 | A guide | 1000 steps, 30 lines a step, 10 steps in `live`'s `lines`, 1000 guides to choose from |
 | Texts | 60 characters a title, a label or the note of a stat, 200 a note or a text value, 600 a `text` block. In a guide: 200 the title of a guide or a step, `why`, a line or a label, 600 a step's note, 100 a chapter or a group, 300 an `id` |
 | `build` | Once a second at most, and 5 ms. Slower than that and it is called less often; after an error, 2, 4, 8 seconds later, up to a minute. |

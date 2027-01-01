@@ -110,6 +110,15 @@ export default {
     hint: 'With Follow on, when you move the map away and then leave it alone. With Follow off the map stays where you put it.',
   },
 
+  // In Appearance, under Back to your character: a dropdown, how much the ways on foot (the lines on the map, and the
+  // distances of Nearby, the search and the labels) keep to the roads. Not Twinmap's own Route. hint names the choice prefer, the same words.
+  roads: {
+    label: 'Paths on foot',
+    balanced: 'Balanced',
+    prefer: 'Prefer roads',
+    hint: 'Prefer roads keeps to the roads more, even where the way is a little longer. The distances on foot follow it too.',
+  },
+
   // In Appearance, under the 2D map: the character's arrow on the 2D map and on the 3D view (the Arrow of map.layers.names).
   arrow: {
     // Its subtitle, short.
@@ -183,13 +192,24 @@ export default {
     hint: "For quests to take, quests to hand in and objectives. Where the chosen icons have none, Twinmap's is shown.",
   },
 
+  // Under the map icons: a dropdown of percentages, how large the icons of the map are.
+  iconSize: {
+    label: 'Icon size',
+    // Under the dropdown.
+    hint: 'For quests, objectives, NPCs, ore, herbs and the other icons of the map. Bosses and My pins stay as they are.',
+  },
+
   // Under the map icons: a dropdown, the objectives of quests drawn as icons or as areas, as the game's map draws them.
   objectives: {
     label: 'Objectives',
     icons: 'Icons',
     areas: 'Areas',
+    game: "The game's areas",
     // Under the dropdown. Questie is a name, never translated.
-    hint: "Areas, as on the game's map, are drawn round the places where Questie puts each objective.",
+    hint: "Areas, as on the game's map, are drawn round the places where Questie puts each objective. The game's areas are the ones its own map draws.",
+    tips: 'Show progress on hover',
+    list: 'Show objectives in the quest list',
+    listHint: 'The - and + beside a quest hide and show its objectives in the list.',
   },
 
   // In Graphics: what the 3D view draws, each a switch, and the hardware acceleration (window.gpu) under its own subtitle.

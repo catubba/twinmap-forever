@@ -79,6 +79,13 @@ export default {
     hint: 'Con «Seguir» activado, cuando mueves el mapa y luego dejas de tocarlo. Con «Seguir» desactivado, el mapa se queda donde lo pongas.',
   },
 
+  roads: {
+    label: 'Recorridos a pie',
+    balanced: 'Equilibrados',
+    prefer: 'Preferir caminos',
+    hint: 'Con «Preferir caminos» siguen más los caminos, aunque sean un poco más largos. Las distancias a pie también lo toman en cuenta.',
+  },
+
   arrow: {
     title: 'Flecha',
     colour: 'Color',
@@ -129,11 +136,20 @@ export default {
     hint: 'Para misiones disponibles, misiones para entregar y objetivos. Donde los íconos elegidos no tienen uno, se muestra el de Twinmap.',
   },
 
+  iconSize: {
+    label: 'Tamaño de los íconos',
+    hint: 'Para misiones, objetivos, PNJ, minerales, hierbas y los demás íconos del mapa. Los jefes y Mis marcadores se quedan como están.',
+  },
+
   objectives: {
     label: 'Objetivos',
     icons: 'Íconos',
     areas: 'Áreas',
-    hint: 'Las áreas, como en el mapa del juego, se dibujan alrededor de los lugares donde Questie ubica cada objetivo.',
+    game: 'Áreas del juego',
+    hint: 'Las áreas, como en el mapa del juego, se dibujan alrededor de los lugares donde Questie ubica cada objetivo. Las áreas del juego son las que dibuja su propio mapa.',
+    tips: 'Mostrar el progreso al pasar el mouse',
+    list: 'Mostrar los objetivos en la lista de misiones',
+    listHint: 'Los signos - y + junto a una misión ocultan y muestran sus objetivos en la lista.',
   },
 
   graphics: {
