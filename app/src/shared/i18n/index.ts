@@ -10,6 +10,7 @@ import de from './de'
 import ru from './ru'
 import ko from './ko'
 import zh from './zh'
+import ptBR from './pt-BR'
 
 /** A text that changes with a number, `count` among its values: the forms Intl.PluralRules names for the language. */
 type Plural = { other: string } & Partial<Record<Intl.LDMLPluralRule, string>>
@@ -30,6 +31,7 @@ export const LANGS: Record<string, { name: string; intl: string; table: Table; s
   frFR: { name: 'Français', intl: 'fr-FR', table: fr },
   esES: { name: 'Español (España)', intl: 'es-ES', table: esES },
   esMX: { name: 'Español (Latinoamérica)', intl: 'es-MX', table: esMX },
+  ptBR: { name: 'Português (Brasil)', intl: 'pt-BR', table: ptBR },
   deDE: { name: 'Deutsch', intl: 'de-DE', table: de },
   ruRU: { name: 'Русский', intl: 'ru-RU', table: ru },
   koKR: { name: '한국어', intl: 'ko-KR', table: ko },
@@ -43,6 +45,7 @@ export const PLANNED: { code: string; name: string; soon: string }[] = [
   { code: 'deDE', name: 'Deutsch', soon: 'Deutsch (demnächst)' },
   { code: 'esES', name: 'Español (España)', soon: 'Español (España) (próximamente)' },
   { code: 'esMX', name: 'Español (Latinoamérica)', soon: 'Español (Latinoamérica) (próximamente)' },
+  { code: 'ptBR', name: 'Português (Brasil)', soon: 'Português (Brasil) (em breve)' },
   { code: 'ruRU', name: 'Русский', soon: 'Русский (скоро)' },
   { code: 'koKR', name: '한국어', soon: '한국어 (출시 예정)' },
   { code: 'zhCN', name: '简体中文', soon: '简体中文 (即将推出)' },

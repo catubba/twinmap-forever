@@ -69,7 +69,7 @@ const read = <T>(key: string): T | null => {
 }
 
 // The browser's language, as the game names it, when Twinmap speaks it; the visitor's own choice first.
-const BROWSER: Record<string, string> = { fr: 'frFR', de: 'deDE', es: 'esES', 'es-mx': 'esMX', 'es-419': 'esMX', ru: 'ruRU', ko: 'koKR', zh: 'zhCN' }
+const BROWSER: Record<string, string> = { fr: 'frFR', de: 'deDE', es: 'esES', 'es-mx': 'esMX', 'es-419': 'esMX', pt: 'ptBR', ru: 'ruRU', ko: 'koKR', zh: 'zhCN' }
 const browserLang = (): string | null => {
   for (const tag of navigator.languages ?? [navigator.language]) {
     const low = tag.toLowerCase()
