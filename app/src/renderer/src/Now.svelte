@@ -5,6 +5,7 @@
   // Each block is a section of the frame (M20-F7): in Edit layout its handle takes it out into a panel of its own, where
   // it says what to do in the game while it has nothing to show; its panel closed, it is back in the column.
   import { inApp, TILES } from './web'
+  import { routesSent } from './refresh.svelte'
   import type { Position } from '../../shared/game'
   import type { GameMap } from '../../shared/maps'
   import { availableRows, nearbyRows, nearest, questGroups, questRows, steady, wayOf, whereIs, type NowRow, type PlacelessRow } from '../../shared/now'
@@ -165,10 +166,16 @@
   const toStop = feet(() => (me && stop && stop.continent === me.continent ? { continent: me.continent, from: me.at, to: [stop.at], reach: FAR } : null), 40)
   // The route as the game takes it: none while a stop lies in no zone, or nothing is left to walk.
   const news = $derived(routeNews(route, maps, 1))
-  async function sendRoute(): Promise<string> {
+  async function sendRoute(byPlayer = true): Promise<string> {
     const sentAt = Date.now(), answer = await window.twinmap.sendRoute(routeNews(route, maps, sentAt) ?? false)
     if ('error' in answer) return answer.error
     onsent(sentAt)
+    // Sent by the player: the point the game followed by itself is let go, so it cannot come back when the route ends,
+    // and every screen plans the journey afresh from where the character is now.
+    if (byPlayer) {
+      void window.twinmap.sendUnfollow()
+      routesSent('route')
+    }
     return ''
   }
   // A gathering loop starts over: sent once more by itself, by the app's own window alone, and once for each round.
@@ -177,7 +184,7 @@
   $effect(() => {
     if (!inApp || !route.again || !canSend || sentAgain === route) return
     sentAgain = route
-    void sendRoute()
+    void sendRoute(false)
   })
   // The row chosen last keeps its mark, here and on the map, until another is chosen, it is chosen
   // again, it leaves the lists, or it is let go (clicked, below).

@@ -187,3 +187,13 @@ export function bandOf(route: Route, me: { continent: Continent; at: Point } | n
   const { yards, turn } = wayOf(me.at, stop.at)
   return { state: yards <= ARRIVE ? 'arrived' : 'going', ...said, far: wayTo(me.at, stop.at, walked).far, turn, minutes: Math.max(1, Math.round(secondsFor(walked ?? yards, pace) / 60)), mount: pace?.mount === true }
 }
+
+/**
+ * The route kept in Next stop but no longer in the game: a point the player sent to the game is the one active route.
+ * The stops stay, so the route the player made is not lost; it can be sent again.
+ */
+export function unsent(route: Route): Route {
+  if (!route.sent) return route
+  const { t: _t, ...rest } = route
+  return { ...rest, sent: false }
+}

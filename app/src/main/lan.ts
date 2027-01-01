@@ -82,6 +82,8 @@ interface LanAsks {
 export interface Lan {
   /** Tells every screen something new on a channel, and whoever comes later the latest of it. */
   tell: (channel: string, told: unknown) => void
+  /** Tells the screens open now, and no screen that comes later. */
+  tellNow: (channel: string, told: unknown) => void
   stop: () => void
 }
 
@@ -175,6 +177,13 @@ export function startLan(port: number, asks: LanAsks, failed: (message: string) 
       last.set(channel, text)
       for (const screen of screens) {
         // A phone that went to sleep reads nothing: what waits for it must not pile up here.
+        if (screen.writableLength > WAITING_MOST) screen.destroy()
+        else screen.write(frame(channel, text))
+      }
+    },
+    tellNow: (channel, told) => {
+      const text = JSON.stringify(told)
+      for (const screen of screens) {
         if (screen.writableLength > WAITING_MOST) screen.destroy()
         else screen.write(frame(channel, text))
       }

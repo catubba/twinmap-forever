@@ -8,6 +8,7 @@ import { hostname, userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 import { keep, keptBookFrom, keptBookOut, keptFor, keptMine } from '../shared/kept'
 import { routeNews } from '../shared/route'
+import type { RefreshNotice } from '../shared/refresh-route'
 import type { GameMap } from '../shared/maps'
 import { burnt } from '../shared/hdr'
 import { startLooks } from './looks'
@@ -1320,6 +1321,14 @@ function createWindow(): void {
     if (!click) return { error: t('app.ext.actGone') }
     const sent = sendParts({ act: click.act })
     return 'error' in sent ? sent : { ...sent, t: click.t }
+  })
+  // The player sent the route, or a point, to the game: every screen plans its journey afresh. Not kept for a screen that opens later.
+  asks('refresh-routes', (asked: unknown): void => {
+    const pin = typeof asked === 'object' && asked ? pinFrom((asked as { pin?: unknown }).pin) : null
+    const route = typeof asked === 'object' && asked ? (asked as { route?: unknown }).route : undefined
+    const sent: RefreshNotice = pin && typeof route === 'string' && route.length <= 20000 ? { kind: 'pin', pin, route } : 'route'
+    if (!win.isDestroyed()) win.webContents.send('refresh-routes', sent)
+    lan?.tellNow('refresh-routes', sent)
   })
   // The journey planned without Shortest Path (M24-F7): to the game only when it changed (trip.ts), taken away with false.
   asks('send-trip', (asked: unknown): void => {

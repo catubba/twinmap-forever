@@ -396,6 +396,8 @@ window.twinmap = {
   sendStep: toGame,
   sendGuide: toGame,
   sendTrip: nothing,
+  refreshRoutes: nothing,
+  onRefresh: () => {},
 }
 
 tell('setup', setup())

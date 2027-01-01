@@ -191,4 +191,9 @@ contextBridge.exposeInMainWorld('twinmap', {
   sendGuide: (ask: GuideAsk): Promise<{ seq: number } | { error: string }> => ipcRenderer.invoke('send-guide', ask),
   // The journey planned without Shortest Path goes to the game, when it changed; false takes it away.
   sendTrip: (legs: PlanLeg[] | false): Promise<void> => ipcRenderer.invoke('send-trip', legs),
+  // The player sent the route, or a point, to the game: every screen plans its journey afresh.
+  refreshRoutes: (sent: import('../shared/refresh-route').RefreshNotice): Promise<void> => ipcRenderer.invoke('refresh-routes', sent),
+  onRefresh: (listener: (sent: import('../shared/refresh-route').RefreshNotice) => void) => {
+    ipcRenderer.on('refresh-routes', (_event, sent: import('../shared/refresh-route').RefreshNotice) => listener(sent))
+  },
 })
