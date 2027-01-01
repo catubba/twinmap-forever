@@ -195,9 +195,10 @@ export default {
     // GS ITEM_MIN_LEVEL "需要等級 %d", with the game's space.
     requiresLevel: '需要等級 {level}',
     itemLevel: '物品等級 {level}',
-    lowest: '最低價',
-    // Our choice for the median: 行情價, the going price, here and in browse and the chart.
-    typical: '行情價',
+    // Without 價, which would fall on a line of its own in a narrow window: a price stands right under each.
+    lowest: '最低',
+    // Our choice for the median: 行情價, the going price, in browse and the chart; shorter here.
+    typical: '行情',
     // GS AUCTION_HOUSE_BROWSE_HEADER_QUANTITY.
     available: '可用',
     // What a vendor gives is the game's sell price (GS SELL_PRICE).
