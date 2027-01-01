@@ -290,6 +290,19 @@ export default {
     nearby: 'Nearby',
     // Under the quests of the log, in the Quests band, folded on its own: the quests to take in the zone the character is in.
     availableHere: 'Available here',
+    // The button at the end of the title Quests, which opens a small menu: the order of the quests, and which ones are listed. Its tooltip.
+    listing: 'Order and filters',
+    // The first heading of that menu, over the two below, one of which is chosen. Short.
+    order: 'Order',
+    nearestFirst: 'Nearest first',
+    lowestFirst: 'Lowest level first',
+    // The second heading, over boxes to tick: the quests with objectives still to do, those ready to hand in, app.now.availableHere, and the XP beside each name. Short.
+    show: 'Show',
+    toDo: 'To do',
+    toHandIn: 'To hand in',
+    questXp: 'XP of each quest',
+    // In place of the list when there are quests, but none of the kinds ticked.
+    noneListed: 'None of your quests is of a kind shown here.',
     // Over the quests of the log that fit in no group (no header in the game's log, no zone in QuestieDB), last, when there are other groups. The game's own word (GS OTHER).
     otherQuests: 'Other',
     hideQuests: 'Hide the quests',

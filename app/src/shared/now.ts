@@ -96,6 +96,35 @@ export function questGroups<R extends PlacelessRow>(rows: R[], here: string | un
   return [...groups].map(([name, rows]) => ({ name, rows })).sort((a, b) => rank(a.name) - rank(b.name))
 }
 
+/** What the list of quests shows, and its order: the menu in its title (M9-F10). */
+export interface QuestList {
+  /** The lowest level first, in each group and in Available here, instead of the nearest. */
+  byLevel: boolean
+  /** The quests with objectives still to do, those to hand in, those to take, and the XP of each. */
+  todo: boolean
+  handIn: boolean
+  available: boolean
+  xp: boolean
+}
+
+/** The player's choices as they were saved: the nearest first and everything shown where nothing readable says otherwise. */
+export function questListFrom(saved: string | null): QuestList {
+  const list: QuestList = { byLevel: false, todo: true, handIn: true, available: true, xp: true }
+  try {
+    const read = JSON.parse(saved ?? '') as Partial<QuestList> | null
+    for (const key of Object.keys(list) as (keyof QuestList)[]) if (typeof read?.[key] === 'boolean') list[key] = read[key]
+  } catch {
+    // nothing saved yet, or not ours
+  }
+  return list
+}
+
+/** Whether the list shows a quest of the log: one to hand in has the tone of a quest, one still to do that of an objective. */
+export const questListed = (list: QuestList, row: PlacelessRow): boolean => (row.tone === 'quest' ? list.handIn : list.todo)
+
+/** The lowest level first; the quests of one level as they came, the nearest first, and those whose level is not known last. */
+export const lowestFirst = <R extends PlacelessRow>(rows: R[]): R[] => [...rows].sort((a, b) => (a.level ?? 999) - (b.level ?? 999))
+
 /** Available here: the quests to take in the zone the character is in, each on the giver nearest to it. */
 export function availableRows(pins: QuestPin[], maps: GameMap[], area: number, from: Point): NowRow[] {
   const zone = zonesByArea(maps).get(area), best = new Map<string, NowRow>()
