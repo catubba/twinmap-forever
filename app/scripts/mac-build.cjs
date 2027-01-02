@@ -4,8 +4,14 @@ const { join } = require('node:path')
 
 if (process.platform !== 'darwin') process.exit(0)
 
+// node mac-build.cjs [sign] [arm64|x64]: without an arch, the one of this Mac (npm run dev, the probe).
+const signing = process.argv[2] === 'sign'
+const arch = process.argv[signing ? 3 : 2] ?? process.arch
+if (arch !== 'arm64' && arch !== 'x64') throw new Error(`Not an arch of a Mac: ${arch}`)
+
 const app = join(__dirname, '..')
-const bundle = join(app, 'dist', 'mac-arm64', 'Twinmap.app')
+// The folders electron-builder writes the two apps in.
+const bundle = join(app, 'dist', arch === 'arm64' ? 'mac-arm64' : 'mac', 'Twinmap.app')
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: 'inherit' })
 
 // Every Mach-O file and every nested bundle in the app, deepest first. codesign --deep misses loose
@@ -30,7 +36,7 @@ function codeIn(dir, files = [], bundles = []) {
   return { files, bundles }
 }
 
-if (process.argv[2] === 'sign') {
+if (signing) {
   // TWINMAP_MAC_IDENTITY: absent means ad hoc, which loses Screen Recording permission on rebuilds.
   // A self-signed certificate keeps permission across updates signed with the same certificate.
   // "Developer ID Application: …" also enables hardened runtime, timestamps and optional notarization.
@@ -72,7 +78,7 @@ if (process.argv[2] === 'sign') {
   const output = join(app, 'dist-native')
   mkdirSync(output, { recursive: true })
   execFileSync('swiftc', [
-    '-O', '-target', 'arm64-apple-macos14.0', '-parse-as-library',
+    '-O', '-target', `${arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos14.0`, '-parse-as-library',
     join(app, 'native', 'capture-mac.swift'), '-o', join(output, 'twinmap-capture'),
   ], { stdio: 'inherit' })
 }

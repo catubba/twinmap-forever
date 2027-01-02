@@ -56,7 +56,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     # Intel: the arm64 runners are often not given for minutes or hours, and the app is built for arm64 all the same
-    # (dist:mac passes --arm64, the capture helper is compiled with -target arm64; lipo checks it below).
+    # (dist:mac passes --arm64, the capture helper is compiled with -target arm64; lipo checks it below). The Intel
+    # app (dist:mac:intel) is the one this runner can start.
     runs-on: macos-15-intel
     defaults:
       run:
@@ -80,8 +81,40 @@ jobs:
           helper=dist/mac-arm64/Twinmap.app/Contents/Helpers/twinmap-capture
           test -f "$helper"
           test "$(lipo -archs "$helper")" = arm64
-          # What the app reads to update itself (build/app-update-mac.yml).
+          # What the app reads to update itself (build/app-update-mac-arm64.yml).
           grep -qx 'repo: twinmap-forever' dist/mac-arm64/Twinmap.app/Contents/Resources/app-update.yml
+      - run: npm run dist:mac:intel
+      - name: Verify the Intel app, and that its programs run on an Intel Mac
+        run: |
+          app=dist/mac/Twinmap.app
+          codesign --verify --deep --strict "$app"
+          test "$(lipo -archs "$app/Contents/MacOS/Twinmap")" = x86_64
+          test "$(lipo -archs "$app/Contents/Helpers/twinmap-capture")" = x86_64
+          # What the signing of a release asks too: koffi's own code in its place, and no program without Intel code.
+          test "$(lipo -archs "$app/Contents/Resources/app.asar.unpacked/node_modules/@koromix/koffi-darwin-x64/darwin_x64/koffi.node")" = x86_64
+          find "$app" -type f -print0 | while IFS= read -r -d '' file; do
+            case "$(file -b "$file")" in *Mach-O*) ;; *) continue ;; esac
+            case " $(lipo -archs "$file") " in *" x86_64 "*) ;; *) echo "::error::No Intel code in $file"; exit 1 ;; esac
+          done
+          # It updates itself from a file of its own (build/app-update-mac-x64.yml).
+          grep -qx 'channel: latest-x64' "$app/Contents/Resources/app-update.yml"
+          # Without arguments the helper says what it expects: a helper of the other arch would not start at all.
+          said=$("$app/Contents/Helpers/twinmap-capture" 2>&1 || true)
+          echo "$said"
+          grep -q 'Expected a window ID' <<<"$said"
+          # koffi, which calls macOS for the app, loads inside the packaged app.
+          ELECTRON_RUN_AS_NODE=1 "$app/Contents/MacOS/Twinmap" -e "
+            const koffi = require(process.argv[1] + '/Contents/Resources/app.asar/node_modules/koffi')
+            const getpid = koffi.load('/usr/lib/libSystem.B.dylib').func('int getpid()')
+            if (getpid() !== process.pid) process.exit(1)
+            console.log('koffi runs on', process.arch)" "$PWD/$app"
+      # The Intel app to try on a real Mac, until releases carry it. ditto keeps the links inside the frameworks.
+      - run: ditto -c -k --keepParent dist/mac/Twinmap.app Twinmap-mac-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Twinmap-mac-x64
+          path: app/Twinmap-mac-x64.zip
+          retention-days: 14
 
   # The Linux app: the AppImage builds, and the X11 capture reads a fake strip on a virtual display (Xvfb),
   # once without and once with a compositor. The two-monitor part of the probe needs real RandR monitors: skipped here.
