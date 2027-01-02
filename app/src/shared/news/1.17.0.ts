@@ -130,8 +130,8 @@ export default {
 - **Baús para arrombar.** Filtros > Recursos > Arrombamento mostra 597 lugares de baús e cofres trancados, com a perícia que pedem onde ela é conhecida. Fica ativado para ladinos e desativado para todas as outras classes.
 - **As áreas de missão como o jogo as desenha.** Em Opções > Aparência > Objetivos, escolha As áreas do jogo para ver as áreas azuis do mapa do próprio jogo. Agradecemos a jdrobertso.
 - **Objetivos na lista de missões.** No mesmo lugar, Mostrar os objetivos na lista de missões coloca os objetivos embaixo de cada missão, e Mostrar o progresso ao passar o mouse acrescenta a contagem quando você deixa o ponteiro sobre uma missão. Os dois ficam desativados até você ativar. Agradecemos a jdrobertso.
-- **Sua lista de missões, do seu jeito.** O botão no fim do título Missões coloca primeiro o nível mais baixo, e esconde as missões a fazer, a entregar ou a aceitar, ou a EXP. Ele muda só a lista: o mapa tem os próprios Filtros.
-- **EXP pronta para entregar.** Uma faixa amarela na barra de experiência mostra quanta EXP as suas missões concluídas dão, com o número acima. O mesmo menu de Missões a desativa.
+- **Sua lista de missões, do seu jeito.** O botão no fim do título Missões coloca primeiro o nível mais baixo, e esconde as missões a fazer, a entregar ou a aceitar, ou a XP. Ele muda só a lista: o mapa tem os próprios Filtros.
+- **XP pronta para entregar.** Uma faixa amarela na barra de experiência mostra quanta XP as suas missões concluídas dão, com o número acima. O mesmo menu de Missões a desativa.
 - **PathLab.** Com este addon no jogo, e sem o Shortest Path Forever, o PathLab guia você até o ponto ou pela rota que você escolhe no Twinmap, e o mapa desenha o caminho que ele encontrou.
 
 ### Changed
@@ -146,7 +146,7 @@ export default {
 
 - **Conexão perdida no Mac.** Em janela, ou em tela cheia com uma resolução mais baixa, o Twinmap podia ficar sem conexão, ou perdê-la enquanto você jogava até você abri-lo de novo. Agora ele encontra a faixa ali, e volta a procurá-la quando a perde. A tela cheia em um MacBook com notch ainda não foi testada.
 - **Conexão perdida em alguns tamanhos.** Quando o jogo desenha em um tamanho menor que a janela, o Twinmap não conseguia ler a faixa. Agora ele tenta todas as larguras.
-- **O caminho depois de um voo.** Depois do pouso, o mapa podia manter o caminho de antes do voo. Agora o Twinmap planeja de novo a partir de onde você está. Ninguém testou ainda no jogo de verdade.
+- **O caminho depois de um vôo.** Depois do pouso, o mapa podia manter o caminho de antes do vôo. Agora o Twinmap planeja de novo a partir de onde você está. Ninguém testou ainda no jogo de verdade.
 - **Uma lista longa de personagens.** Com mais personagens do que cabem na janela, não dava para chegar aos últimos. Agora a lista rola.`,
     ruRU: `### New
 

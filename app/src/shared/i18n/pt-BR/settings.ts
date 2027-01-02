@@ -138,7 +138,7 @@ export default {
 
   iconSize: {
     label: 'Tamanho dos ícones',
-    hint: 'Para missões, objetivos, PNJs, minérios, plantas e os outros ícones do mapa. Os chefes e Meus marcadores continuam como são.',
+    hint: 'Para missões, objetivos, NPCs, minérios, plantas e os outros ícones do mapa. Os chefes e Meus marcadores continuam como são.',
   },
 
   objectives: {
@@ -173,9 +173,9 @@ export default {
     treesHint: 'As florestas densas ficam mais ralas e não há folhas em volta do personagem, para que o chão e as estradas apareçam.',
     objects: 'Objetos',
     objectsHint: 'Cercas, carroças, lampiões, tendas, braseiros.',
-    npcs: 'PNJs',
+    npcs: 'NPCs',
     npcsHint: 'Pessoas e criaturas de missões e serviços, de perto.',
-    npcsMove: 'PNJs animados',
+    npcsMove: 'NPCs animados',
     npcsMoveHint: 'Eles se mexem como no jogo, e o seu personagem também. Enquanto um estiver à vista, a visão 3D trabalha um pouco mais.',
     ground: 'Textura do chão de perto',
     groundHint: 'De perto, o chão é desenhado com as texturas do próprio jogo, então continua nítido.',
@@ -222,7 +222,7 @@ export default {
   found: {
     inFolder: 'Encontrado nela',
     addon: 'Addon Twinmap Forever',
-    questie: 'PNJs, serviços e missões',
+    questie: 'NPCs, serviços e missões',
     installed: 'Instalado',
     get: 'Baixar no CurseForge',
     map: 'Mapa',
@@ -242,7 +242,7 @@ export default {
   far: {
     title: 'Em masmorras e raides',
     on: 'Posição exata em masmorras e raides',
-    what: 'O Twinmap descobre onde você está pela direção em que o jogo aponta os mestres de voo na sua tela, ou usa a posição do MapUtils ou do Dungeon Maps Navigation, se você usar um deles: a precisão é de um ou dois metros, com o andar em que você está. Enquanto o Twinmap procura a posição, a seta do jogo para a missão que você acompanha fica oculta; ela volta quando você sai. Desativado: a posição vem só do minimapa.',
+    what: 'O Twinmap descobre onde você está pela direção em que o jogo aponta os mestres de vôo na sua tela, ou usa a posição do MapUtils ou do Dungeon Maps Navigation, se você usar um deles: a precisão é de um ou dois metros, com o andar em que você está. Enquanto o Twinmap procura a posição, a seta do jogo para a missão que você acompanha fica oculta; ela volta quando você sai. Desativado: a posição vem só do minimapa.',
   },
 
   version: {

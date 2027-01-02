@@ -56,8 +56,8 @@ export default {
     filtersOn: 'Filtros · {count}',
     prices: 'Preços',
     perUnit: 'Por unidade',
-    // "pilha" (GS STACKS), not the "por lote" of GS AUCTION_PRICE_PER_STACK: "lote" here is one lot on sale, of any size.
-    perStack: 'Por pilha',
+    // A native reader's word. The game has "por lote" (GS AUCTION_PRICE_PER_STACK), but "lote" here is one lot on sale, of any size.
+    perStack: 'Agrupado',
     pricesOf: 'Preços das {time}',
     notUpdated: '{age}, sem atualizar',
     scannedAt: 'Escaneado: {time}',

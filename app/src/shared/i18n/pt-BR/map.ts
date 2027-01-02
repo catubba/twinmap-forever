@@ -50,8 +50,9 @@ export default {
       turnin: 'Para entregar',
       objectives: 'Objetivos',
       lowlevel: 'Nível baixo',
-      flight: 'Mestre de voo',
-      inn: 'Estalajadeiro',
+      // "vôo", a native reader's spelling, in every text; the game writes "voo".
+      flight: 'Mestre de vôo',
+      inn: 'Estalagem',
       vendors: 'Comerciantes',
       repair: 'Conserto',
       trainers: 'Instrutores',
@@ -70,7 +71,7 @@ export default {
       caves: 'Cavernas',
       dungeons: 'Masmorras',
       exits: 'Saídas das zonas',
-      routes: 'Rotas de voo',
+      routes: 'Rotas de vôo',
       vessels: 'Navios e zepelins',
       books: 'Livros da biblioteca',
       bosses: 'Chefes da masmorra',
@@ -128,7 +129,7 @@ export default {
   nothingToSend: 'Não há nada para enviar.',
 
   pins: {
-    rewardXp: '{xp} EXP',
+    rewardXp: '{xp} XP',
     lessXpFrom: 'menos a partir do nível {level}',
     lessXp: 'reduzida',
     entrance: 'Entrada',
@@ -165,7 +166,7 @@ export default {
     flag: 'Bandeira',
     graveyard: 'Cemitério',
     corpse: 'Seu cadáver',
-    notLearned: 'Rota de voo ainda não descoberta',
+    notLearned: 'Rota de vôo ainda não descoberta',
     catches: 'Pescas registradas aqui',
     poolMay: 'Pode aparecer aqui',
     veinMay: 'Ou, no mesmo lugar:',
@@ -246,7 +247,7 @@ export default {
 
   search: {
     // Without the verb, which did not fit: the magnifier says it.
-    placeholder: 'PNJs, itens, missões, zonas',
+    placeholder: 'NPCs, itens, missões, zonas',
     field: 'Procurar',
     results: 'Resultados',
     none: 'Nada com esse nome.',
