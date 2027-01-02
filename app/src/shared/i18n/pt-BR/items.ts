@@ -210,8 +210,8 @@ export default {
     filter: 'Filtrar feitiços',
     passive: 'Passivo',
     noMatch: 'Nenhum feitiço corresponde.',
-    none: 'Nenhum grimório ainda',
-    login: 'Entre no jogo com o addon do Twinmap atualizado: os feitiços do seu grimório aparecem aqui, mesmo com o jogo fechado.',
+    none: 'Nenhum livro de skills ainda',
+    login: 'Entre no jogo com o addon do Twinmap atualizado: os feitiços do seu livro de skills aparecem aqui, mesmo com o jogo fechado.',
   },
 
   // GS UNSPENT_TALENT_POINTS, TOOLTIP_TALENT_RANK, TOOLTIP_TALENT_NEXT_RANK, TOOLTIP_TALENT_TIER_POINTS.

@@ -36,7 +36,7 @@ export default {
   language: {
     step: 'Idioma',
     title: 'Escolha seu idioma',
-    intro: 'O idioma do Twinmap. Os nomes que vêm do jogo (zonas, PNJs, itens) continuam no idioma do seu jogo.',
+    intro: 'O idioma do Twinmap. Os nomes que vêm do jogo (zonas, NPCs, itens) continuam no idioma do seu jogo.',
     game: 'o idioma do seu jogo',
     later: 'Você pode mudar quando quiser em Opções.',
     newTitle: 'Agora o Twinmap fala o seu idioma',
