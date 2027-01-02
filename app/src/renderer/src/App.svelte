@@ -13,8 +13,9 @@
   import { fade, fly } from 'svelte/transition'
   import { pinsOfGame, readyXp, type GameArea, type LogQuest, type QuestPin } from '../../shared/quests'
   import type { FixedPin } from '../../shared/services'
-  import { addStop, advance, followed, gameRouteFrom, moveStop, noRoute, removeStop, routeFrom, type Route } from '../../shared/route'
-  import { addonRoutesFrom, askedFrom, hearAddons } from '../../shared/addon-route'
+  import { addStop, advance, followed, gameRouteFrom, moveStop, noRoute, removeStop, routeFrom, routeNews, type Route } from '../../shared/route'
+  import { hearAddonChanges, settled } from '../../shared/route-sync'
+  import { addonRoutesFrom, askedFrom } from '../../shared/addon-route'
   import type { GameMap } from '../../shared/maps'
   import { kept } from './kept.svelte'
   import { demo, inApp, TILES } from './web'
@@ -85,7 +86,15 @@
   }
   // A listener must give nothing back: what it returns is copied across to the preload script, and a state object cannot be.
   window.twinmap.onLink((snapshot) => {
-    held = document.visibilityState === 'hidden' ? snapshot : null
+    // The app's own window sends replacements to the game: hidden, it still takes a snapshot when the routes or the
+    // character change, so the arrow in the game does not wait until the window is seen again.
+    const routesOf = (s: LinkSnapshot | null): string => {
+      if (!s) return ''
+      const c = s.state.sections.char as { name?: unknown } | undefined
+      return JSON.stringify([s.state.sections.addonroute ?? null, s.state.sections.route ?? null, c?.name ?? null])
+    }
+    const changed = inApp && routesOf(snapshot) !== routesOf(link)
+    held = document.visibilityState === 'hidden' && !changed ? snapshot : null
     if (!held) take(snapshot)
   })
   document.addEventListener('visibilitychange', () => {
@@ -281,17 +290,64 @@
   const addonRoutes = $derived(live ? addonRoutesFrom(link?.state.sections.addonroute) : [])
   $effect(() => {
     if (!keptRoute.heard || !keptAsked.heard || !ext) return
-    const { route: to, done } = hearAddons(route, keptAsked.value, addonRoutes, maps, ext.off)
+    const before = route
+    const { route: to, done } = hearAddonChanges(before, keptAsked.value, addonRoutes, maps, ext.off, Date.now())
     if (done === keptAsked.value) return
     keptAsked.value = done
-    if (to === route) return
+    if (to === before) return
     setRoute(to)
-    if (to.sent && to.t) void window.twinmap.sendStep({ t: to.t, at: to.next + 1 })
-    else if (route.sent || (gameRoute && to.stops !== route.stops)) void window.twinmap.sendRoute(false)
+    if (inApp && to.sent && to.t) void window.twinmap.sendStep({ t: to.t, at: to.next + 1 })
+  })
+
+  const syncReady = $derived(inApp && keptRoute.heard && keptAsked.heard && !!ext && maps.length > 0 && status?.kind === 'connected' && !!char?.name)
+  // Replacements go to the game one after another, from the app's own window alone. Shown as sent only once written.
+  let replacing = $state(false)
+  let lastReplacement = 0
+  $effect(() => {
+    const r = route
+    if (!syncReady || replacing || !r.resend) return
+    const who = char?.name
+    const game = untrack(() => gameRoute)
+    const t = Math.max(Date.now(), lastReplacement + 1, (game?.t ?? 0) + 1)
+    lastReplacement = t
+    const news = routeNews(r, untrack(() => maps), t)
+    replacing = true
+    const same = (): boolean => {
+      const now = keptRoute.value
+      return now.resend === true && now.owner === r.owner && JSON.stringify(now.stops) === JSON.stringify(r.stops) && untrack(() => char?.name) === who
+    }
+    void (async () => {
+      try {
+        const answer = news ? await window.twinmap.sendRoute(news) : { error: '' }
+        const current = keptRoute.value
+        if (untrack(() => char?.name) !== who) return
+        // A step of the addon landed while this was written: the game has the older stop. It is sent again, from the new stop.
+        if (same() && current.next !== r.next) return
+        if (same()) {
+          if (!news || 'error' in answer) {
+            setRoute(settled(current))
+            void window.twinmap.sendRoute(false)
+            return
+          }
+          setRoute({ ...settled(current), sent: true, t })
+          void window.twinmap.sendUnfollow()
+        } else if (news && !('error' in answer) && !current.resend && !current.sent && (!current.stops.length || current.owner)) {
+          // The player cleared it or chose a pin while it was being sent. A route the player edited stays as it is, as edits always did.
+          void window.twinmap.sendRoute(false)
+        }
+      } catch {
+        if (same()) {
+          setRoute(settled(keptRoute.value))
+          void window.twinmap.sendRoute(false)
+        }
+      } finally {
+        replacing = false
+      }
+    })()
   })
   // The game may still have the route as it was before the last change here: it is let go there too.
   function clear(): void {
-    if (route.sent || gameRoute) void window.twinmap.sendRoute(false)
+    if (route.sent || gameRoute || route.resend || route.cleared) void window.twinmap.sendRoute(false)
     setRoute(noRoute())
   }
   function unstop(index: number): void {
@@ -846,7 +902,7 @@
       met={alerts.filter((a) => a.met)}
       notices={(ext?.notices ?? []).map((n) => ({ ...n, addon: ext?.addons.find((a) => a.id === addonOf(n.id))?.title ?? addonOf(n.id) }))}
       onalerts={() => ((onSettings = false), reach('alerts') || reach('search'), showAlerts++)}
-      onsent={(t) => setRoute({ ...route, sent: true, t })}
+      onsent={(t) => setRoute({ ...settled(route), sent: true, t })}
       onskip={skip}
       onarrive={() => setRoute(advance(route))}
       onclear={clear}
